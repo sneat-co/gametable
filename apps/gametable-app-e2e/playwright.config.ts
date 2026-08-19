@@ -1,16 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 const baseURL = process.env['BASE_URL'] || 'http://localhost:4300';
 
-// `__filename` isn't defined when this config is loaded as an ES module
-// (Node's native TypeScript stripping treats a file with top-level
-// `import`s as ESM regardless of the nearest package.json's "type" field) —
-// derive the equivalent from `import.meta.url` instead of relying on the
-// CommonJS-only global that togethered-app-e2e's older Node used.
-const configDir = fileURLToPath(new URL('.', import.meta.url));
+// Neither `__filename` nor `import.meta.url` is safe here: this file gets
+// loaded by two different loaders in this toolchain (@nx/playwright's graph
+// plugin, and Playwright's own CLI test runner) that disagree on whether a
+// .ts file with top-level `import`s is CommonJS or an ES module — one
+// leaves `__filename` undefined, the other rejects `import.meta`. Derive the
+// config's directory from `workspaceRoot` instead, which is loader-agnostic.
+const configDir = join(workspaceRoot, 'apps', 'gametable-app-e2e');
 
 export default defineConfig({
   ...nxE2EPreset(configDir, { testDir: './src' }),
