@@ -2,8 +2,8 @@
 // Route: /v/:venueSlug
 // Backed by Sneat Space in Firestore (/spaces/{spaceId})
 
-import { getVenueBySlug, getVenueTables } from '../venue-registry.ts';
-import { INITIAL_BRACKET } from '../data.ts';
+import { getVenueBySlug, getVenueTables, getVenueCompetitions } from '../venue-registry.ts';
+import { CompetitionItem } from '../data.ts';
 import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/layout.ts';
 import { THE_GATHERING_REAL_SCHEDULE, getCachedRealHappenings, getCachedTogetheredSpotId } from '../real-venue-state.ts';
 import { publicNightChoices } from '../togethered-link.ts';
@@ -71,6 +71,35 @@ export function isPortalTabSlug(value: string | undefined): value is PortalTabSl
   return !!value && (PORTAL_TAB_SLUGS as readonly string[]).includes(value);
 }
 
+// Public list ordering: what's happening now (or coming up) belongs at the
+// top; only fully wrapped-up competitions sink to the bottom. There is no
+// "draft" status in CompetitionItem (see data.ts) — nothing to hide from
+// this public page on that front.
+const COMPETITION_STATUS_RANK: Record<CompetitionItem['status'], number> = {
+  in_progress: 0,
+  upcoming: 1,
+  completed: 2,
+};
+
+function sortCompetitionsForPublicList(competitions: CompetitionItem[]): CompetitionItem[] {
+  return [...competitions].sort((a, b) => COMPETITION_STATUS_RANK[a.status] - COMPETITION_STATUS_RANK[b.status]);
+}
+
+// Same status → pill-color mapping the operator console already uses for
+// this same Competios-backed field (operator-console.ts's Tournaments tab),
+// kept in sync so a competition reads the same color in both places.
+function competitionStatusPillClass(status: CompetitionItem['status']): string {
+  if (status === 'in_progress') return 'status-available';
+  if (status === 'upcoming') return 'status-reserved';
+  return 'status-in_play';
+}
+
+const COMPETITION_STATUS_LABEL: Record<CompetitionItem['status'], string> = {
+  in_progress: 'In Progress',
+  upcoming: 'Upcoming',
+  completed: 'Completed',
+};
+
 export function renderVenuePortalView(venueSlug: string, requestedTab?: string): string {
   const activeTab: PortalTabSlug = isPortalTabSlug(requestedTab) ? requestedTab : DEFAULT_PORTAL_TAB;
   const venue = getVenueBySlug(venueSlug);
@@ -123,6 +152,7 @@ export function renderVenuePortalView(venueSlug: string, requestedTab?: string):
   const tableCount = tables.length || venue.tableCount;
   const gameCount = venue.gameCount || games.length;
   const isDemoPreview = DEMO_PREVIEW_SLUGS.has(venue.slug);
+  const competitions = sortCompetitionsForPublicList(getVenueCompetitions(venue.slug));
 
   return `
     ${renderPublicHeaderHtml()}
@@ -174,7 +204,7 @@ export function renderVenuePortalView(venueSlug: string, requestedTab?: string):
         <a href="/venue/${venue.slug}/events" class="tab-btn${activeTab === 'events' ? ' active' : ''}" data-portal-tab="events">📅 Events (${happenings.length})</a>
         <a href="/venue/${venue.slug}/game-library" class="tab-btn${activeTab === 'game-library' ? ' active' : ''}" data-portal-tab="game-library">📦 Game Library (${games.length})</a>
         <a href="/venue/${venue.slug}/tables-availability" class="tab-btn${activeTab === 'tables-availability' ? ' active' : ''}" data-portal-tab="tables-availability">🪑 Tables Availability (${tables.length})</a>
-        <a href="/venue/${venue.slug}/competitions" class="tab-btn${activeTab === 'competitions' ? ' active' : ''}" data-portal-tab="competitions">🏆 Competitions</a>
+        <a href="/venue/${venue.slug}/competitions" class="tab-btn${activeTab === 'competitions' ? ' active' : ''}" data-portal-tab="competitions">🏆 Competitions (${competitions.length})</a>
       </div>
 
       <!-- Tab Content 1: Events / Calendarius Happenings -->
@@ -283,55 +313,68 @@ export function renderVenuePortalView(venueSlug: string, requestedTab?: string):
         </div>
       </div>
 
-      <!-- Tab Content 4: Bracket (labelled "Competitions" — matches the label the
-           operator console already uses for this same Competios-backed data,
-           see operator-console.ts's "🏆 Competitions" tab) -->
+      <!-- Tab Content 4: Competitions — a list of the venue's tournaments/
+           competitive events (same Competios-backed data the operator
+           console's "🏆 Competitions" tab manages), each shown with what the
+           data actually carries. In-progress/upcoming sort first, completed
+           last (see sortCompetitionsForPublicList). No bracket here: a
+           bracket is one competition's detail, not the tab that lists them. -->
       <div id="portal-tab-competitions" class="portal-tab-content${activeTab === 'competitions' ? ' active' : ''}">
-        <div class="bracket-wrapper">
-          <div class="bracket-rounds">
-            <div class="bracket-round-col">
-              <div class="round-header">Semifinals</div>
-              ${INITIAL_BRACKET.filter((m) => m.round === 'Semifinals')
-                .map(
-                  (m) => `
-                <div class="match-box">
-                  <div class="match-table-tag">${m.tableNumber}</div>
-                  <div class="player-slot ${m.winner === m.playerA ? 'winner' : ''}">
-                    <span>${m.playerA}</span>
-                    <span>${m.scoreA ?? '-'}</span>
-                  </div>
-                  <div class="player-slot ${m.winner === m.playerB ? 'winner' : ''}">
-                    <span>${m.playerB}</span>
-                    <span>${m.scoreB ?? '-'}</span>
-                  </div>
-                </div>
-              `
-                )
-                .join('')}
-            </div>
-
-            <div class="bracket-round-col">
-              <div class="round-header">Grand Final</div>
-              ${INITIAL_BRACKET.filter((m) => m.round === 'Grand Final')
-                .map(
-                  (m) => `
-                <div class="match-box">
-                  <div class="match-table-tag">${m.tableNumber}</div>
-                  <div class="player-slot ${m.winner === m.playerA ? 'winner' : ''}">
-                    <span>${m.playerA}</span>
-                    <span>${m.scoreA ?? '-'}</span>
-                  </div>
-                  <div class="player-slot ${m.winner === m.playerB ? 'winner' : ''}">
-                    <span>${m.playerB}</span>
-                    <span>${m.scoreB ?? '-'}</span>
-                  </div>
-                </div>
-              `
-                )
-                .join('')}
-            </div>
+        <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+          <div>
+            <h3 style="font-size: 1.2rem; font-weight: 700;">Competitions at ${venueName}</h3>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Organised tournaments and competitive events run at this venue</p>
           </div>
+          <span class="status-pill status-available">${competitions.length} Competition${competitions.length === 1 ? '' : 's'}</span>
         </div>
+
+        ${competitions.length === 0 ? `
+          <div style="padding: 2.5rem; text-align: center; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; color: var(--text-muted);">
+            No competitions yet — check back soon or ask at the front desk about upcoming tournaments.
+          </div>
+        ` : `
+        <div class="competition-grid">
+          ${competitions.map(
+            (comp) => `
+            <div class="competition-card">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.6rem;">
+                ${comp.tier ? `<span class="glow-badge" style="font-size: 0.7rem; border-color: var(--accent-cyan); color: var(--accent-cyan);">${comp.tier}</span>` : '<span></span>'}
+                <span class="status-pill ${competitionStatusPillClass(comp.status)}" style="white-space: nowrap;" title="${COMPETITION_STATUS_LABEL[comp.status]}">${comp.stage}</span>
+              </div>
+
+              <h4 style="font-size: 1.15rem; font-weight: 800; color: #fff; margin: 0 0 0.35rem;">${comp.title}</h4>
+
+              <div style="font-size: 0.85rem; color: var(--accent-cyan); font-weight: 600; margin-bottom: 0.75rem;">
+                🎲 ${comp.gameTitle} · ${comp.format}
+              </div>
+
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; background: rgba(15, 23, 42, 0.5); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid var(--border-subtle); font-size: 0.8rem;">
+                <div>
+                  <div style="color: var(--text-dim); font-size: 0.7rem; text-transform: uppercase; font-family: var(--font-mono);">Schedule</div>
+                  <div style="color: #fff; font-weight: 600; margin-top: 0.15rem;">🕒 ${comp.dateSchedule}</div>
+                </div>
+                <div>
+                  <div style="color: var(--text-dim); font-size: 0.7rem; text-transform: uppercase; font-family: var(--font-mono);">Entrants</div>
+                  <div style="color: var(--accent-green); font-weight: 700; margin-top: 0.15rem;">👥 ${comp.registeredPlayers}/${comp.maxPlayers} Players</div>
+                </div>
+                ${comp.entryFee ? `
+                <div>
+                  <div style="color: var(--text-dim); font-size: 0.7rem; text-transform: uppercase; font-family: var(--font-mono);">Entry Fee</div>
+                  <div style="color: #cbd5e1; font-weight: 600; margin-top: 0.15rem;">💳 ${comp.entryFee}</div>
+                </div>` : ''}
+                ${comp.prizePool ? `
+                <div>
+                  <div style="color: var(--text-dim); font-size: 0.7rem; text-transform: uppercase; font-family: var(--font-mono);">Prize Pool</div>
+                  <div style="color: var(--accent-amber); font-weight: 600; margin-top: 0.15rem;">🏆 ${comp.prizePool}</div>
+                </div>` : ''}
+              </div>
+
+              ${comp.description ? `<p style="font-size: 0.8rem; color: var(--text-muted); margin: 0.85rem 0 0; line-height: 1.4;">${comp.description}</p>` : ''}
+            </div>
+          `
+          ).join('')}
+        </div>
+        `}
       </div>
     </div>
     ${renderPublicFooterHtml()}

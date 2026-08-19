@@ -718,6 +718,28 @@ header#main-site-header {
   gap: 1.25rem;
 }
 
+.competition-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.25rem;
+}
+
+.competition-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-active);
+  border-radius: 12px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.2s ease;
+}
+
+.competition-card:hover {
+  transform: translateY(-3px);
+  border-color: #475569;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
 .game-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-active);
@@ -1604,7 +1626,7 @@ footer {
   .hero-showcase-banner { grid-template-columns: 1fr; }
   .hero-visual-grid { grid-template-columns: 1fr; }
   .hero-proof-grid { grid-template-columns: repeat(2, 1fr); }
-  .floorplan-grid, .game-grid, .op-table-grid, .atmosphere-gallery-grid, .ecosystem-grid { grid-template-columns: 1fr; }
+  .floorplan-grid, .game-grid, .op-table-grid, .atmosphere-gallery-grid, .ecosystem-grid, .competition-grid { grid-template-columns: 1fr; }
   .cockpit-grid { grid-template-columns: 1fr; }
   .modularity-box { grid-template-columns: 1fr; }
   .pricing-grid { grid-template-columns: 1fr; }
@@ -1614,7 +1636,7 @@ footer {
 @media (max-width: 600px) {
   .hero-title { font-size: 2rem; }
   .hero-proof-grid { grid-template-columns: 1fr; }
-  .floorplan-grid, .game-grid, .op-table-grid, .atmosphere-gallery-grid, .ecosystem-grid { grid-template-columns: 1fr; }
+  .floorplan-grid, .game-grid, .op-table-grid, .atmosphere-gallery-grid, .ecosystem-grid, .competition-grid { grid-template-columns: 1fr; }
   .event-row { flex-direction: column; align-items: flex-start; }
 }
 
