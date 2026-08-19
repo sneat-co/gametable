@@ -1,0 +1,21 @@
+---
+format: https://specscore.md/decisions-index-specification
+---
+
+# Decisions
+
+## Decisions
+
+| # | Decision | Status | Date | Tags | Affected |
+|---|----------|--------|------|------|----------|
+| [0001](0001-discord-http-interactions-adapter.md) | Discord ships as an HTTP-interactions bots-fw adapter, with no gateway connection | Draft | 2026-08-19 | discord,architecture,bots-go-framework | [discord-venue-integration](../features/discord-venue-integration/README.md), [discord-venue-commands](../features/discord-venue-integration/discord-venue-commands/README.md), [discord-venue-broadcasts](../features/discord-venue-integration/discord-venue-broadcasts/README.md) |
+| [0002](0002-one-gametable-discord-application.md) | One GameTable-branded Discord application is the venue's single Sneat bot | Draft | 2026-08-19 | discord,product,architecture | [discord-venue-integration](../features/discord-venue-integration/README.md), [discord-identity-linking](../features/discord-venue-integration/discord-identity-linking/README.md) |
+| [0003](0003-lfg-intent-stays-in-togethered.md) | Looking-For-Players intent stays in ToGethered; GameTable owns the game, the table and the hold | Draft | 2026-08-19 | discord,domain-ownership,togethered | [looking-for-players-sessions](../features/looking-for-players-sessions/README.md), [table-space-management](../features/table-space-management/README.md) |
+| [0004](0004-no-discord-role-synchronisation.md) | No bidirectional Discord role synchronisation; GameTable publishes Linked Roles metadata only | Draft | 2026-08-19 | discord,security,scope | [discord-identity-linking](../features/discord-venue-integration/discord-identity-linking/README.md), [discord-venue-integration](../features/discord-venue-integration/README.md) |
+
+## Open Questions
+
+None at this time.
+
+---
+*This document follows the https://specscore.md/decisions-index-specification*
