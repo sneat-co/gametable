@@ -328,20 +328,25 @@ Walk the whole journey on production against The Gathering's real published
 schedule, from a device that has never visited the site, including both
 epilogue branches. Exit gate: no stage relies on seeded or browser-local data.
 
-### Task 14: Durable persistence for the venue bot
+### Task 14: Delete InMemoryRepository; persist only what GameTable owns
 
 **Id:** task-14
-**Repository:** sneat-co/gametable
+**Repository:** sneat-co/gametable, sneat-co/sneat-go
 **Verifies:** —
 **Depends-On:** —
 **Status:** planning
 
 `dal4gametable.InMemoryRepository` is the only implementation of the repository
-ports, and `sneat-go` wires it into the **production** host. Every Telegram bot
-connection, table booking and RSVP therefore lives in process memory and is lost
-when Cloud Run recycles the instance. Implement a dalgo/Firestore repository
-behind the existing port interfaces and wire it in place of the in-memory one,
-which stays for tests.
+ports and `sneat-go` wires it into the **production** host, so venue bot
+connections and customer state live in process memory and die with the Cloud Run
+instance. **Delete it** (founder ruling, 2026-08-19) and implement dalgo-backed
+persistence following the established `dal4*` conventions in the Sneat core
+modules.
+
+Scope it to what GameTable genuinely owns after task 8 moves bookings to
+Bookius: venue Telegram bot settings and customer preferences/favourites.
+`TableBookingRepository` should not be reimplemented on dalgo — it should cease
+to exist. Test doubles belong in `_test.go` files, not in a production package.
 
 ### Task 15: WhatsApp channel — submit templates, register the webhook
 
@@ -384,9 +389,9 @@ The Gathering, who run on Facebook and Discord.
    back to the founder rather than being absorbed by cutting scope.
 2. Is a WhatsApp Business number and Meta Business account already provisioned?
    Task 15 cannot start without them, and they are founder-owned.
-3. Does the demo need durable bot persistence (task 14), or is the Telegram bot
-   demoed only in a single uninterrupted session? The honest answer changes
-   whether task 14 is critical or optional.
+3. Resolved 2026-08-19: `InMemoryRepository` is deleted, not supplemented. The
+   bots platform itself is stateless and Firestore-backed; only GameTable's own
+   store was in memory.
 4. Epilogue B is unowned: if The Gathering declines, who retires the public
    venue page and closes the ToGethered spot, and within what window?
 
