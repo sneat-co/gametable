@@ -1,0 +1,219 @@
+name: GameTable CI
+
+# Path-selective CI for the two independent stacks in this repo:
+#   backend/  - Go module (dalgo-style domain module: facade4gametable,
+#               dal4gametable, models4gametable, ports4gametable)
+#   web/      - Vite/vanilla-TS SPA deployed to Cloudflare (gametable.space).
+#               Bespoke today; expected to become an Nx + Angular workspace
+#               (founder-approved migration, not yet started). The `web` job
+#               and `deploy-web` job below are written to be swapped for the
+#               fleet's `sneat-co/cicd` nx-ci.yml / cf-deploy.yml reusable
+#               workflows with a small diff once that lands - see the
+#               comments on those jobs.
+#
+# Shape follows competios's combined `competios-ci.yml` (changes-job gate +
+# convergence job) rather than togethered's separate-file-per-stack layout,
+# per 2026-08-19 guidance to lean toward whichever fleet shape survives the
+# coming Nx/Angular migration with the least rework.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gametable-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Select changed stacks
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Select backend and web jobs from changed paths
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # dorny/paths-filter v3.0.4
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - '.github/workflows/gametable-ci.yml'
+            web:
+              - 'web/**'
+              - '.github/workflows/gametable-ci.yml'
+
+  architecture:
+    name: Check backend architecture
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Reject host, bot framework, and sibling implementation imports
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          scan() {
+            local pattern="$1"
+            local output status
+            set +e
+            output="$(git grep -n -E "$pattern" -- ':(glob)backend/**/*.go' backend/go.mod 2>&1)"
+            status=$?
+            set -e
+            if (( status > 1 )); then
+              printf '%s\n' "$output" >&2
+              exit "$status"
+            fi
+            printf '%s' "$output"
+          }
+
+          forbidden="$(scan 'github\.com/sneat-co/sneat-go(/|"|$)|github\.com/sneat-co/sneat-bots(/|"|$)|github\.com/bots-go-framework/')"
+          if [[ -n "$forbidden" ]]; then
+            printf '%s\n' "$forbidden" >&2
+            echo 'GameTable backend must not import Sneat-Go, sneat-bots, or bot frameworks.' >&2
+            exit 1
+          fi
+
+          backend_imports="$(scan 'github\.com/sneat-co/[a-z0-9-]+/backend')"
+          # calendarius/backend is a known, currently-real exception: gametable
+          # imports it directly today rather than through an ext-calendarius
+          # contract (see docs/sneat-conformance-2026-08-19.md - "direct
+          # implementation import" gap). Allowed here so CI reflects reality
+          # instead of being gamed; not a target state.
+          violations="$(printf '%s\n' "$backend_imports" | awk '$0 !~ /github\.com\/sneat-co\/(gametable|calendarius|ext-[a-z0-9-]+)\/backend/ { print }')"
+          if [[ -n "$violations" ]]; then
+            printf '%s\n' "$violations" >&2
+            echo 'Use ext-<id>/backend contracts or injected ports, not sibling implementations.' >&2
+            exit 1
+          fi
+
+  # Backend runs strongo's Standard Go CI (lint · vet · test · build) AND
+  # auto-tags the next backend/vX.Y.Z on push to main (conventional-commit
+  # version bump). GOPRIVATE auth is required: backend/go.mod pulls two
+  # PRIVATE sneat-co repos (calendarius/backend, sneat-core-modules) alongside
+  # the public sneat-go-core, ext-calendarius, ext-contactus.
+  backend:
+    name: Backend (Go)
+    needs: [changes, architecture]
+    if: needs.changes.outputs.backend == 'true'
+    uses: strongo/cicd/.github/workflows/workflow.yml@main
+    permissions:
+      contents: write
+    secrets:
+      GH_TOKEN: ${{ secrets.SNEAT_CI_READWRITE_TOKEN }}
+    with:
+      working_directory: backend
+      GOPRIVATE: github.com/sneat-co
+      goprivate_git_host: github.com/sneat-co
+      tag_prefix: backend/v
+      # Measured baseline 2026-08-19: 40.2% total (facade4gametable 76.4%;
+      # dal4gametable, models4gametable, botapp untested). Floor set just
+      # below the measurement, not lowered from any prior value (this is the
+      # first floor this repo has had) and not aspirational. Raise it as
+      # coverage improves; never lower it to pass.
+      min_test_coverage_percent: 40
+
+  web:
+    name: Verify web (typecheck · vitest · build)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  ci:
+    name: CI
+    needs: [changes, architecture, backend, web]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every selected stack check to succeed
+        env:
+          BACKEND_SELECTED: ${{ needs.changes.outputs.backend }}
+          WEB_SELECTED: ${{ needs.changes.outputs.web }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          ARCHITECTURE_RESULT: ${{ needs.architecture.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CHANGES_RESULT" == success ]]
+          if [[ "$BACKEND_SELECTED" == true ]]; then
+            [[ "$ARCHITECTURE_RESULT" == success && "$BACKEND_RESULT" == success ]]
+          else
+            [[ "$ARCHITECTURE_RESULT" == skipped && "$BACKEND_RESULT" == skipped ]]
+          fi
+          if [[ "$WEB_SELECTED" == true ]]; then
+            [[ "$WEB_RESULT" == success ]]
+          else
+            [[ "$WEB_RESULT" == skipped ]]
+          fi
+
+  # Deploy gametable.space to Cloudflare on push to main when web/ changed and
+  # verified. Org-level auth: CLOUDFLARE_API_TOKEN secret + CLOUDFLARE_ACCOUNT_ID
+  # variable - no per-repo secrets needed. Never runs on pull_request.
+  #
+  # This is a bespoke job rather than `uses: sneat-co/cicd/.../cf-deploy.yml`
+  # because that reusable workflow's setup-pnpm-node action unconditionally
+  # runs `pnpm install --frozen-lockfile`, which fails without a
+  # pnpm-lock.yaml - web/ is plain npm today. Codifies the existing manual
+  # `npm run deploy` (build + wrangler deploy) rather than inventing a new
+  # deploy path. Once web/ moves to pnpm (expected as part of the Nx/Angular
+  # migration), replace this job body with:
+  #   uses: sneat-co/cicd/.github/workflows/cf-deploy.yml@<pinned-sha>
+  #   with: { working-directory: web, build-command: pnpm build, ... }
+  # - the trigger, concurrency, and gating above do not need to change.
+  deploy-web:
+    name: Deploy web (Cloudflare)
+    needs: [changes, web]
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && needs.changes.outputs.web == 'true'
+      && needs.web.result == 'success'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy to Cloudflare
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: web
+          command: deploy --config wrangler.jsonc
