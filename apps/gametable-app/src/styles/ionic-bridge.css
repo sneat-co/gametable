@@ -1,0 +1,14 @@
+/**
+ * Points Ionic's own colour variables at the shared brand tokens instead of
+ * Ionic's stock blue. Loaded after @ionic/angular/css/core.css so this
+ * :root block wins the cascade (same specificity, later wins). Copied from
+ * the proven ionic-primeng-spike unchanged.
+ */
+:root {
+  --ion-color-primary: var(--color-accent);
+  --ion-color-primary-rgb: var(--color-accent-rgb);
+  --ion-color-primary-contrast: var(--color-accent-text);
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: var(--color-accent-strong);
+  --ion-color-primary-tint: var(--color-accent);
+}
