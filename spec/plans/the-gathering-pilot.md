@@ -99,21 +99,76 @@ and its task-7 dress rehearsal targets the same Limerick outcome. These two
 plans must not fork the demo story — task-10 consumes that work rather than
 reproducing it, and task-2 folds both under one priority.
 
+## Parallel Lanes
+
+Six lanes. A lane is a worktree, a branch and one owner; lanes touch disjoint
+files by construction, so they merge without conflict resolution.
+
+| Lane | Repos | Tasks | Starts | Gated by |
+|---|---|---|---|---|
+| **0 · Release chain** | gametable, sneat-bots, sneat-go | 1 | now | nothing — but blocks every backend merge |
+| **1 · Web spine** | gametable `web/` | 3 → 4 → 5 → 6 | now | nothing; talks only to already-deployed APIs |
+| **2 · Bookius** | bookius | 7 | now | nothing |
+| **3a · Telegram** | gametable `backend/`, sneat-bots | 14, 16 | now | lane 0 to *merge*, not to *work* |
+| **3b · WhatsApp** | sneat-bots, togethered | 15 | **day 1** | Meta approval latency + founder ops access |
+| **4 · Ecosystem docs** | backstage | 2 | now | nothing |
+| **5 · Competios** | competios | 10 (first half) | now | another active session owns these lanes — coordinate, never double-work |
+
+**Four lanes can start immediately.** The plan's original `Depends-On: 1` on
+tasks 4 and 7 was wrong: the web app talks to already-deployed `api.sneat.cloud`
+and `bookius` is a different repository. Both are corrected above.
+
+### The contract that makes lanes 1/2 and 3a independent
+
+`botapp.VenueBotService` is a narrow 16-method interface, and the `sneat-bots`
+delivery layer depends only on it plus the `models4gametable` DTOs. That seam
+already exists, so the booking *implementation* can be replaced underneath the
+bot without the bot lane seeing it.
+
+**Therefore `botapp.VenueBotService` and the `models4gametable` DTO types are
+frozen for the fortnight.** Task 8 may delete `booking_engine.go` and
+`TableBookingRepository` and re-point `FacadeVenueBotService` at Bookius, but
+must preserve that interface and those types. Any change to either requires both
+lane owners to agree first. Without this freeze, task 8 breaks nine call sites
+in `sneat-bots/extensions/gametable` and the two lanes serialise.
+
+### Convergence
+
+Lanes run independently through tasks 1–7 and 14–16. Tasks 8, 9, 11, 12 and 13
+are convergence work and are single-threaded by file contention in
+`gametable/web/src` — `operator-console.ts`, `venue-registry.ts` and `data.ts`
+are touched by nearly every web task, so a second web agent costs more in
+conflict resolution than it saves.
+
+### Merging
+
+One merger lane per `(repository, main)` — five targets. Lane owners submit
+handoffs; they do not merge their own work into a target another lane is also
+landing into.
+
 ## Tasks
 
-### Task 1: Publish gametable/backend and unblock sneat-bots CI
+### Task 1: Publish the three-repo release chain
 
 **Id:** task-1
-**Repository:** sneat-co/gametable, sneat-co/sneat-bots
+**Repository:** sneat-co/gametable, sneat-co/sneat-bots, sneat-co/sneat-go
 **Verifies:** —
 **Depends-On:** —
 **Status:** planning
 
-Replace `gametable/backend`'s local `replace` directives with published
-versions (`calendarius/backend v0.5.0`, `sneat-core-modules v0.61.0`,
-`sneat-go-core v0.63.0`, the `ext-*` tags), tag `backend/v0.1.0`, then remove
-the six-entry `replace` block that GameTable added to `sneat-bots/go.mod` and
-pin the new tag. `sneat-bots` main cannot build in CI until this lands.
+A provider-first release wave in strict order: **gametable/backend →
+sneat-bots → sneat-go.** Replace `gametable/backend`'s local `replace`
+directives with published versions (`calendarius/backend v0.5.0`,
+`sneat-core-modules v0.61.0`, `sneat-go-core v0.63.0`, the `ext-*` tags) and
+tag `backend/v0.1.0`; remove the six-entry `replace` block GameTable added to
+`sneat-bots/go.mod` and pin that tag; then do the same for `sneat-go`, whose
+`replace` block additionally points at `sneat-bots`.
+
+**`sneat-go`'s GameTable work is currently uncommitted in the shared
+checkout** (`pkg/modules/gametable/`, `pkg/bots/botinit/gametable_venue_bots.go`,
+plus edits to `init_bots.go` and `sneat_main.go`). Move it into a worktree
+before anything else — many agents share that clone, and none of the three
+repos can build in CI while these `replace` blocks stand.
 
 ### Task 2: Land the ecosystem docs and repoint TOP-PRIORITIES
 
@@ -148,7 +203,7 @@ reviews the copy diff before it redeploys.**
 **Id:** task-4
 **Repository:** sneat-co/gametable
 **Verifies:** gaming-venue-profile#ac:venue-profile-persists
-**Depends-On:** 1
+**Depends-On:** —
 **Status:** planning
 
 Provision the venue through the existing `create_space` path so the profile
@@ -187,7 +242,7 @@ move the public aggregate — with the operator seeing the change.
 **Id:** task-7
 **Repository:** sneat-co/bookius
 **Verifies:** —
-**Depends-On:** 1
+**Depends-On:** —
 **Status:** planning
 
 Implement the minimum real booking lifecycle the audit found missing:
@@ -273,13 +328,66 @@ Walk the whole journey on production against The Gathering's real published
 schedule, from a device that has never visited the site, including both
 epilogue branches. Exit gate: no stage relies on seeded or browser-local data.
 
+### Task 14: Durable persistence for the venue bot
+
+**Id:** task-14
+**Repository:** sneat-co/gametable
+**Verifies:** —
+**Depends-On:** —
+**Status:** planning
+
+`dal4gametable.InMemoryRepository` is the only implementation of the repository
+ports, and `sneat-go` wires it into the **production** host. Every Telegram bot
+connection, table booking and RSVP therefore lives in process memory and is lost
+when Cloud Run recycles the instance. Implement a dalgo/Firestore repository
+behind the existing port interfaces and wire it in place of the in-memory one,
+which stays for tests.
+
+### Task 15: WhatsApp channel — submit templates, register the webhook
+
+**Id:** task-15
+**Repository:** sneat-co/sneat-bots, sneat-co/togethered
+**Verifies:** —
+**Depends-On:** —
+**Status:** planning
+
+`bots-fw-whatsapp v0.9.1` is already a `sneat-bots` dependency and ToGethered
+already defines five WhatsApp utility templates — including `togd_intent_notice`
+whose quick replies are "I'll be there / Maybe / Can't make it", i.e. RSVP over
+WhatsApp. They are seeded `pending`; **no WhatsApp webhook router is registered
+in `sneat-bots`**, so TOP-PRIORITIES #3 is genuinely unmet.
+
+**Start this on day one.** Its critical path is Meta's template review, not our
+code, and the founder-owned steps (Meta Business account, WhatsApp Business
+number, webhook URL verification) cannot be done by an agent. It must not sit on
+the demo critical path — Ireland's channel reality makes it the right long-term
+bet and the wrong thing to block a fortnight on.
+
+### Task 16: Telegram delivery polish for the venue bot
+
+**Id:** task-16
+**Repository:** sneat-co/sneat-bots
+**Verifies:** —
+**Depends-On:** —
+**Status:** planning
+
+Delivery layer only, behind the frozen `VenueBotService` contract: `/start`
+deep-link that hands out the ToGethered night link, copy and keyboard passes
+over the nine commands, and honest empty/error states. Off the critical path for
+The Gathering, who run on Facebook and Discord.
+
 ## Open Questions
 
 1. Does Task 7 fit the fortnight beside the RSVP spine? The founder chose the
    Bookius write path over a documented time-boxed exception knowing it eats
    most of week one; if week one shows it will not fit, the trade-off comes
    back to the founder rather than being absorbed by cutting scope.
-2. Epilogue B is unowned: if The Gathering declines, who retires the public
+2. Is a WhatsApp Business number and Meta Business account already provisioned?
+   Task 15 cannot start without them, and they are founder-owned.
+3. Does the demo need durable bot persistence (task 14), or is the Telegram bot
+   demoed only in a single uninterrupted session? The honest answer changes
+   whether task 14 is critical or optional.
+4. Epilogue B is unowned: if The Gathering declines, who retires the public
    venue page and closes the ToGethered spot, and within what window?
 
 ---
