@@ -52,7 +52,9 @@ export const CANONICAL_VENUES: VenueRecord[] = [
     tables: INITIAL_TABLES,
     games: INITIAL_GAMES,
     happenings: INITIAL_EVENTS,
-    discordUrl: 'https://discord.gg/yKnMsjKXYZ',
+    // No real Discord invite has been verified for The Gathering, a real
+    // business — do not fabricate one (spec/plans/the-gathering-pilot.md
+    // task-3). Add it back only once a real invite link is confirmed.
     websiteUrl: 'https://www.gathering.ie',
     featured: true,
   },

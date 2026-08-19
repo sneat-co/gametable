@@ -6,6 +6,11 @@ import { getVenueBySlug, getVenueTables } from '../venue-registry.ts';
 import { INITIAL_BRACKET } from '../data.ts';
 import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/layout.ts';
 
+// Venues that are demo previews on this live pilot deployment — not yet
+// operated by the venue itself. Keep this explicit and small; do not default
+// every venue to "demo" as more real operators come on board.
+const DEMO_PREVIEW_SLUGS = new Set(['the-gathering']);
+
 export function renderVenuePortalView(venueSlug: string): string {
   const venue = getVenueBySlug(venueSlug);
 
@@ -50,16 +55,26 @@ export function renderVenuePortalView(venueSlug: string): string {
   const phone = venue.phone;
   const address = venue.address;
   const hours = venue.hours;
-  const discordUrl = venue.discordUrl || 'https://discord.gg/yKnMsjKXYZ';
+  const discordUrl = venue.discordUrl; // no fabricated fallback — see venue-registry.ts
   const happenings = venue.happenings || [];
   const tables = getVenueTables(venue.slug, false);
   const games = venue.games || [];
   const tableCount = tables.length || venue.tableCount;
   const gameCount = venue.gameCount || games.length;
+  const isDemoPreview = DEMO_PREVIEW_SLUGS.has(venue.slug);
 
   return `
     ${renderPublicHeaderHtml()}
     <div class="venue-portal-container">
+      ${isDemoPreview ? `
+        <div class="demo-preview-banner" style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.45); border-radius: 12px; padding: 0.85rem 1.25rem; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <span style="font-size: 1.1rem;">🔎</span>
+          <div style="font-size: 0.85rem; color: #fde68a; line-height: 1.4;">
+            <strong>Demo preview — not operated by ${venueName}.</strong>
+            This page is a GameTable.space pilot preview built from ${venueName}'s own publicly published schedule. It is not published, endorsed, or managed by the venue.
+          </div>
+        </div>
+      ` : ''}
       <!-- Venue Hero Header with Live Atmosphere Photography -->
       <div class="venue-hero-card" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.75) 0%, rgba(17, 23, 38, 0.95) 100%), url('${venue.imageUrl}'); background-size: cover; background-position: center;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1.5rem;">
@@ -77,7 +92,7 @@ export function renderVenuePortalView(venueSlug: string): string {
             </div>
           </div>
           <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-            <a href="${discordUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">💬 Join Discord</a>
+            ${discordUrl ? `<a href="${discordUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">💬 Join Discord</a>` : ''}
             ${venue.websiteUrl ? `<a href="${venue.websiteUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">🌐 Official Site</a>` : ''}
             <a href="/venue/${venue.slug}/t/t1" class="btn btn-primary btn-sm">📍 I'm at a Table</a>
             <a href="/manage/venue/${venue.slug}" class="btn btn-secondary btn-sm">⚙️ Manage Venue</a>

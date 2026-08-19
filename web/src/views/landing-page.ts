@@ -490,7 +490,7 @@ export function renderLandingPageView(): string {
             <div class="atmosphere-card" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.1) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1613771404784-3a5686aa2be3?auto=format&fit=crop&w=800&q=80');">
               <div class="atmosphere-badge">🃏 TCG Stores</div>
               <div class="atmosphere-title">Card Game Centres</div>
-              <p class="atmosphere-desc">Prerelease seatings, Friday Night Magic, Lorcana cups, and seamless Wizards EventLink coexistence.</p>
+              <p class="atmosphere-desc">Prerelease seatings, Friday Night Magic, Lorcana cups, and Wizards EventLink codes displayed alongside your table allocations.</p>
             </div>
 
             <div class="atmosphere-card" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.1) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80');">
@@ -649,9 +649,9 @@ export function renderLandingPageView(): string {
 
             <div style="background: var(--bg-card); padding: 1.75rem; border-radius: 12px; border: 1px solid var(--border-subtle);">
               <div style="font-size: 1.8rem; margin-bottom: 0.75rem;">⚔️ FIDE & BCP</div>
-              <h4 style="font-weight: 700; margin-bottom: 0.5rem;">Federation TRF & Lists</h4>
+              <h4 style="font-weight: 700; margin-bottom: 0.5rem;">Federation TRF & Lists — planned</h4>
               <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5;">
-                Export standard TRF rating files for chess arbiters and deep-link to Best Coast Pairings for Warhammer 40k army lists.
+                TRF rating-file export for chess arbiters and a deep-link to Best Coast Pairings for Warhammer 40k army lists are on our roadmap, not available yet.
               </p>
             </div>
           </div>
@@ -665,12 +665,12 @@ export function renderLandingPageView(): string {
             <div class="section-tag">Sneat Gaming & Community Network</div>
             <h2 class="section-title">Better Together. One Unified Space.</h2>
             <p class="section-subtitle">
-              When you create your gaming venue on GameTable.space, you unlock seamless, zero-friction integration with our dedicated tournament and community gathering platforms.
+              Create your gaming venue on GameTable.space once, then run tournaments in Competios and game-night RSVPs in ToGethered against that same Space — no separate account or duplicate venue setup on either platform.
             </p>
           </div>
 
           <div class="ecosystem-grid">
-            <!-- Competios.com Card -->
+            <!-- Competios.app Card -->
             <div class="ecosystem-card">
               <div class="ecosystem-card-img" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.2) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=800&q=80');">
                 <span class="ecosystem-badge" style="color: var(--accent-cyan); border-color: rgba(6, 182, 212, 0.3);">🏆 Tournament & Bracket Engine</span>
@@ -679,12 +679,14 @@ export function renderLandingPageView(): string {
               <div class="ecosystem-card-body">
                 <h3 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 0.5rem;">Competitive Tournaments, Brackets & Fair Play</h3>
                 <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1.25rem;">
-                  Run single-elimination knockouts, Swiss-system pairings, and leagues with immutable, cryptographically verifiable match results.
+                  Competios runs single-elimination knockouts, round-robin, and Swiss-system tournaments — created from GameTable.space, with Competios holding the entries, fixtures, and standings.
                 </p>
                 <div class="ecosystem-feature-list">
-                  <div>✓ Automated match pairing & physical table assignment</div>
-                  <div>✓ Live public brackets with 0s latency updates</div>
-                  <div>✓ FIDE / ICU TRF export for rated chess arbiters</div>
+                  <div>✓ Single-elimination and round-robin tournament creation</div>
+                  <div>✓ Founder-assisted setup for your first tournament</div>
+                </div>
+                <div style="margin-top: 0.75rem; padding: 0.6rem 0.85rem; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; font-size: 0.78rem; color: #fde68a;">
+                  Planned: automated Swiss pairing with physical table assignment, live-updating public brackets, and FIDE/ICU TRF export for rated chess.
                 </div>
                 <div style="margin-top: 1.5rem;">
                   <a href="https://competios.com" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width: 100%; justify-content: space-between;">
@@ -695,25 +697,28 @@ export function renderLandingPageView(): string {
               </div>
             </div>
 
-            <!-- ToGethered.com Card -->
+            <!-- ToGethered.app Card -->
             <div class="ecosystem-card">
               <div class="ecosystem-card-img" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.2) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80');">
                 <span class="ecosystem-badge" style="color: var(--accent-green); border-color: rgba(16, 185, 129, 0.3);">👥 Social Nights & Community</span>
-                <div class="ecosystem-brand-title">ToGethered<span style="color: var(--accent-green);">.com</span></div>
+                <div class="ecosystem-brand-title">ToGethered<span style="color: var(--accent-green);">.app</span></div>
               </div>
               <div class="ecosystem-card-body">
                 <h3 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 0.5rem;">Club Nights, Social Meetups & RSVP</h3>
                 <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1.25rem;">
-                  Organise recurring weekly game nights, student society meetups, and open play tables with lightweight, mobile-first RSVP links.
+                  ToGethered owns RSVP for recurring weekly game nights: one link per night that opens with no account, and works from WhatsApp, Telegram, Discord, or a plain browser.
                 </p>
                 <div class="ecosystem-feature-list">
-                  <div>✓ Frictionless 1-tap RSVP without app download or login</div>
+                  <div>✓ One shareable link per game night — no app download to view or draft an RSVP</div>
+                  <div>✓ Sign in only when you submit your response</div>
                   <div>✓ Instant WhatsApp, Telegram, and Discord shareable announcement cards</div>
-                  <div>✓ Unified space roster and player attendance history</div>
+                </div>
+                <div style="margin-top: 0.75rem; padding: 0.6rem 0.85rem; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; font-size: 0.78rem; color: #fde68a;">
+                  Planned: a unified space roster and player attendance history across nights.
                 </div>
                 <div style="margin-top: 1.5rem;">
-                  <a href="https://togethered.com" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width: 100%; justify-content: space-between;">
-                    <span>Explore ToGethered.com</span>
+                  <a href="https://togethered.app" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width: 100%; justify-content: space-between;">
+                    <span>Explore ToGethered.app</span>
                     <span>→</span>
                   </a>
                 </div>
@@ -727,7 +732,7 @@ export function renderLandingPageView(): string {
               <div>
                 <h4 style="font-weight: 800; font-size: 1rem;">The Sneat Single-Space Guarantee</h4>
                 <p style="font-size: 0.85rem; color: var(--text-muted);">
-                  Create your venue once. Your members, tables, events, and tournament standings work seamlessly across GameTable, Competios, and ToGethered without duplicate data entry.
+                  Create your venue once. Your tables, events, and tournament standings run against that same Space across GameTable, Competios, and ToGethered — no re-entering your venue on each platform.
                 </p>
               </div>
             </div>
