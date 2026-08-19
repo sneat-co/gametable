@@ -68,6 +68,25 @@ export function isSneatAuthenticated(): boolean {
   return getSneatAuthUser() !== null;
 }
 
+/**
+ * Returns a real Firebase ID token for the currently signed-in user, or null
+ * if nobody is signed in. The sneat-go backend (api.sneat.cloud) verifies
+ * this token via `Authorization: Bearer <token>` — it does not trust any
+ * client-supplied user-id header. Every authenticated call to
+ * `api/sneat-api.ts` must await this before sending a request.
+ */
+export async function getSneatIdToken(): Promise<string | null> {
+  try {
+    const auth = getFirebaseAuth();
+    const current = auth.currentUser;
+    if (!current) return null;
+    return await current.getIdToken();
+  } catch (err) {
+    console.warn('Failed to obtain Firebase ID token:', err);
+    return null;
+  }
+}
+
 export function renderHeaderAuthButtonHtml(user: SneatUser | null): string {
   if (user) {
     const nameOrEmail = user.displayName || user.email;
