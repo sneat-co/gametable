@@ -1,0 +1,30 @@
+/**
+ * Bridges Ionic's own CSS custom properties onto this app's existing dark
+ * theme tokens (../style.css). MUST be imported from main.ts AFTER
+ * '@ionic/core/css/core.css' (and typography.css) so this :root block wins
+ * the cascade.
+ *
+ * Root cause of the page rendering on white instead of the dark theme:
+ * @ionic/core's own core.css injects, after our style.css, a rule
+ *   body { background: var(--ion-background-color); color: var(--ion-text-color) }
+ * Same specificity as our own `body { background-color: var(--bg-dark); ... }`
+ * rule in style.css, later in the cascade, so it wins — but
+ * --ion-background-color and --ion-text-color are never defined anywhere, so
+ * they resolve to nothing (transparent background, black text). Ionic's
+ * core.css also sets --ion-color-primary itself (stock blue #0054e9), which
+ * is why that one needs to land AFTER core.css in the cascade to be
+ * overridden, unlike the other two variables below which core.css only
+ * reads via var() and never defines.
+ */
+:root {
+  --ion-background-color: var(--bg-dark);
+  --ion-text-color: var(--text-main);
+
+  --ion-color-primary: var(--accent-green);
+  /* Ionic needs this as a bare comma-separated triplet, not a nested var(). */
+  --ion-color-primary-rgb: 16, 185, 129;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #0ea372;
+  --ion-color-primary-tint: #28c08e;
+}
