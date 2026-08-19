@@ -29,6 +29,16 @@ github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZb
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/rogpeppe/go-internal v1.14.1 h1:UQB4HGPB6osV0SQTLymcB4TgvyWu6ZyliaW0tI/otEQ=
 github.com/rogpeppe/go-internal v1.14.1/go.mod h1:MaRKkUm5W0goXpeCfT7UZI6fk/L7L7so1lCWt35ZSgc=
+github.com/sneat-co/calendarius/backend v0.5.0 h1:+frX/bjwNeuab7OKVnrbQIoiNly6Bi2lvupA47aAMi0=
+github.com/sneat-co/calendarius/backend v0.5.0/go.mod h1:64mj5gpUxQ470rWNNUTeO4BA6QEE7TXukecebW3zj6o=
+github.com/sneat-co/ext-calendarius/backend v0.0.5 h1:NdlTSvE6JNOch2c5GRCrOZ71Wn70nz95FKyqeAaXMOs=
+github.com/sneat-co/ext-calendarius/backend v0.0.5/go.mod h1:1aKBEU0fj5I3XyMCK2qlZstlwuQ1cr0TydKpS+rXs2c=
+github.com/sneat-co/ext-contactus/backend v0.1.7 h1:dnXn+3BOpVBTNW2E9GUOZFgVmpnfuuVd8FsXfvZsKRE=
+github.com/sneat-co/ext-contactus/backend v0.1.7/go.mod h1:YFOGBI3FvOC/ZBFY9Du1BJbgu4EGK/nmZusBVDm2giA=
+github.com/sneat-co/sneat-core-modules v0.61.0 h1:NG6OsSP3VdMQAjGcivbDorb09bC+jYBBtDIw6SIAt7U=
+github.com/sneat-co/sneat-core-modules v0.61.0/go.mod h1:QUeNe0I9sXnVgYKown6Aqs8ABcOthoQzv/ICJ+XAYas=
+github.com/sneat-co/sneat-go-core v0.63.0 h1:UrCigPRQmr1imn3IRfK6F61IyuL13hDypumO54PfoXQ=
+github.com/sneat-co/sneat-go-core v0.63.0/go.mod h1:Ym7UFBqFGk/1wG95DDldYN5aQ6i3n6/uHOklkxBg0Fk=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/testify v1.5.1/go.mod h1:5W2xD1RspED5o8YsWQXVCued0rvSQ+mT+I5cxcmMvtA=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=

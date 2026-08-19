@@ -3,7 +3,7 @@ module github.com/sneat-co/gametable/backend
 go 1.26
 
 require (
-	github.com/sneat-co/calendarius/backend v0.0.0
+	github.com/sneat-co/calendarius/backend v0.5.0
 	github.com/sneat-co/sneat-core-modules v0.61.0
 	github.com/sneat-co/sneat-go-core v0.63.0
 	github.com/stretchr/testify v1.11.1
@@ -32,12 +32,4 @@ require (
 	github.com/strongo/slice v0.3.5 // indirect
 	github.com/strongo/strongoapp v0.31.50 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
-)
-
-replace (
-	github.com/sneat-co/calendarius/backend => ../../calendarius/backend
-	github.com/sneat-co/ext-calendarius/backend => ../../ext-calendarius/backend
-	github.com/sneat-co/ext-contactus/backend => ../../ext-contactus/backend
-	github.com/sneat-co/sneat-core-modules => ../../sneat-core-modules
-	github.com/sneat-co/sneat-go-core => ../../sneat-go-core
 )
