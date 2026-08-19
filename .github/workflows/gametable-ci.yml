@@ -76,7 +76,11 @@ jobs:
               printf '%s\n' "$output" >&2
               exit "$status"
             fi
-            printf '%s' "$output"
+            # Drop "// indirect" go.mod lines: those are transitively pulled
+            # in by a dependency's own dependency graph (e.g. bots-fw-store
+            # via calendarius/backend), not something gametable's own code
+            # imports. Only a direct require or an actual .go import counts.
+            printf '%s' "$output" | grep -v '// indirect' || true
           }
 
           forbidden="$(scan 'github\.com/sneat-co/sneat-go(/|"|$)|github\.com/sneat-co/sneat-bots(/|"|$)|github\.com/bots-go-framework/')"
