@@ -18,6 +18,8 @@ Feature specifications for GameTable.space.
 | [Operator Console](operator-console/README.md) | Draft | The daily operational cockpit for gaming venue staff: "Today" activity dashboard, live table floorplan timeline, quick check-in actions, game checkout, and instant chat channel link dispatch. |
 | [Player Public Experience](player-public-experience/README.md) | Draft | The public, player-facing venue portal (`gametable.space/v/{venueSlug}`): venue info, play calendar, table reservations, live game library search, and mobile tournament tracking with zero required account creation. |
 | [Landing and Conversion Experience](landing-and-conversion/README.md) | Draft | The high-converting public landing and product discovery experience at `gametable.space`: clear category positioning, interactive venue showcase, interactive operator demo, transparent €9/month Founding Venue offer, and founder-led outreach booking. |
+| [Discord Venue Integration](discord-venue-integration/README.md) | Draft | Binding a venue Sneat Space to a Discord guild: installation, channel configuration, staff permissions, multi-tenant isolation, and the lifecycle of a bot that can be removed, re-added, or lose channel access. |
+| [Looking For Players Sessions](looking-for-players-sessions/README.md) | Draft | The channel-neutral GameTable capability that binds a player-intent aggregate to a game, a venue, and a physical table with real seat capacity — and converts a filled session into a held table. |
 
 ## Open Questions
 
