@@ -123,6 +123,9 @@ importers:
       eslint-plugin-playwright:
         specifier: ^2.0.0
         version: 2.11.0(eslint@10.8.1(jiti@2.7.0)(supports-color@7.2.0))
+      jiti:
+        specifier: 2.7.0
+        version: 2.7.0
       jsonc-eslint-parser:
         specifier: ^3.0.0
         version: 3.3.0
