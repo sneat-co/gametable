@@ -26,6 +26,17 @@ import {
   getStoredTelegramBotStatus,
 } from '../api/sneat-api.ts';
 import {
+  THE_GATHERING_REAL_SCHEDULE,
+  getCachedRealSpace,
+  provisionRealVenueSpace,
+  readBackRealVenueSpace,
+  publishGatheringSchedule,
+  getCachedRealHappenings,
+  getCachedTogetheredSpotId,
+  setCachedTogetheredSpotId,
+} from '../real-venue-state.ts';
+import { publicNightChoices } from '../togethered-link.ts';
+import {
   getSneatAuthUser,
   isSneatAuthenticated,
   logoutSneatUser,
@@ -767,6 +778,61 @@ export function renderOperatorConsoleView(venueSlugOrSpaceId?: string, tabId?: s
                   <a href="/venue/${activeSpace.slug}" target="_blank" style="color: var(--accent-green); font-size: 0.9rem;">https://gametable.space/venue/${activeSpace.slug}</a>
                 </div>
               </div>
+            </div>
+
+            <!-- 3. Real Sneat Space provisioning (task-4) -->
+            <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 2rem;">
+              <div class="glow-badge" style="margin-bottom: 0.5rem;">Real Backend State — Spaceus</div>
+              <h3 style="font-size: 1.3rem; font-weight: 800; color: #fff; margin-bottom: 0.5rem;">Provision as a real Sneat Space</h3>
+              <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 1rem; max-width: 640px;">
+                Creates this venue as a real Space in Spaceus (api.sneat.cloud, project sneat-eur3-1) instead of only living in this browser's storage. Requires you to be signed in — the create call is idempotent per signed-in user, so this is safe to run more than once.
+              </p>
+              ${(() => {
+                const cachedSpace = getCachedRealSpace(activeSpace.slug);
+                return `<div id="real-space-status" style="font-size: 0.85rem; color: ${cachedSpace ? 'var(--accent-green)' : 'var(--text-dim)'}; margin-bottom: 1rem; font-family: var(--font-mono);">${cachedSpace ? `✅ spaceId: ${cachedSpace.spaceId} (provisioned ${cachedSpace.provisionedAt})` : 'Not yet provisioned in this browser.'}</div>`;
+              })()}
+              <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                <button id="provision-real-space-btn" class="btn btn-primary btn-sm">☁️ Provision real Space</button>
+                <button id="readback-real-space-btn" class="btn btn-secondary btn-sm" style="display: ${getCachedRealSpace(activeSpace.slug) ? 'inline-flex' : 'none'};">🔄 Read back from Spaceus</button>
+              </div>
+              <div id="real-space-feedback" style="margin-top: 0.75rem; font-size: 0.8rem; display: none;"></div>
+            </div>
+
+            <!-- 4. Real Calendarius schedule (task-5) -->
+            <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 2rem;">
+              <div class="glow-badge" style="margin-bottom: 0.5rem;">Real Backend State — Calendarius</div>
+              <h3 style="font-size: 1.3rem; font-weight: 800; color: #fff; margin-bottom: 0.5rem;">Publish the real weekly schedule</h3>
+              <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 1rem; max-width: 640px;">
+                Publishes ${THE_GATHERING_REAL_SCHEDULE.length} recurring happenings sourced from the venue's own published schedule (gathering.ie/the-club) as real Calendarius happenings. Requires the Space to be provisioned first. Calendarius has no read/list API yet, so this button also doubles as this browser's only source of truth for "already published" — publishing again is safe (skips entries already confirmed) but a second device cannot see this state.
+              </p>
+              <div id="schedule-publish-list" style="display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1rem;">
+                ${THE_GATHERING_REAL_SCHEDULE.map((e) => `
+                  <div class="schedule-publish-row" data-key="${e.key}" style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-dim); padding: 0.3rem 0; border-bottom: 1px solid var(--border-subtle);">
+                    <span>${e.title} · ${e.dayLabel} ${e.startTime}</span>
+                    <span class="schedule-publish-status">${getCachedRealHappenings(activeSpace.slug).some((r) => r.key === e.key) ? '✅ Published' : '—'}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <button id="publish-schedule-btn" class="btn btn-primary btn-sm">📅 Publish real schedule to Calendarius</button>
+              <div id="schedule-publish-feedback" style="margin-top: 0.75rem; font-size: 0.8rem; display: none;"></div>
+            </div>
+
+            <!-- 5. ToGethered night link (task-6) -->
+            <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 2rem;">
+              <div class="glow-badge" style="margin-bottom: 0.5rem;">Real Backend State — ToGethered</div>
+              <h3 style="font-size: 1.3rem; font-weight: 800; color: #fff; margin-bottom: 0.5rem;">ToGethered game night link</h3>
+              <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 1rem; max-width: 640px;">
+                ToGethered — not GameTable — owns RSVP. There is currently no API to create a ToGethered "spot" for this venue; a spot is only created via ToGethered's own Telegram bot. Once the venue's spot exists, paste its Spot ID below to mint the same public link the bot hands out (<code>https://togethered.app/nights/{spotID}/{date}</code>).
+              </p>
+              <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+                <input type="text" id="togethered-spot-input" placeholder="ToGethered Spot ID (from the bot)" value="${getCachedTogetheredSpotId(activeSpace.slug) || ''}" class="form-input" style="flex: 1; min-width: 240px; background: #0c101c; border: 1px solid var(--border-active); color: #fff; padding: 0.55rem 0.9rem; border-radius: 8px; font-family: var(--font-mono); font-size: 0.85rem;" />
+                <button id="save-togethered-spot-btn" class="btn btn-secondary btn-sm">Save</button>
+              </div>
+              <div id="togethered-link-actions" style="display: ${getCachedTogetheredSpotId(activeSpace.slug) ? 'flex' : 'none'}; gap: 0.6rem; margin-top: 1rem; flex-wrap: wrap;">
+                <button id="copy-night-link-today-btn" class="btn btn-primary btn-sm">🔗 Copy tonight's link</button>
+                <button id="copy-night-link-tomorrow-btn" class="btn btn-secondary btn-sm">🔗 Copy tomorrow's link</button>
+              </div>
+              <div id="togethered-feedback" style="margin-top: 0.75rem; font-size: 0.8rem; display: none;"></div>
             </div>
           </div>
         </div>
@@ -1792,6 +1858,137 @@ export function attachOperatorEvents(): void {
       alert(`Failed to disconnect: ${err instanceof Error ? err.message : String(err)}`);
     }
   });
+
+  // Real Spaceus provisioning (task-4)
+  document.getElementById('provision-real-space-btn')?.addEventListener('click', async () => {
+    const slug = getActiveSpace().slug;
+    const statusEl = document.getElementById('real-space-status');
+    const feedbackEl = document.getElementById('real-space-feedback');
+    const readbackBtn = document.getElementById('readback-real-space-btn');
+    if (feedbackEl) {
+      feedbackEl.style.display = 'block';
+      feedbackEl.style.color = 'var(--accent-cyan)';
+      feedbackEl.textContent = 'Calling create_space on api.sneat.cloud...';
+    }
+    try {
+      const record = await provisionRealVenueSpace(slug, getActiveSpace().name);
+      if (statusEl) {
+        statusEl.style.color = 'var(--accent-green)';
+        statusEl.textContent = `✅ spaceId: ${record.spaceId} (provisioned ${record.provisionedAt})`;
+      }
+      if (readbackBtn) readbackBtn.style.display = 'inline-flex';
+      if (feedbackEl) {
+        feedbackEl.style.color = 'var(--accent-green)';
+        feedbackEl.textContent = 'Space provisioned in Spaceus.';
+      }
+    } catch (err) {
+      if (feedbackEl) {
+        feedbackEl.style.color = '#f87171';
+        feedbackEl.textContent = err instanceof Error ? err.message : String(err);
+      }
+    }
+  });
+
+  document.getElementById('readback-real-space-btn')?.addEventListener('click', async () => {
+    const slug = getActiveSpace().slug;
+    const cached = getCachedRealSpace(slug);
+    const feedbackEl = document.getElementById('real-space-feedback');
+    if (!cached) return;
+    if (feedbackEl) {
+      feedbackEl.style.display = 'block';
+      feedbackEl.style.color = 'var(--accent-cyan)';
+      feedbackEl.textContent = 'Reading back from GET /v0/space...';
+    }
+    try {
+      const space = await readBackRealVenueSpace(cached.spaceId);
+      if (feedbackEl) {
+        feedbackEl.style.color = 'var(--accent-green)';
+        feedbackEl.textContent = `✅ Confirmed live in Spaceus — title: "${space?.title ?? space?.Title ?? '(unknown)'}"`;
+      }
+    } catch (err) {
+      if (feedbackEl) {
+        feedbackEl.style.color = '#f87171';
+        feedbackEl.textContent = err instanceof Error ? err.message : String(err);
+      }
+    }
+  });
+
+  // Real Calendarius schedule publishing (task-5)
+  document.getElementById('publish-schedule-btn')?.addEventListener('click', async () => {
+    const slug = getActiveSpace().slug;
+    const feedbackEl = document.getElementById('schedule-publish-feedback');
+    const cachedSpace = getCachedRealSpace(slug);
+    if (!cachedSpace) {
+      if (feedbackEl) {
+        feedbackEl.style.display = 'block';
+        feedbackEl.style.color = '#f87171';
+        feedbackEl.textContent = 'Provision the real Space first (above) before publishing happenings.';
+      }
+      return;
+    }
+    if (feedbackEl) {
+      feedbackEl.style.display = 'block';
+      feedbackEl.style.color = 'var(--accent-cyan)';
+      feedbackEl.textContent = `Publishing ${THE_GATHERING_REAL_SCHEDULE.length} happenings via create_happening...`;
+    }
+    try {
+      const results = await publishGatheringSchedule(slug, cachedSpace.spaceId);
+      results.forEach((r) => {
+        const row = document.querySelector(`.schedule-publish-row[data-key="${r.key}"] .schedule-publish-status`);
+        if (row) {
+          row.textContent =
+            r.status === 'failed' ? `❌ ${r.error}` : r.status === 'already-published' ? '✅ Published' : '✅ Published';
+        }
+      });
+      const failedCount = results.filter((r) => r.status === 'failed').length;
+      if (feedbackEl) {
+        feedbackEl.style.color = failedCount ? '#f87171' : 'var(--accent-green)';
+        feedbackEl.textContent = failedCount
+          ? `Published with ${failedCount} failure(s) — see rows above.`
+          : `All ${results.length} happenings confirmed in Calendarius.`;
+      }
+    } catch (err) {
+      if (feedbackEl) {
+        feedbackEl.style.color = '#f87171';
+        feedbackEl.textContent = err instanceof Error ? err.message : String(err);
+      }
+    }
+  });
+
+  // ToGethered night link (task-6)
+  document.getElementById('save-togethered-spot-btn')?.addEventListener('click', () => {
+    const slug = getActiveSpace().slug;
+    const input = document.getElementById('togethered-spot-input') as HTMLInputElement | null;
+    const actions = document.getElementById('togethered-link-actions');
+    const feedbackEl = document.getElementById('togethered-feedback');
+    const spotId = input?.value?.trim() || '';
+    setCachedTogetheredSpotId(slug, spotId);
+    if (actions) actions.style.display = spotId ? 'flex' : 'none';
+    if (feedbackEl) {
+      feedbackEl.style.display = 'block';
+      feedbackEl.style.color = spotId ? 'var(--accent-green)' : 'var(--text-dim)';
+      feedbackEl.textContent = spotId ? 'Saved in this browser.' : 'Cleared.';
+    }
+  });
+
+  function copyTogetheredNightLink(when: 'today' | 'tomorrow') {
+    const slug = getActiveSpace().slug;
+    const spotId = getCachedTogetheredSpotId(slug);
+    const feedbackEl = document.getElementById('togethered-feedback');
+    if (!spotId) return;
+    const choices = publicNightChoices(spotId, new Date(), 'Europe/Dublin');
+    const url = when === 'today' ? choices[0].url : choices[1].url;
+    navigator.clipboard?.writeText(url).then(() => {
+      if (feedbackEl) {
+        feedbackEl.style.display = 'block';
+        feedbackEl.style.color = 'var(--accent-green)';
+        feedbackEl.textContent = `Copied: ${url}`;
+      }
+    });
+  }
+
+  document.getElementById('copy-night-link-today-btn')?.addEventListener('click', () => copyTogetheredNightLink('today'));
+  document.getElementById('copy-night-link-tomorrow-btn')?.addEventListener('click', () => copyTogetheredNightLink('tomorrow'));
 
   // Export TRF
   document.getElementById('btn-export-trf')?.addEventListener('click', () => {
