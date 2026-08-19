@@ -1,0 +1,25 @@
+/**
+ * The ONE brand token this app defines. Names reused from
+ * sneat-co/sneat-astro src/styles/contract.css (--color-accent,
+ * --color-accent-strong, --color-accent-soft, --color-accent-text), per the
+ * ionic-primeng-spike this app is based on.
+ *
+ * Ionic reads these live, via ./ionic-bridge.css (see brand-preset.ts for
+ * how PrimeNG uses the SAME hex value, but as a build-time generated ramp
+ * rather than a live var() reference — keep BASE_ACCENT_HEX in
+ * scripts/generate-primeng-palette.mjs in sync with --color-accent below).
+ *
+ * Colour chosen deliberately far from both libraries' stock blues (Ionic
+ * default primary #0054e9, PrimeNG Aura default primary emerald) so a
+ * leftover stock-blue control is obvious at a glance.
+ */
+:root {
+  --color-accent: #7c3aed; /* violet-600 */
+  --color-accent-strong: #5b21b6; /* violet-800, hover/active */
+  --color-accent-soft: #ede9fe; /* violet-100, soft/lighter shades */
+  --color-accent-text: #ffffff; /* text/icon colour drawn on --color-accent */
+
+  /* Decomposed RGB triplet of --color-accent, required verbatim (not a
+     nested var()) by Ionic — see ionic-bridge.css. */
+  --color-accent-rgb: 124, 58, 237;
+}

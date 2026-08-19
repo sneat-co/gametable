@@ -3,3 +3,12 @@ node_modules/
 dist/
 .wrangler/
 .DS_Store
+
+# Nx / Angular (apps/gametable-app workspace)
+.angular/
+.nx/cache/
+.nx/workspace-data/
+tmp/
+out-tsc/
+.pnpm-store/
+pnpm-lock.yaml.bak
