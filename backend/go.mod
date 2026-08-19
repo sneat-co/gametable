@@ -7,6 +7,7 @@ require (
 	github.com/sneat-co/sneat-core-modules v0.61.0
 	github.com/sneat-co/sneat-go-core v0.63.0
 	github.com/stretchr/testify v1.11.1
+	github.com/strongo/logus v0.4.1
 	github.com/strongo/validation v0.0.10
 )
 
@@ -27,7 +28,7 @@ require (
 	github.com/sneat-co/ext-contactus/backend v0.1.7 // indirect
 	github.com/strongo/analytics v0.2.5 // indirect
 	github.com/strongo/decimal v0.1.2 // indirect
-	github.com/strongo/logus v0.4.1 // indirect
+	github.com/strongo/delaying v0.2.3 // indirect
 	github.com/strongo/random v0.0.1 // indirect
 	github.com/strongo/slice v0.3.5 // indirect
 	github.com/strongo/strongoapp v0.31.50 // indirect
