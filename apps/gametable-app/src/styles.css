@@ -1,0 +1,22 @@
+/* Ionic core CSS — the standard set the Ionic Angular standalone starter
+   ships (core + normalize + structure + typography + display). */
+@import '@ionic/angular/css/core.css';
+@import '@ionic/angular/css/normalize.css';
+@import '@ionic/angular/css/structure.css';
+@import '@ionic/angular/css/typography.css';
+@import '@ionic/angular/css/display.css';
+
+/* PrimeNG icon font (used by p-organizationchart's expand/collapse toggle). */
+@import 'primeicons/primeicons.css';
+
+/* Our one shared brand token, then Ionic's bridge onto it. PrimeNG's
+   equivalent bridge lives entirely in TypeScript (brand-preset.ts, via the
+   runtime lib) since PrimeNG's styled mode generates its own <style> tag at
+   runtime rather than reading a stylesheet. */
+@import './styles/tokens.css';
+@import './styles/ionic-bridge.css';
+
+body {
+  margin: 0;
+  font-family: var(--ion-font-family, sans-serif);
+}

@@ -1,0 +1,71 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>{{ venue.name }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <ion-card>
+    <ion-card-header>
+      <ion-card-subtitle>Venue</ion-card-subtitle>
+      <ion-card-title>{{ tournament.title }}</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-list lines="none">
+        <ion-item>
+          <ion-label>Address</ion-label>
+          <ion-note slot="end">{{ venue.address }}</ion-note>
+        </ion-item>
+        <ion-item>
+          <ion-label>Game</ion-label>
+          <ion-note slot="end">{{ tournament.gameTitle }}</ion-note>
+        </ion-item>
+        <ion-item>
+          <ion-label>Format</ion-label>
+          <ion-note slot="end">Single elimination</ion-note>
+        </ion-item>
+        <ion-item>
+          <ion-label>Status</ion-label>
+          <ion-note slot="end">{{ statusLabel[tournament.status] }}</ion-note>
+        </ion-item>
+        <ion-item>
+          <ion-label>Entrants</ion-label>
+          <ion-note slot="end">{{ tournament.entrants.length }}</ion-note>
+        </ion-item>
+      </ion-list>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Bracket</ion-card-title>
+      <ion-card-subtitle>
+        Fixture data — rendered with PrimeNG's organization chart
+      </ion-card-subtitle>
+    </ion-card-header>
+    <ion-card-content class="bracket-scroll">
+      <p-organizationchart [value]="bracketRoots" selectionMode="single">
+        <ng-template let-node pTemplate="default">
+          <div class="match-node" [class.match-node--in-progress]="!node.data.match.isComplete">
+            <div class="match-node__round">{{ node.data.roundName }}</div>
+            <div
+              class="match-node__entrant"
+              [class.match-node__entrant--winner]="node.data.match.winnerId === node.data.match.playerAId"
+            >
+              <span class="match-node__entrant-name">{{ node.data.playerAName }}</span>
+              <span class="match-node__entrant-score">{{ node.data.match.scoreA ?? '–' }}</span>
+            </div>
+            <div
+              class="match-node__entrant"
+              [class.match-node__entrant--winner]="node.data.match.winnerId === node.data.match.playerBId"
+            >
+              <span class="match-node__entrant-name">{{ node.data.playerBName }}</span>
+              <span class="match-node__entrant-score">{{ node.data.match.scoreB ?? '–' }}</span>
+            </div>
+            <div class="match-node__table">Table {{ node.data.match.tableNumber }}</div>
+          </div>
+        </ng-template>
+      </p-organizationchart>
+    </ion-card-content>
+  </ion-card>
+</ion-content>

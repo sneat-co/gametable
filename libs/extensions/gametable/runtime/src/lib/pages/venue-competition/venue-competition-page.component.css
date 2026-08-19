@@ -1,0 +1,60 @@
+.bracket-scroll {
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.match-node {
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--p-content-border-color, #d7c4f8);
+  background: var(--p-content-background, #ffffff);
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.match-node--in-progress {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.match-node__round {
+  padding: 4px 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-accent-text);
+  background: var(--color-accent);
+}
+
+.match-node__entrant {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--p-content-border-color, #ede9fe);
+}
+
+.match-node__entrant:last-of-type {
+  border-bottom: none;
+}
+
+.match-node__entrant--winner .match-node__entrant-name {
+  font-weight: 700;
+  color: var(--color-accent-strong);
+}
+
+.match-node__entrant-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.match-node__table {
+  padding: 2px 8px 6px;
+  font-size: 0.7rem;
+  color: #6b7280;
+}
