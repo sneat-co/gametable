@@ -1,0 +1,19 @@
+# Mirrors sneat-co/togethered's pnpm-workspace.yaml conventions. This workspace
+# has no @angular/fire dependency (no auth/backend wiring here), so the
+# @angular/compiler override that guards against a second @angular/core copy
+# is kept only as a defensive default should a future dependency pull it in.
+overrides:
+  '@angular/compiler': '$@angular/core'
+# Bound workspace-member discovery to the real source packages (root + libs).
+# Without this, pnpm globs every package.json — including dist/ build copies —
+# so `pnpm install` after a build fails with ERR_PNPM_OUTDATED_LOCKFILE.
+# web/ is the existing public Vite app and is intentionally excluded — it is
+# not part of this Nx/Angular workspace and must keep working untouched.
+packages:
+  - 'apps/*'
+  - 'libs/**'
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - '@swc/core'
+  - esbuild
+  - nx
