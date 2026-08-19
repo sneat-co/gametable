@@ -1,0 +1,24 @@
+{
+  "name": "@sneat/gametable-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:dry-run": "npm run build && wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5",
+    "vite": "^5.2.11",
+    "vitest": "^1.6.0",
+    "wrangler": "^4.123.0"
+  },
+  "dependencies": {
+    "@ionic/core": "^8.8.18",
+    "firebase": "^12.17.1"
+  }
+}

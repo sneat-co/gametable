@@ -1,0 +1,5 @@
+specscore.local.yaml
+node_modules/
+dist/
+.wrangler/
+.DS_Store

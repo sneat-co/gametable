@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GameTable.space — The Operating Platform for Gaming Spaces</title>
+    <meta
+      name="description"
+      content="Run your physical tables, game library, recurring event nights, and tournament brackets in one place — without forcing your community to switch their chat apps."
+    />
+    <!-- OpenGraph -->
+    <meta property="og:title" content="GameTable.space — The Operating Platform for Gaming Spaces" />
+    <meta
+      property="og:description"
+      content="The dedicated operating platform for Friendly Local Game Stores, board game cafés, tabletop clubs, and TCG shops."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://gametable.space" />
+    <!-- Google Analytics (GA4 - Sneat-Co) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-RTDZXGH29W"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-RTDZXGH29W', { allow_google_signals: false, allow_ad_personalization_signals: false });
+    </script>
+    <!-- Styles -->
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <!-- Dynamic SPA Mount Point -->
+    <div id="app-root"></div>
+
+    <!-- Global Toast Container -->
+    <div id="toast" class="toast"></div>
+
+    <!-- Scripts -->
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

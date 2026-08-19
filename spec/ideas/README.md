@@ -1,0 +1,24 @@
+---
+format: https://specscore.md/ideas-index-specification
+---
+
+# Ideas
+
+Pre-spec one-pagers for GameTable.space.
+
+## Index
+
+| Idea | Status | Date | Owner | Promotes To |
+|------|--------|------|-------|-------------|
+| [competitions-and-tournaments](competitions-and-tournaments.md) | Specifying | 2026-08-18 | alex | competitions-and-tournaments |
+| [game-library-inventory](game-library-inventory.md) | Specifying | 2026-08-18 | alex | game-library-inventory |
+| [gametable](gametable.md) | Specifying | 2026-08-18 | alex | gaming-venue-profile, table-space-management, game-library-inventory, gaming-events-and-nights, competitions-and-tournaments, operator-console, player-public-experience, landing-and-conversion |
+| [gaming-events-and-nights](gaming-events-and-nights.md) | Specifying | 2026-08-18 | alex | gaming-events-and-nights |
+| [table-and-space-management](table-and-space-management.md) | Specifying | 2026-08-18 | alex | table-space-management |
+
+## Open Questions
+
+None at this time.
+
+---
+*This document follows the https://specscore.md/ideas-index-specification*
