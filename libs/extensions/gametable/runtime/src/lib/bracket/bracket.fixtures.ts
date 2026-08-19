@@ -16,17 +16,24 @@ import type {
  * real DTO shapes (see `./tournament.types.ts`); it is not wired to any
  * service, HTTP client, or Firestore read, and nothing here should ever be
  * mistaken for a live read path.
+ *
+ * The EVENT identity below (venue name, tournament title, game, date) is
+ * real — sourced from https://www.gathering.ie/events on 2026-08-19. The
+ * PARTICIPANTS and every match RESULT are synthetic (Player A..H, made-up
+ * scores) — The Gathering's site publishes no player names, entry fees,
+ * formats, or capacities, and none are invented here. Do not mistake the
+ * real event name for a real bracket: no Competios backend is connected.
  */
 
 const ENTRANTS: TournamentEntrant[] = [
-  { id: 'e1', name: 'Ari Voss', seed: 1, score: 3 },
-  { id: 'e2', name: 'Priya Nandan', seed: 2, score: 2 },
-  { id: 'e3', name: 'Leo Marchetti', seed: 3, score: 2 },
-  { id: 'e4', name: 'Sana Okafor', seed: 4, score: 1 },
-  { id: 'e5', name: 'Tomas Reyes', seed: 5, score: 1 },
-  { id: 'e6', name: 'Nadia Kessler', seed: 6, score: 1 },
-  { id: 'e7', name: 'Owen Bright', seed: 7, score: 0 },
-  { id: 'e8', name: 'Mika Sorensen', seed: 8, score: 0 },
+  { id: 'e1', name: 'Player A', seed: 1, score: 3 },
+  { id: 'e2', name: 'Player B', seed: 2, score: 2 },
+  { id: 'e3', name: 'Player C', seed: 3, score: 2 },
+  { id: 'e4', name: 'Player D', seed: 4, score: 1 },
+  { id: 'e5', name: 'Player E', seed: 5, score: 1 },
+  { id: 'e6', name: 'Player F', seed: 6, score: 1 },
+  { id: 'e7', name: 'Player G', seed: 7, score: 0 },
+  { id: 'e8', name: 'Player H', seed: 8, score: 0 },
 ];
 
 const QUARTERFINALS: MatchRecord[] = [
@@ -115,16 +122,22 @@ const ROUNDS: TournamentRound[] = [
 
 export const FIXTURE_TOURNAMENT: TournamentRecord = {
   tournamentId: 'fixture-tournament-1',
-  title: 'Friday Night Skirmish — Summer Cup',
-  gameTitle: 'Star Realms',
+  // Real event name and game, reproduced exactly as gathering.ie writes
+  // them. Chosen over the site's other listings because a championship
+  // plausibly runs single elimination — the only shape this scaffold's
+  // organization-chart bracket can represent.
+  title: 'Battletech Irish Munster Championships',
+  gameTitle: 'Battletech',
   format: 'single_elimination',
   status: 'in_progress',
   entrants: ENTRANTS,
   rounds: ROUNDS,
-  createdAt: '2026-08-14T18:00:00.000Z',
+  // Event date per gathering.ie (27 June 2026); no real match results
+  // exist yet, so this is not a "created" timestamp in any live-data sense.
+  createdAt: '2026-06-27T00:00:00.000Z',
 };
 
 export const FIXTURE_VENUE: VenueSummary = {
-  name: 'The Gathering — Limerick',
-  address: '14 Catherine Street, Limerick, Ireland',
+  name: 'The Gathering',
+  address: 'Limerick, Ireland',
 };
