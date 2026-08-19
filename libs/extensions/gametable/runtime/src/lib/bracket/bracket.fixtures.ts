@@ -139,5 +139,8 @@ export const FIXTURE_TOURNAMENT: TournamentRecord = {
 
 export const FIXTURE_VENUE: VenueSummary = {
   name: 'The Gathering',
-  address: 'Limerick, Ireland',
+  // Matches the address already used for this same venue in web/src (data.ts,
+  // venue-registry.ts, operator-console.ts) — reused for consistency across
+  // the demo, not independently invented here.
+  address: '13 Thomas St, Limerick, Ireland',
 };
