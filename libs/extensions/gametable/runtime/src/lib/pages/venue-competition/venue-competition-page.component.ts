@@ -14,6 +14,7 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/angular/standalone';
+import { Button } from 'primeng/button';
 import { OrganizationChart } from 'primeng/organizationchart';
 import { PrimeTemplate } from 'primeng/api';
 import type { TreeNode } from 'primeng/api';
@@ -45,6 +46,7 @@ import type { TournamentRecord, VenueSummary } from '../../bracket/tournament.ty
     IonItem,
     IonLabel,
     IonNote,
+    Button,
     OrganizationChart,
     PrimeTemplate,
   ],
@@ -63,4 +65,8 @@ export class VenueCompetitionPageComponent {
     in_progress: 'In progress',
     completed: 'Completed',
   };
+
+  protected print(): void {
+    window.print();
+  }
 }
