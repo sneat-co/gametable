@@ -4,7 +4,7 @@
 import { renderTableQRView } from './views/table-qr.ts';
 import { renderTablePrintView } from './views/table-print.ts';
 import { renderTableSettingsView, attachTableSettingsEvents } from './views/table-settings.ts';
-import { renderVenuePortalView, attachVenuePortalEvents } from './views/venue-portal.ts';
+import { renderVenuePortalView, attachVenuePortalEvents, isPortalTabSlug } from './views/venue-portal.ts';
 import { renderOperatorConsoleView, attachOperatorEvents } from './views/operator-console.ts';
 import { renderVenuesListView } from './views/venues-list.ts';
 import { renderVenueRegistrationView, attachVenueRegisterEvents } from './views/venue-register.ts';
@@ -118,7 +118,21 @@ export function handleRoute(): void {
     return;
   }
 
-  // 7. Match /venue/:venueSlug (and legacy /v/:venueSlug)
+  // 6b. Match /venue/:venueSlug/:tab (and legacy /v/:venueSlug/:tab) — one of
+  // the venue portal's own tab URLs, e.g. /venue/the-gathering/events. Must
+  // come after the /t/:tableId match above (different, 3-segment route) and
+  // before the bare /venue/:venueSlug match below (its own fallback default).
+  const venueTabMatch = path.match(/^\/(?:venue|v)\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/?$/);
+  if (venueTabMatch && isPortalTabSlug(venueTabMatch[2])) {
+    appRoot.innerHTML = renderVenuePortalView(venueTabMatch[1], venueTabMatch[2]);
+    attachVenuePortalEvents();
+    updateHeaderAuthState();
+    return;
+  }
+
+  // 7. Match /venue/:venueSlug (and legacy /v/:venueSlug) — renders the
+  // default tab (Events). Kept working bare, no forced redirect: this URL
+  // may already be shared/printed/QR-coded.
   const venueMatch = path.match(/^\/(?:venue|v)\/([a-zA-Z0-9_-]+)\/?$/);
   if (venueMatch) {
     appRoot.innerHTML = renderVenuePortalView(venueMatch[1]);

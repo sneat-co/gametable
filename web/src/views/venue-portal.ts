@@ -59,7 +59,20 @@ function renderRealScheduleAndNightLinkHtml(venueSlug: string, venueName: string
 // every venue to "demo" as more real operators come on board.
 const DEMO_PREVIEW_SLUGS = new Set(['the-gathering']);
 
-export function renderVenuePortalView(venueSlug: string): string {
+// Each portal tab gets its own URL segment, e.g. /venue/the-gathering/events.
+// The slug IS the internal tab key (used for data-portal-tab and the
+// #portal-tab-<slug> content id) — one identifier, not two kept in sync by
+// hand. Exported so router.ts can recognise a deep link to a specific tab.
+export const PORTAL_TAB_SLUGS = ['events', 'game-library', 'tables-availability', 'competitions'] as const;
+export type PortalTabSlug = (typeof PORTAL_TAB_SLUGS)[number];
+const DEFAULT_PORTAL_TAB: PortalTabSlug = 'events';
+
+export function isPortalTabSlug(value: string | undefined): value is PortalTabSlug {
+  return !!value && (PORTAL_TAB_SLUGS as readonly string[]).includes(value);
+}
+
+export function renderVenuePortalView(venueSlug: string, requestedTab?: string): string {
+  const activeTab: PortalTabSlug = isPortalTabSlug(requestedTab) ? requestedTab : DEFAULT_PORTAL_TAB;
   const venue = getVenueBySlug(venueSlug);
 
   // If the venue is not registered, show 404 Not Found (do not fabricate fake data!)
@@ -156,18 +169,19 @@ export function renderVenuePortalView(venueSlug: string): string {
         </div>
       </div>
 
-      ${REAL_SCHEDULE_SLUGS.has(venue.slug) ? renderRealScheduleAndNightLinkHtml(venue.slug, venueName) : ''}
-
-      <!-- Main Portal Navigation Tabs -->
+      <!-- Main Portal Navigation Tabs — each is its own URL (/venue/${venue.slug}/<tab>) -->
       <div class="tab-nav" style="margin-bottom: 2rem;">
-        <button class="tab-btn active" data-portal-tab="events">📅 Upcoming Happenings (${happenings.length})</button>
-        <button class="tab-btn" data-portal-tab="games">📦 Browse Game Library (${games.length})</button>
-        <button class="tab-btn" data-portal-tab="floorplan">🪑 Live Table Availability (${tables.length})</button>
-        <button class="tab-btn" data-portal-tab="bracket">🏆 Tournament Standings</button>
+        <a href="/venue/${venue.slug}/events" class="tab-btn${activeTab === 'events' ? ' active' : ''}" data-portal-tab="events">📅 Events (${happenings.length})</a>
+        <a href="/venue/${venue.slug}/game-library" class="tab-btn${activeTab === 'game-library' ? ' active' : ''}" data-portal-tab="game-library">📦 Game Library (${games.length})</a>
+        <a href="/venue/${venue.slug}/tables-availability" class="tab-btn${activeTab === 'tables-availability' ? ' active' : ''}" data-portal-tab="tables-availability">🪑 Tables Availability (${tables.length})</a>
+        <a href="/venue/${venue.slug}/competitions" class="tab-btn${activeTab === 'competitions' ? ' active' : ''}" data-portal-tab="competitions">🏆 Competitions</a>
       </div>
 
       <!-- Tab Content 1: Events / Calendarius Happenings -->
-      <div id="portal-tab-events" class="portal-tab-content active">
+      <div id="portal-tab-events" class="portal-tab-content${activeTab === 'events' ? ' active' : ''}">
+        <!-- The venue's real published schedule lives here — Events is a schedule of
+             events, so this is its natural home; see renderRealScheduleAndNightLinkHtml. -->
+        ${REAL_SCHEDULE_SLUGS.has(venue.slug) ? renderRealScheduleAndNightLinkHtml(venue.slug, venueName) : ''}
         <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
           <div>
             <h3 style="font-size: 1.2rem; font-weight: 700;">Live Happenings from ${venueName}</h3>
@@ -214,7 +228,7 @@ export function renderVenuePortalView(venueSlug: string): string {
       </div>
 
       <!-- Tab Content 2: Games -->
-      <div id="portal-tab-games" class="portal-tab-content">
+      <div id="portal-tab-game-library" class="portal-tab-content${activeTab === 'game-library' ? ' active' : ''}">
         <div class="game-grid">
           ${games.map(
             (g) => `
@@ -241,7 +255,7 @@ export function renderVenuePortalView(venueSlug: string): string {
       </div>
 
       <!-- Tab Content 3: Floorplan -->
-      <div id="portal-tab-floorplan" class="portal-tab-content">
+      <div id="portal-tab-tables-availability" class="portal-tab-content${activeTab === 'tables-availability' ? ' active' : ''}">
         <div class="floorplan-grid">
           ${tables.map(
             (t) => `
@@ -269,8 +283,10 @@ export function renderVenuePortalView(venueSlug: string): string {
         </div>
       </div>
 
-      <!-- Tab Content 4: Bracket -->
-      <div id="portal-tab-bracket" class="portal-tab-content">
+      <!-- Tab Content 4: Bracket (labelled "Competitions" — matches the label the
+           operator console already uses for this same Competios-backed data,
+           see operator-console.ts's "🏆 Competitions" tab) -->
+      <div id="portal-tab-competitions" class="portal-tab-content${activeTab === 'competitions' ? ' active' : ''}">
         <div class="bracket-wrapper">
           <div class="bracket-rounds">
             <div class="bracket-round-col">
@@ -323,9 +339,21 @@ export function renderVenuePortalView(venueSlug: string): string {
 }
 
 export function attachVenuePortalEvents(): void {
+  // Tabs are real <a href="/venue/:slug/:tab"> elements now (see
+  // renderVenuePortalView) so a deep link, right-click "open in new tab", and
+  // no-JS crawler all get a real URL. On a plain click we still want the
+  // instant, no-reload tab switch this page had before — so we intercept the
+  // click here (stopPropagation keeps router.ts's document-level link
+  // handler from also firing a full re-render + scroll-to-top) and just push
+  // the URL. Back/forward still works: router.ts's popstate listener calls
+  // handleRoute(), which re-renders this whole view from the URL's tab
+  // segment.
   const tabs = document.querySelectorAll('[data-portal-tab]');
   tabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
+    tab.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
       tabs.forEach((t) => t.classList.remove('active'));
       tab.classList.add('active');
 
@@ -334,6 +362,11 @@ export function attachVenuePortalEvents(): void {
         content.classList.remove('active');
       });
       document.getElementById(`portal-tab-${target}`)?.classList.add('active');
+
+      const href = tab.getAttribute('href');
+      if (href && window.location.pathname !== href) {
+        window.history.pushState({}, '', href);
+      }
     });
   });
 

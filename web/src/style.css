@@ -542,6 +542,11 @@ header#main-site-header {
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
+  /* .tab-btn is now also used on the venue portal's tab-nav <a> elements
+     (each tab has its own URL), not just <button>s elsewhere. */
+  text-decoration: none;
+  display: inline-block;
+  font-family: inherit;
 }
 
 .tab-btn:hover {
