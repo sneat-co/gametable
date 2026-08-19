@@ -542,6 +542,105 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     expect(portalHtml).toContain('id="main-site-footer"');
   });
 
+  it('should render the public Competitions tab as a list of the venue\'s real competitions, not a hardcoded bracket', () => {
+    const html = renderVenuePortalView('the-gathering', 'competitions');
+
+    // Driven by getVenueCompetitions('the-gathering') — real seed data, no hardcoded rows
+    expect(html).toContain('MTG Regional Championship Qualifier');
+    expect(html).toContain('Pariah Nexus 2,000pt 40k Tournament');
+    expect(html).toContain('Munster Rapid Chess Grand Prix');
+    expect(html).toContain('Magic: The Gathering (Pioneer Format)');
+    expect(html).toContain('24/32 Players');
+
+    // The in-progress competition sorts ahead of the upcoming ones
+    const rcqIndex = html.indexOf('MTG Regional Championship Qualifier');
+    const wh40kIndex = html.indexOf('Pariah Nexus 2,000pt 40k Tournament');
+    expect(rcqIndex).toBeGreaterThan(-1);
+    expect(rcqIndex).toBeLessThan(wh40kIndex);
+
+    // The old hardcoded bracket must be gone from this tab
+    expect(html).not.toContain('bracket-wrapper');
+    expect(html).not.toContain('Semifinals');
+    expect(html).not.toContain('Grand Final');
+    expect(html).not.toContain('Eoin McCarthy');
+    expect(html).not.toContain('David O’Brien');
+  });
+
+  it('should order competitions in-progress/upcoming ahead of completed, and render an honest empty state', async () => {
+    const { saveVenueCompetitions } = await import('./venue-registry.ts');
+
+    const testVenue = createVenueRecordFromRegistration({
+      name: 'Competitions Order Test Venue',
+      slug: 'competitions-order-test',
+      city: 'Limerick',
+      address: '1 Test St, Limerick',
+      type: 'FLGS',
+      tableCount: 4,
+      gameCount: 20,
+      eventTitle: 'Test Night',
+      eventDay: 'Monday',
+    });
+    registerVenue(testVenue);
+    const slug = testVenue.slug;
+
+    // Deliberately out of order: completed, upcoming, in_progress
+    saveVenueCompetitions(slug, [
+      {
+        id: 'comp-past',
+        title: 'Wrapped Up Cup',
+        gameTitle: 'Catan',
+        format: 'Swiss',
+        stage: 'Final results posted',
+        status: 'completed',
+        dateSchedule: 'Last Saturday',
+        registeredPlayers: 8,
+        maxPlayers: 8,
+        allocatedTables: 'Table 1',
+      },
+      {
+        id: 'comp-next',
+        title: 'Next Weekend Open',
+        gameTitle: 'Wingspan',
+        format: 'Swiss',
+        stage: 'Registration open',
+        status: 'upcoming',
+        dateSchedule: 'Next Saturday',
+        registeredPlayers: 4,
+        maxPlayers: 16,
+        allocatedTables: 'Table 2',
+      },
+      {
+        id: 'comp-now',
+        title: 'Happening Right Now',
+        gameTitle: 'Azul',
+        format: 'Swiss',
+        stage: 'Round 1 in progress',
+        status: 'in_progress',
+        dateSchedule: 'Today',
+        registeredPlayers: 6,
+        maxPlayers: 8,
+        allocatedTables: 'Table 3',
+      },
+    ]);
+
+    const html = renderVenuePortalView(slug, 'competitions');
+    const nowIndex = html.indexOf('Happening Right Now');
+    const nextIndex = html.indexOf('Next Weekend Open');
+    const pastIndex = html.indexOf('Wrapped Up Cup');
+    expect(nowIndex).toBeGreaterThan(-1);
+    expect(nextIndex).toBeGreaterThan(-1);
+    expect(pastIndex).toBeGreaterThan(-1);
+    expect(nowIndex).toBeLessThan(nextIndex);
+    expect(nextIndex).toBeLessThan(pastIndex);
+
+    // Now the honest empty case: no competitions, no broken layout
+    saveVenueCompetitions(slug, []);
+    const emptyHtml = renderVenuePortalView(slug, 'competitions');
+    expect(emptyHtml).toContain('No competitions yet');
+    expect(emptyHtml).not.toContain('competition-card');
+    expect(emptyHtml).toContain('id="main-site-footer"');
+  });
+
   it('should render card titles as links, omit IDs on top of card titles, and render countdown timer for in-play tables', async () => {
     loginWithSneatUser(TEST_USER);
 
