@@ -114,7 +114,9 @@ export const THE_GATHERING_SPACE: VenueSpace = {
     tableCount: 8,
   },
   socials: {
-    discordUrl: 'https://discord.gg/yKnMsjKXYZ',
+    // No real Discord invite has been verified for The Gathering — do not
+    // fabricate one (spec/plans/the-gathering-pilot.md task-3). Add it back
+    // here only once a real invite link has been confirmed with the venue.
     facebookUrl: 'https://www.facebook.com/ConclaveLimerickGamingConvention',
   },
   activeModules: ['assetus', 'bookius', 'calendarius', 'eventius', 'competios', 'gametable'],

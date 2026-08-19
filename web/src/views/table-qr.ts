@@ -80,9 +80,9 @@ export function renderTableQRView(venueSlug: string, tableId: string): string {
         <button class="btn btn-primary" id="qr-help-btn" style="width: 100%;">
           🙋 Ask Staff for Rules Help
         </button>
-        <a href="${venue.discordUrl || '#'}" target="_blank" rel="noopener" class="btn btn-secondary" id="qr-discord-btn" style="width: 100%; text-align: center; text-decoration: none;">
+        ${venue.discordUrl ? `<a href="${venue.discordUrl}" target="_blank" rel="noopener" class="btn btn-secondary" id="qr-discord-btn" style="width: 100%; text-align: center; text-decoration: none;">
           💬 Join Venue Discord
-        </a>
+        </a>` : ''}
       </div>
 
       <!-- Browse Available Games for this Table -->
