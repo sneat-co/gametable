@@ -66,6 +66,27 @@ export default {
     const res = await env.ASSETS.fetch(request);
     if (res.status !== 404) return res;
 
+    // GameTable admin (a separate Angular SPA, root-mounted at /admin — see
+    // dist/admin/, built by ../apps/gametable-app) has no static file for a
+    // deep link like /admin/venue/:id/competition. Fall back to ITS OWN
+    // index.html, not the public app's, so the mount stays a self-contained
+    // SPA. Must be checked before the public-app fallback below.
+    if (p === '/admin' || p.startsWith('/admin/')) {
+      const adminFallbackRes = await fetchAssetFollowingRedirect(
+        request,
+        env,
+        '/admin/index.html',
+        url.origin,
+      );
+      if (adminFallbackRes.status === 200) {
+        return new Response(adminFallbackRes.body, {
+          status: 200,
+          headers: adminFallbackRes.headers,
+        });
+      }
+      return res;
+    }
+
     // If route is a SPA deep link (e.g. /v/..., /t/..., /operator, /app), serve index.html
     const fallbackRes = await fetchAssetFollowingRedirect(request, env, '/index.html', url.origin);
     if (fallbackRes.status === 200) {

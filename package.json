@@ -4,7 +4,8 @@
   "packageManager": "pnpm@11.20.0",
   "license": "MIT",
   "scripts": {
-    "generate:palette": "node scripts/generate-primeng-palette.mjs"
+    "generate:palette": "node scripts/generate-primeng-palette.mjs",
+    "build:admin": "nx build gametable-app --base-href=/admin/"
   },
   "private": true,
   "dependencies": {

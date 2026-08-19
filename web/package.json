@@ -6,10 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:admin": "npm --prefix .. run build:admin",
+    "copy:admin": "node scripts/copy-admin-dist.mjs",
+    "build:all": "npm run build:admin && npm run build && npm run copy:admin",
     "preview": "vite preview",
     "test": "vitest run",
-    "deploy": "npm run build && wrangler deploy",
-    "deploy:dry-run": "npm run build && wrangler deploy --dry-run"
+    "deploy": "npm run build:all && wrangler deploy",
+    "deploy:dry-run": "npm run build:all && wrangler deploy --dry-run"
   },
   "devDependencies": {
     "typescript": "^5.4.5",
