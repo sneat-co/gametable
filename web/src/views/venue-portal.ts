@@ -5,11 +5,55 @@
 import { getVenueBySlug, getVenueTables } from '../venue-registry.ts';
 import { INITIAL_BRACKET } from '../data.ts';
 import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/layout.ts';
+import { THE_GATHERING_REAL_SCHEDULE, getCachedRealHappenings, getCachedTogetheredSpotId } from '../real-venue-state.ts';
+import { publicNightChoices } from '../togethered-link.ts';
 
 // Venues that are demo previews on this live pilot deployment — not yet
 // operated by the venue itself. Keep this explicit and small; do not default
 // every venue to "demo" as more real operators come on board.
 const DEMO_PREVIEW_SLUGS = new Set(['the-gathering']);
+
+// The Gathering's own street address is in Limerick, Ireland — a fact about
+// the real venue, not a fabricated value. Used only to derive "today" for the
+// ToGethered night link in the venue's own local time.
+const THE_GATHERING_IANA_TIMEZONE = 'Europe/Dublin';
+
+function renderRealScheduleAndNightLinkHtml(venueSlug: string, venueName: string): string {
+  const publishedKeys = new Set(getCachedRealHappenings(venueSlug).map((r) => r.key));
+  const spotId = getCachedTogetheredSpotId(venueSlug);
+
+  const scheduleRowsHtml = THE_GATHERING_REAL_SCHEDULE.map((entry) => `
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap;">
+      <div>
+        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">${entry.title}</div>
+        <div style="font-size: 0.75rem; color: var(--text-dim);">${entry.dayLabel} · ${entry.startTime}
+          <a href="${entry.sourceUrl}" target="_blank" rel="noopener" style="color: var(--text-dim); text-decoration: underline;">source</a>
+        </div>
+      </div>
+      ${publishedKeys.has(entry.key) ? '<span class="status-pill status-available" style="font-size: 0.7rem;">Live in Calendarius</span>' : '<span class="status-pill" style="font-size: 0.7rem; opacity: 0.7;">Published schedule</span>'}
+    </div>
+  `).join('');
+
+  const nightLinkHtml = spotId
+    ? `
+      <div style="margin-top: 1rem; display: flex; gap: 0.6rem; flex-wrap: wrap;">
+        <button class="btn btn-primary btn-sm copy-night-link-btn" data-spot-id="${spotId}" data-timezone="${THE_GATHERING_IANA_TIMEZONE}" data-when="today">🔗 Copy tonight's ToGethered link</button>
+        <button class="btn btn-secondary btn-sm copy-night-link-btn" data-spot-id="${spotId}" data-timezone="${THE_GATHERING_IANA_TIMEZONE}" data-when="tomorrow">🔗 Copy tomorrow's link</button>
+      </div>
+      <div id="night-link-copy-feedback" style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--accent-green); display: none;"></div>
+    `
+    : `<div style="margin-top: 0.75rem; font-size: 0.8rem; color: var(--text-dim);">RSVP link not yet minted — the venue's ToGethered spot has not been connected yet.</div>`;
+
+  return `
+    <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem;">
+      <div class="glow-badge" style="margin-bottom: 0.5rem;">${venueName}'s real published schedule</div>
+      <h3 style="font-size: 1.1rem; font-weight: 800; color: #fff; margin-bottom: 0.75rem;">This week at ${venueName}</h3>
+      ${scheduleRowsHtml}
+      ${nightLinkHtml}
+      <div style="margin-top: 0.75rem; font-size: 0.7rem; color: var(--text-dim);">RSVP for any night is handled by <a href="https://togethered.app" target="_blank" rel="noopener" style="color: var(--accent-cyan);">ToGethered</a> — no GameTable account required to say you're going.</div>
+    </div>
+  `;
+}
 
 export function renderVenuePortalView(venueSlug: string): string {
   const venue = getVenueBySlug(venueSlug);
@@ -107,6 +151,8 @@ export function renderVenuePortalView(venueSlug: string): string {
           <span>✓ Sneat Spaceus Tenancy</span>
         </div>
       </div>
+
+      ${isDemoPreview ? renderRealScheduleAndNightLinkHtml(venue.slug, venueName) : ''}
 
       <!-- Main Portal Navigation Tabs -->
       <div class="tab-nav" style="margin-bottom: 2rem;">
@@ -290,6 +336,25 @@ export function attachVenuePortalEvents(): void {
   document.querySelectorAll('.rsvp-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       alert('✓ RSVP Confirmed! Your seat has been held on the table layout.');
+    });
+  });
+
+  document.querySelectorAll('.copy-night-link-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const spotId = btn.getAttribute('data-spot-id');
+      const timezone = btn.getAttribute('data-timezone') || undefined;
+      const when = btn.getAttribute('data-when') === 'tomorrow' ? 1 : 0;
+      if (!spotId) return;
+      const choices = publicNightChoices(spotId, new Date(), timezone);
+      const url = choices[when]?.url;
+      if (!url) return;
+      navigator.clipboard?.writeText(url).then(() => {
+        const feedback = document.getElementById('night-link-copy-feedback');
+        if (feedback) {
+          feedback.style.display = 'block';
+          feedback.textContent = `Copied: ${url}`;
+        }
+      });
     });
   });
 

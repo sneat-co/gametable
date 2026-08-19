@@ -1,11 +1,40 @@
 // Sneat-Go Backend API Client for GameTable.space
-// Endpoints backed by sneat-core-modules/spaceus and calendarius/backend:
-// - POST /v0/spaces/create_space (Spaceus space creation)
-// - POST /v0/space/calendarius/happening_create (Calendarius happening creation)
+// Endpoints verified live against the deployed https://api.sneat.cloud (2026-08-19):
+// - POST /v0/spaces/create_space   (sneat-core-modules/spaceus/api4spaceus) — auth required
+// - GET  /v0/space?id={spaceId}    (sneat-core-modules/spaceus/api4spaceus) — auth required,
+//   there is no unauthenticated read path for Spaceus records on this deployment.
+// - POST /v0/happenings/create_happening (calendarius/backend/api4calendarius) — auth required.
+//   NOTE: an earlier version of this client posted to a path that does not exist
+//   on the backend (`/v0/space/calendarius/happening_create`, confirmed 404 in
+//   production) with a payload shape the backend never accepted. Both are fixed
+//   below to match the real dto4calendarius.CreateHappeningRequest contract.
+//   Calendarius has no GET/list route for happenings deployed, so a happening
+//   cannot be read back through this API once created — see the venue-portal
+//   and operator-console callers for how they cope with that gap.
+//
+// All three routes require a *real* Firebase ID token via `Authorization: Bearer
+// <token>` (verified server-side against project sneat-eur3-1) — the backend does
+// not look at any client-supplied user-id header. getSneatIdToken() from auth.ts
+// is the only source of that token.
 
-import { getSneatAuthUser } from '../auth.ts';
+import { getSneatAuthUser, getSneatIdToken } from '../auth.ts';
 
 export const SNEAT_FIREBASE_PROJECT_ID = 'sneat-eur3-1';
+
+/** Builds headers for an authenticated sneat-go API request. */
+async function buildAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const idToken = await getSneatIdToken();
+  if (idToken) {
+    headers['Authorization'] = `Bearer ${idToken}`;
+  }
+  const authUser = getSneatAuthUser();
+  if (authUser?.uid) {
+    // Kept for local/dev diagnostics only — the backend does not trust this header.
+    headers['X-Sneat-User-ID'] = authUser.uid;
+  }
+  return headers;
+}
 
 export function getSneatApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
@@ -37,17 +66,24 @@ export interface CreateSpaceApiResponse {
   };
 }
 
+// Matches dto4calendarius.CreateHappeningRequest / dbo4calendarius.HappeningBrief.
 export interface CreateHappeningApiRequest {
-  space: string;
+  spaceID: string;
   happening: {
     type: 'recurring' | 'single';
-    repeatPeriod?: 'weekly' | 'once';
-    weekdays?: string[];
-    start?: { time?: string; date?: string };
-    end?: { time?: string; date?: string };
+    status?: 'active'; // defaulted below; only 'active' is meaningful for a fresh happening
     title: string;
     summary?: string;
-    description?: string;
+    // Keyed by an arbitrary slot id; a single-slot happening just needs one entry.
+    slots: Record<
+      string,
+      {
+        start: { date?: string; time?: string };
+        end?: { date?: string; time?: string };
+        repeats: 'once' | 'weekly';
+        weekdays?: string[]; // 2-letter codes: mo, tu, we, th, fr, sa, su
+      }
+    >;
   };
 }
 
@@ -81,18 +117,16 @@ export function mapDayToWeekdayCode(dayName: string): string {
 }
 
 /**
- * Creates a Sneat Spaceus space in Firestore via sneat-go API
+ * Creates a Sneat Spaceus space in Firestore via sneat-go API.
+ * Requires a signed-in Firebase user — throws if none is present.
  */
 export async function createSpaceViaSneatApi(req: CreateSpaceApiRequest): Promise<CreateSpaceApiResponse> {
   const baseUrl = getSneatApiBaseUrl();
-  const authUser = getSneatAuthUser();
+  const headers = await buildAuthHeaders();
 
   const response = await fetch(`${baseUrl}/v0/spaces/create_space`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(authUser?.uid ? { 'X-Sneat-User-ID': authUser.uid } : {}),
-    },
+    headers,
     body: JSON.stringify(req),
   });
 
@@ -105,19 +139,48 @@ export async function createSpaceViaSneatApi(req: CreateSpaceApiRequest): Promis
 }
 
 /**
+ * Reads back a Spaceus space by id via `GET /v0/space?id=`. This route requires
+ * authentication on the currently deployed backend — there is no anonymous read
+ * path, so this can only be called from an authenticated context (operator
+ * console), never from the public venue portal.
+ */
+export async function getSpaceViaSneatApi(spaceId: string): Promise<Record<string, any>> {
+  const baseUrl = getSneatApiBaseUrl();
+  const headers = await buildAuthHeaders();
+
+  const response = await fetch(`${baseUrl}/v0/space?id=${encodeURIComponent(spaceId)}`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => response.statusText);
+    throw new Error(`Failed to read space ${spaceId}: ${response.status} ${errorText}`);
+  }
+
+  return response.json();
+}
+
+/**
  * Creates a Sneat Calendarius happening via sneat-go API
+ * (`POST /v0/happenings/create_happening`).
  */
 export async function createHappeningViaSneatApi(req: CreateHappeningApiRequest): Promise<CreateHappeningApiResponse> {
   const baseUrl = getSneatApiBaseUrl();
-  const authUser = getSneatAuthUser();
+  const headers = await buildAuthHeaders();
 
-  const response = await fetch(`${baseUrl}/v0/space/calendarius/happening_create`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(authUser?.uid ? { 'X-Sneat-User-ID': authUser.uid } : {}),
+  const body: CreateHappeningApiRequest = {
+    ...req,
+    happening: {
+      status: 'active',
+      ...req.happening,
     },
-    body: JSON.stringify(req),
+  };
+
+  const response = await fetch(`${baseUrl}/v0/happenings/create_happening`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -164,16 +227,19 @@ export async function provisionVenueToFirestoreDb(data: {
     if (data.eventTitle) {
       const weekdayCode = mapDayToWeekdayCode(data.eventDay || 'Monday');
       const happeningRes = await createHappeningViaSneatApi({
-        space: createdSpaceId,
+        spaceID: createdSpaceId,
         happening: {
           type: 'recurring',
-          repeatPeriod: 'weekly',
-          weekdays: [weekdayCode],
-          start: { time: '18:30' },
-          end: { time: '22:30' },
           title: data.eventTitle,
           summary: `Weekly ${data.eventTitle} organized at ${data.name}.`,
-          description: `Weekly gaming session hosted at ${data.name} (${data.city}). Drop in or reserve a table.`,
+          slots: {
+            s1: {
+              start: { time: '18:30' },
+              end: { time: '22:30' },
+              repeats: 'weekly',
+              weekdays: [weekdayCode],
+            },
+          },
         },
       });
       createdHappeningId = happeningRes.id;
