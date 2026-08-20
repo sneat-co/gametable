@@ -5,7 +5,7 @@ go 1.26
 require (
 	github.com/sneat-co/calendarius/backend v0.5.0
 	github.com/sneat-co/sneat-core-modules v0.61.0
-	github.com/sneat-co/sneat-go-core v0.63.0
+	github.com/sneat-co/sneat-go-core v0.64.0
 	github.com/stretchr/testify v1.11.1
 	github.com/strongo/logus v0.4.1
 	github.com/strongo/validation v0.0.10
