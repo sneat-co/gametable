@@ -2,7 +2,11 @@
 // Route: /v/:venueSlug
 // Backed by Sneat Space in Firestore (/spaces/{spaceId})
 
-import { getVenueBySlug, getVenueTables, getVenueCompetitions } from '../venue-registry.ts';
+import { getVenueBySlug, getVenueTables, getStoredVenueCompetitions } from '../venue-registry.ts';
+import {
+  getPublicVenueCompetitions,
+  hydrateVenueCompetitions,
+} from '../competios-competitions.ts';
 import { CompetitionItem } from '../data.ts';
 import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/layout.ts';
 import { THE_GATHERING_REAL_SCHEDULE, getCachedRealHappenings, getCachedTogetheredSpotId } from '../real-venue-state.ts';
@@ -152,11 +156,18 @@ export function renderVenuePortalView(venueSlug: string, requestedTab?: string):
   const tableCount = tables.length || venue.tableCount;
   const gameCount = venue.gameCount || games.length;
   const isDemoPreview = DEMO_PREVIEW_SLUGS.has(venue.slug);
-  const competitions = sortCompetitionsForPublicList(getVenueCompetitions(venue.slug));
+  // Competios owns competition state; this page only projects it. The first
+  // paint uses the last successful Competios read (or the venue's own stored
+  // list, for a venue not on Competios yet) and attachVenuePortalEvents then
+  // refreshes it from the live API. The demo seed in data.ts is unreachable
+  // from here on purpose — see getStoredVenueCompetitions.
+  const competitions = sortCompetitionsForPublicList(
+    getPublicVenueCompetitions(venue.slug, getStoredVenueCompetitions(venue.slug)),
+  );
 
   return `
     ${renderPublicHeaderHtml()}
-    <div class="venue-portal-container">
+    <div class="venue-portal-container" data-portal-venue-slug="${venue.slug}">
       ${isDemoPreview ? `
         <div class="demo-preview-banner" style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.45); border-radius: 12px; padding: 0.85rem 1.25rem; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
           <span style="font-size: 1.1rem;">🔎</span>
@@ -204,7 +215,7 @@ export function renderVenuePortalView(venueSlug: string, requestedTab?: string):
         <a href="/venue/${venue.slug}/events" class="tab-btn${activeTab === 'events' ? ' active' : ''}" data-portal-tab="events">📅 Events (${happenings.length})</a>
         <a href="/venue/${venue.slug}/game-library" class="tab-btn${activeTab === 'game-library' ? ' active' : ''}" data-portal-tab="game-library">📦 Game Library (${games.length})</a>
         <a href="/venue/${venue.slug}/tables-availability" class="tab-btn${activeTab === 'tables-availability' ? ' active' : ''}" data-portal-tab="tables-availability">🪑 Tables Availability (${tables.length})</a>
-        <a href="/venue/${venue.slug}/competitions" class="tab-btn${activeTab === 'competitions' ? ' active' : ''}" data-portal-tab="competitions">🏆 Competitions (${competitions.length})</a>
+        <a href="/venue/${venue.slug}/competitions" id="portal-competitions-tab-link" class="tab-btn${activeTab === 'competitions' ? ' active' : ''}" data-portal-tab="competitions">🏆 Competitions (${competitions.length})</a>
       </div>
 
       <!-- Tab Content 1: Events / Calendarius Happenings -->
@@ -325,9 +336,20 @@ export function renderVenuePortalView(venueSlug: string, requestedTab?: string):
             <h3 style="font-size: 1.2rem; font-weight: 700;">Competitions at ${venueName}</h3>
             <p style="font-size: 0.85rem; color: var(--text-muted);">Organised tournaments and competitive events run at this venue</p>
           </div>
-          <span class="status-pill status-available">${competitions.length} Competition${competitions.length === 1 ? '' : 's'}</span>
+          <span id="portal-competitions-count" class="status-pill status-available">${competitionsCountLabel(competitions.length)}</span>
         </div>
 
+        <div id="portal-competitions-body">${renderCompetitionsListHtml(competitions)}</div>
+      </div>
+    </div>
+    ${renderPublicFooterHtml()}
+  `;
+}
+
+// The Competitions tab body, extracted so a live Competios read can replace it
+// in place without re-rendering (and scroll-resetting) the whole portal.
+export function renderCompetitionsListHtml(competitions: CompetitionItem[]): string {
+  return `
         ${competitions.length === 0 ? `
           <div style="padding: 2.5rem; text-align: center; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; color: var(--text-muted);">
             No competitions yet — check back soon or ask at the front desk about upcoming tournaments.
@@ -375,10 +397,50 @@ export function renderVenuePortalView(venueSlug: string, requestedTab?: string):
           ).join('')}
         </div>
         `}
-      </div>
-    </div>
-    ${renderPublicFooterHtml()}
   `;
+}
+
+export function competitionsCountLabel(count: number): string {
+  return `${count} Competition${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * Refreshes the Competitions tab from Competios after the synchronous render.
+ *
+ * Exported for tests, and awaited nowhere in the page — a slow or unreachable
+ * Competios must never delay the rest of the portal. It is a no-op for a venue
+ * with no linked Competios Events, so a venue still on its own stored list
+ * keeps rendering that list rather than being blanked.
+ */
+export async function hydrateCompetitionsTab(
+  venueSlug: string,
+  root: Pick<Document, 'getElementById'> = document,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  let result;
+  try {
+    result = await hydrateVenueCompetitions(venueSlug, fetchImpl);
+  } catch {
+    return; // Leave the already-rendered list alone.
+  }
+  if (!result) return;
+  // A read that reached Competios but could not load a single linked Event is
+  // a failure, not an empty venue: replacing the list with "No competitions
+  // yet" would state something false about the venue.
+  if (result.competitions.length === 0 && result.errors.length > 0) return;
+
+  const body = root.getElementById('portal-competitions-body');
+  if (body) {
+    body.innerHTML = renderCompetitionsListHtml(sortCompetitionsForPublicList(result.competitions));
+  }
+  const count = root.getElementById('portal-competitions-count');
+  if (count) {
+    count.textContent = competitionsCountLabel(result.competitions.length);
+  }
+  const tab = root.getElementById('portal-competitions-tab-link');
+  if (tab) {
+    tab.textContent = `🏆 Competitions (${result.competitions.length})`;
+  }
 }
 
 export function attachVenuePortalEvents(): void {
@@ -412,6 +474,13 @@ export function attachVenuePortalEvents(): void {
       }
     });
   });
+
+  // Competios is the owner of competition state, so the list rendered above is
+  // only ever as fresh as the last read. Fire the refresh without awaiting it.
+  const portalVenueSlug = document.querySelector('[data-portal-venue-slug]')?.getAttribute('data-portal-venue-slug');
+  if (portalVenueSlug) {
+    void hydrateCompetitionsTab(portalVenueSlug);
+  }
 
   document.querySelectorAll('.rsvp-btn').forEach((btn) => {
     btn.addEventListener('click', () => {

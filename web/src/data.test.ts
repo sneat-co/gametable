@@ -37,6 +37,25 @@ const TEST_USER: SneatUser = {
   spaceIds: ['space-gathering-limerick'],
 };
 
+// vitest's default 'node' environment has no `localStorage` global. The
+// Competios link table and read cache are localStorage-backed, so the tab
+// tests below need the same minimal in-memory stand-in the other suites use.
+if (typeof (globalThis as any).localStorage === 'undefined') {
+  const store = new Map<string, string>();
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => (store.has(k) ? (store.get(k) as string) : null),
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+    clear: () => {
+      store.clear();
+    },
+  };
+}
+
 describe('GameTable Domain Data & Models', () => {
   it('should define valid tables as Assetus assets with assetId, dimensions, condition, and status', () => {
     expect(INITIAL_TABLES.length).toBeGreaterThan(0);
@@ -542,28 +561,78 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     expect(portalHtml).toContain('id="main-site-footer"');
   });
 
-  it('should render the public Competitions tab as a list of the venue\'s real competitions, not a hardcoded bracket', () => {
+  it('should never show the demo seed on a real venue\'s public Competitions tab', () => {
     const html = renderVenuePortalView('the-gathering', 'competitions');
 
-    // Driven by getVenueCompetitions('the-gathering') — real seed data, no hardcoded rows
-    expect(html).toContain('MTG Regional Championship Qualifier');
-    expect(html).toContain('Pariah Nexus 2,000pt 40k Tournament');
-    expect(html).toContain('Munster Rapid Chess Grand Prix');
-    expect(html).toContain('Magic: The Gathering (Pioneer Format)');
-    expect(html).toContain('24/32 Players');
+    // Competios owns competition state. Until this venue has a linked Competios
+    // Event, the honest answer is "none" — not INITIAL_COMPETITIONS, which
+    // invents a sanctioned MTG qualifier with a "Pro Tour Invite + €500 Cash"
+    // prize pool and attributes it to a real, named venue on a public page.
+    expect(html).not.toContain('MTG Regional Championship Qualifier');
+    expect(html).not.toContain('Pariah Nexus 2,000pt 40k Tournament');
+    expect(html).not.toContain('Munster Rapid Chess Grand Prix');
+    expect(html).not.toContain('Pro Tour Invite');
+    expect(html).toContain('No competitions yet');
 
-    // The in-progress competition sorts ahead of the upcoming ones
-    const rcqIndex = html.indexOf('MTG Regional Championship Qualifier');
-    const wh40kIndex = html.indexOf('Pariah Nexus 2,000pt 40k Tournament');
-    expect(rcqIndex).toBeGreaterThan(-1);
-    expect(rcqIndex).toBeLessThan(wh40kIndex);
-
-    // The old hardcoded bracket must be gone from this tab
+    // The old hardcoded bracket must be gone from this tab too
     expect(html).not.toContain('bracket-wrapper');
     expect(html).not.toContain('Semifinals');
     expect(html).not.toContain('Grand Final');
     expect(html).not.toContain('Eoin McCarthy');
     expect(html).not.toContain('David O’Brien');
+  });
+
+  it('should render the Competitions tab from a Competios read once the venue has one', async () => {
+    const { linkVenueCompetiosPath, cacheVenueCompetitions, toCompetitionItem } = await import(
+      './competios-competitions.ts'
+    );
+    const slug = 'the-gathering';
+    linkVenueCompetiosPath(slug, '/events/the-gathering-lorcana-summer-cup');
+    cacheVenueCompetitions(slug, [
+      toCompetitionItem(
+        {
+          slug: 'the-gathering-lorcana-summer-cup',
+          canonicalPath: '/events/the-gathering-lorcana-summer-cup',
+          name: 'Lorcana Summer Cup',
+          kind: 'tournament',
+          otherSport: 'Disney Lorcana',
+          status: 'published',
+          version: 1,
+          tournaments: [],
+        },
+        {
+          slug: 'main',
+          canonicalPath: '/events/the-gathering-lorcana-summer-cup/tournaments/main',
+          name: 'Main Bracket',
+          activityKey: 'organiser-scored',
+          entryKind: 'individual',
+          format: 'single-elimination',
+          capacity: 8,
+          admission: 'organiser-managed',
+          lifecycle: 'published',
+          status: 'active',
+          version: 1,
+          competitionVersion: 1,
+          enrolledCount: 8,
+          waitlistedCount: 0,
+          price: {
+            offerID: 'o', offerVersion: 1, amountMinor: 0, currency: 'EUR',
+            chargeBasis: 'per-entry', offerChecksum: 'c', fulfilmentMode: 'at-venue',
+          },
+        },
+      ),
+    ]);
+
+    const html = renderVenuePortalView(slug, 'competitions');
+    expect(html).toContain('Main Bracket');
+    expect(html).toContain('Disney Lorcana');
+    expect(html).toContain('Single Elimination');
+    expect(html).toContain('8/8 Players');
+    expect(html).toContain('Free');
+    expect(html).not.toContain('No competitions yet');
+    // Nothing Competios does not carry is rendered.
+    expect(html).not.toContain('Prize Pool');
+    localStorage.clear();
   });
 
   it('should order competitions in-progress/upcoming ahead of completed, and render an honest empty state', async () => {
