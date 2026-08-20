@@ -488,12 +488,16 @@ export function renderVenueRegistrationView(): string {
             </a>
           </div>
 
+          <a id="success-subscribe-link" href="/register/subscribe" class="btn btn-primary" style="display: flex; width: 100%; padding: 1rem; font-weight: 800; margin-bottom: 1rem;" hidden>
+            Set up billing →
+          </a>
+
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem;">
-            <a id="success-portal-link" href="/venue/the-gathering" class="btn btn-primary" style="padding: 0.85rem; font-weight: 700;">
+            <a id="success-portal-link" href="/venue/the-gathering" class="btn btn-secondary" style="padding: 0.85rem; font-weight: 700;">
               Visit Venue Portal →
             </a>
             <a id="success-manage-link" href="/manage/venue/the-gathering" class="btn btn-secondary" style="padding: 0.85rem; font-weight: 700;">
-              Open Venue App (Ionic)
+              Open venue console
             </a>
             <a id="success-qr-link" href="/venue/the-gathering/t/t1" class="btn btn-secondary" style="padding: 0.85rem;">
               📱 Test Table 1 QR View
@@ -757,6 +761,17 @@ export function attachVenueRegisterEvents(): void {
     if (successPrintLink) successPrintLink.href = `/v/${slug}/print-tables`;
     if (successFirestorePath) successFirestorePath.textContent = `/spaces/${apiResult.spaceId}`;
     if (successFirestoreLink) successFirestoreLink.href = apiResult.firestoreViewerUrl || getFirestoreViewerUrl(apiResult.spaceId);
+
+    // A paid plan still has to be paid for. Send them straight on to the
+    // billing step rather than leaving it to be discovered later — they can
+    // still choose to set up first and pay later once there.
+    if (plan !== 'community_free') {
+      const subscribeLink = document.getElementById('success-subscribe-link') as HTMLAnchorElement | null;
+      if (subscribeLink) {
+        subscribeLink.href = `/register/subscribe?venue=${encodeURIComponent(slug)}`;
+        subscribeLink.hidden = false;
+      }
+    }
 
     if (successAnnouncement) {
       successAnnouncement.textContent = `🎲 *${name}* is now live on GameTable.space!\n\n📍 ${city}\n🪑 Check live tables & digital companion: https://gametable.space/v/${slug}`;

@@ -4,6 +4,7 @@
 import { getVenueBySlug, getVenueTables, updateVenueTable, archiveVenueTable, restoreVenueTable } from '../venue-registry.ts';
 import { isSneatAuthenticated, getSneatAuthUser, renderSneatLoginView, attachSneatLoginEvents } from '../auth.ts';
 import { Table } from '../data.ts';
+import { confirmEditWhilstUnpaid } from '../components/subscription-banner.ts';
 
 function formatRemainingTime(untilStr: string): string {
   const diffMs = new Date(untilStr).getTime() - Date.now();
@@ -321,6 +322,8 @@ export function attachTableSettingsEvents(venueSlug: string, tableId: string): v
       return;
     }
 
+    if (!confirmEditWhilstUnpaid(venueForBilling(venueSlug), `Save changes to "${name}"`)) return;
+
     updateVenueTable(venueSlug, tableId, {
       name,
       room,
@@ -440,4 +443,10 @@ export function attachTableSettingsEvents(venueSlug: string, tableId: string): v
       attachTableSettingsEvents(venueSlug, tableId);
     }
   });
+}
+
+/** Billing facts for the venue being edited, for the unpaid-edit warning. */
+function venueForBilling(venueSlug: string) {
+  const record = getVenueBySlug(venueSlug);
+  return { slug: venueSlug, plan: record?.plan, subscription: record?.subscription };
 }

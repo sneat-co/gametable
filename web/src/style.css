@@ -111,6 +111,13 @@
   padding: 0;
 }
 
+/* A display rule beats the hidden attribute, so anything laid out with flex
+   or grid stays visible when hidden. Restore the attribute's meaning once,
+   here, rather than remembering it per component. */
+[hidden] {
+  display: none !important;
+}
+
 html {
   width: 100%;
   min-height: 100%;
@@ -3263,6 +3270,217 @@ header#main-site-header {
 .pricing-close-note {
   font-size: 0.8rem !important;
   color: var(--text-dim) !important;
+}
+
+
+/* --- Unsubscribed-venue banner ------------------------------------------- */
+
+.subscription-banner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-amber) 12%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--accent-amber) 45%, transparent);
+}
+
+.subscription-banner.is-urgent {
+  background: color-mix(in srgb, var(--accent-rose) 12%, var(--bg-card));
+  border-color: color-mix(in srgb, var(--accent-rose) 45%, transparent);
+}
+
+.subscription-banner-mark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-amber);
+}
+
+.subscription-banner.is-urgent .subscription-banner-mark { color: var(--accent-rose); }
+
+.subscription-banner-copy {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.subscription-banner-copy strong {
+  font-size: 0.95rem;
+  color: var(--text-main);
+}
+
+.subscription-banner-copy span {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.subscription-banner-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+
+/* --- Billing step (/register/subscribe, /register/return) ---------------- */
+
+.subscribe-page { padding: 3.5rem 0 5rem; }
+
+.subscribe-shell {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.subscribe-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.subscribe-header h1 {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.subscribe-header p {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.term-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.term-option {
+  position: relative;
+  padding: 1.25rem;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-subtle);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.term-option.is-selected {
+  border-color: var(--accent-green);
+  background: color-mix(in srgb, var(--accent-green) 7%, var(--bg-card));
+}
+
+.term-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.term-option:focus-within {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
+.term-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.term-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.term-name em {
+  font-style: normal;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-green) 16%, transparent);
+  color: var(--accent-green);
+}
+
+.term-price {
+  font-size: 1.9rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.term-price small {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  margin-left: 0.2rem;
+}
+
+.term-note {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.checkout-mount {
+  min-height: 320px;
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.checkout-problem {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-amber) 12%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--accent-amber) 45%, transparent);
+}
+
+.checkout-problem-mark { color: var(--accent-amber); flex: none; }
+
+.checkout-problem p {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.subscribe-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.subscribe-actions .btn { flex: 1; min-width: 200px; }
+
+.subscribe-footnote {
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.55;
+}
+
+@media (max-width: 600px) {
+  .term-choice { grid-template-columns: 1fr; }
 }
 
 @media print {

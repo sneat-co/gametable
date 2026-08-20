@@ -13,6 +13,12 @@ import { updateHeaderAuthState, initFirebaseAuthListener } from './auth.ts';
 import { trackPageView } from './analytics.ts';
 import { renderGameSettingsView, attachGameSettingsEvents } from './views/game-settings.ts';
 import { renderPricingPageView } from './views/pricing-page.ts';
+import {
+  renderSubscribePageView,
+  attachSubscribePageEvents,
+  renderCheckoutReturnView,
+  attachCheckoutReturnEvents,
+} from './views/subscribe-page.ts';
 import { applyThemeForPath } from './theme.ts';
 import { applyPageMeta } from './page-meta.ts';
 import { getVenueBySlug } from './venue-registry.ts';
@@ -82,6 +88,28 @@ export function handleRoute(): void {
     window.history.replaceState({}, '', redirectUrl);
     appRoot.innerHTML = renderOperatorConsoleView('the-gathering', tab || 'overview');
     attachOperatorEvents();
+    return;
+  }
+
+  // 2b. Stripe returns the payer here after embedded checkout. Must be
+  // matched before the /register prefix below claims it.
+  if (path === '/register/return' || path === '/register/return/') {
+    appRoot.innerHTML = renderCheckoutReturnView();
+    updateHeaderAuthState();
+    attachThemeToggle();
+    attachNavToggle();
+    void attachCheckoutReturnEvents();
+    return;
+  }
+
+  // 2c. The billing step, reachable from registration and from the console's
+  // unpaid banner.
+  if (path === '/register/subscribe' || path === '/register/subscribe/') {
+    appRoot.innerHTML = renderSubscribePageView();
+    attachSubscribePageEvents();
+    updateHeaderAuthState();
+    attachThemeToggle();
+    attachNavToggle();
     return;
   }
 

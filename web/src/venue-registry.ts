@@ -2,6 +2,7 @@
 // Synchronized with Sneat /spaces/{spaceId} and persisted in localStorage
 
 import { INITIAL_TABLES, INITIAL_GAMES, INITIAL_EVENTS, INITIAL_COMPETITIONS, Table, GameItem, GamingEvent, CompetitionItem } from './data.ts';
+import { storedSubscription, type VenueSubscription } from './subscription.ts';
 
 export interface VenueRecord {
   spaceId: string;
@@ -29,6 +30,13 @@ export interface VenueRecord {
   websiteUrl?: string;
   isRegistered?: boolean;
   featured?: boolean;
+  /**
+   * Where the venue stands with us commercially. Read through
+   * getVenueBySlug, which hydrates it, rather than off a stored record —
+   * until sneat-go's provisioner writes this server-side, the truth lives
+   * beside the browser that completed checkout.
+   */
+  subscription?: VenueSubscription;
 }
 
 // Canonical pilot venues
@@ -314,13 +322,24 @@ export function getVenueBySlug(slug: string): VenueRecord | null {
 
   // Check canonical first
   const canonical = CANONICAL_VENUES.find((v) => v.slug.toLowerCase() === normalizedSlug);
-  if (canonical) return canonical;
+  if (canonical) return withSubscription(canonical);
 
   // Check in-memory registered venues
   const registered = inMemoryRegisteredVenues.get(normalizedSlug);
-  if (registered) return registered;
+  if (registered) return withSubscription(registered);
 
   return null;
+}
+
+/**
+ * Attach whatever we know about the venue's subscription. Kept out of the
+ * stored record so a completed checkout is picked up without rewriting the
+ * venue, and so there is one place to delete when sneat-go's provisioner
+ * starts writing this onto the space instead.
+ */
+function withSubscription(venue: VenueRecord): VenueRecord {
+  const subscription = storedSubscription(venue.slug);
+  return subscription ? { ...venue, subscription } : venue;
 }
 
 export function registerVenue(venue: VenueRecord): void {
