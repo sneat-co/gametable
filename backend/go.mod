@@ -6,7 +6,7 @@ require (
 	github.com/sneat-co/calendarius/backend v0.5.0
 	github.com/sneat-co/sneat-core-modules v0.61.0
 	github.com/sneat-co/sneat-go-core v0.63.0
-	github.com/stretchr/testify v1.11.1
+	github.com/stretchr/testify v1.12.1
 	github.com/strongo/logus v0.4.1
 	github.com/strongo/validation v0.0.10
 )
@@ -32,5 +32,6 @@ require (
 	github.com/strongo/random v0.0.1 // indirect
 	github.com/strongo/slice v0.3.5 // indirect
 	github.com/strongo/strongoapp v0.31.50 // indirect
+	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
