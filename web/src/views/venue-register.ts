@@ -12,6 +12,7 @@ import {
   logoutSneatUser,
 } from '../auth.ts';
 import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/layout.ts';
+import { MONTHLY_REFUND_DAYS, ANNUAL_REFUND_DAYS, annualOfferLine, monthlyPriceLabel } from '../pricing.ts';
 
 const DRAFT_STORAGE_KEY = 'gametable_reg_form_draft';
 
@@ -362,7 +363,7 @@ export function renderVenueRegistrationView(): string {
                     </div>
                   </label>
 
-                  <!-- Plan Option 2: Business - $15/mo -->
+                  <!-- Plan Option 2: Business -->
                   <label id="plan-card-pilot" style="display: flex; justify-content: space-between; align-items: center; padding: 1.25rem; background: ${defaultPlan === 'founding_pilot' ? 'rgba(16, 185, 129, 0.08)' : 'rgba(15, 23, 42, 0.6)'}; border: 2px solid ${defaultPlan === 'founding_pilot' ? 'var(--accent-green)' : 'var(--border-subtle)'}; border-radius: 12px; cursor: pointer; transition: all 0.2s ease;">
                     <div style="display: flex; align-items: flex-start; gap: 0.85rem;">
                       <input
@@ -379,12 +380,12 @@ export function renderVenueRegistrationView(): string {
                           <span class="glow-badge" style="font-size: 0.65rem; padding: 0.15rem 0.45rem;">Setup Concierge</span>
                         </div>
                         <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0.35rem 0 0; line-height: 1.4;">
-                          Full FLGS package: Unlimited multi-table layouts, printed tent cards, 250+ game library tracking, tournament brackets, WhatsApp/Telegram/Discord dispatch, and concierge onboarding. $99/year also available — money back within 30 days monthly, 90 days annual.
+                          Full FLGS package: Unlimited multi-table layouts, printed tent cards, 250+ game library tracking, tournament brackets, WhatsApp/Telegram/Discord dispatch, and concierge onboarding. ${annualOfferLine()}. Money back within ${MONTHLY_REFUND_DAYS} days monthly, ${ANNUAL_REFUND_DAYS} days annual.
                         </p>
                       </div>
                     </div>
                     <div style="text-align: right; min-width: 80px;">
-                      <span style="font-size: 1.6rem; font-weight: 900; color: var(--accent-green);">$15</span>
+                      <span style="font-size: 1.6rem; font-weight: 900; color: var(--accent-green);">${monthlyPriceLabel()}</span>
                       <span style="font-size: 0.85rem; color: var(--text-dim);">/mo</span>
                     </div>
                   </label>

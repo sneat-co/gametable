@@ -6,9 +6,7 @@ import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/la
 import { icon, iconLabel } from '../components/icons.ts';
 import { venueFloorplanBanner, type VenueArchetype } from '../components/illustrations.ts';
 import { DEMO_PREVIEW_SLUGS } from './venue-portal.ts';
-
-/** How many venues the founder will personally set up. Stated publicly. */
-const PERSONAL_SETUP_PLACES = 25;
+import { MONTHLY_PRICE_USD, PERSONAL_SETUP_PLACES } from '../pricing.ts';
 
 /**
  * Which room this venue draws as. Read off the venue's own type and tags
@@ -52,7 +50,7 @@ export function renderVenuesListView(): string {
             Your table layout, your game library, and a link you can paste straight into the group chat.
           </p>
           <div class="venues-cta-actions">
-            <a href="/register" class="btn btn-primary">${icon('arrow-right')}<span>Set up my venue — $15/month</span></a>
+            <a href="/register" class="btn btn-primary">${icon('arrow-right')}<span>Set up my venue — $${MONTHLY_PRICE_USD}/month</span></a>
             <a href="mailto:alex@sneat.co?subject=GameTable%20setup" class="btn btn-secondary">${icon('mail')}<span>Ask me first</span></a>
           </div>
         </aside>

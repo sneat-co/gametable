@@ -16,6 +16,15 @@ import {
 import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/layout.ts';
 import { icon, iconLabel } from '../components/icons.ts';
 import {
+  MONTHLY_PRICE_USD,
+  ANNUAL_PRICE_USD,
+  MONTHLY_REFUND_DAYS,
+  ANNUAL_REFUND_DAYS,
+  PERSONAL_SETUP_PLACES,
+  annualOfferLine,
+  monthlyPriceLabel,
+} from '../pricing.ts';
+import {
   tableDiagram,
   venueArchetypeScene,
   moduleScene,
@@ -35,9 +44,6 @@ let enabledModules = {
   events: true,
   tournaments: true,
 };
-
-/** How many venues the founder will personally set up. Stated publicly. */
-const PERSONAL_SETUP_PLACES = 25;
 
 const DEMO_VENUE_PATH = '/venue/the-gathering';
 
@@ -213,7 +219,7 @@ function renderModularitySummaryHtml(): string {
         ${count === 0 ? '<li class="is-empty">Switch something on to see the setup.</li>' : ''}
       </ul>
       <div class="config-price">
-        $15 / month <span>or $99 / year — the price is the same whichever you switch on</span>
+        $${MONTHLY_PRICE_USD} / month <span>or $${ANNUAL_PRICE_USD} / year — the price is the same whichever you switch on</span>
       </div>
     </div>
   `;
@@ -281,7 +287,7 @@ export function renderLandingPageView(): string {
           <a href="/register" class="btn btn-secondary">${icon('arrow-right')}<span>Set up my venue</span></a>
         </div>
         <p class="hero-footnote">
-          $15/month. Free for student and non-profit clubs. Money back within 30 days.
+          $${MONTHLY_PRICE_USD}/month. Free for student and non-profit clubs. Money back within ${MONTHLY_REFUND_DAYS} days.
         </p>
       </div>
     </section>
@@ -592,7 +598,7 @@ export function renderLandingPageView(): string {
       <div class="container">
         <div class="section-header">
           <div class="section-tag">Pricing</div>
-          <h2 class="section-title">$15 a month. That's the whole thing.</h2>
+          <h2 class="section-title">$${MONTHLY_PRICE_USD} a month. That's the whole thing.</h2>
           <p class="section-subtitle">
             No cut of your door money, no per-player fee, no paying to skip a waitlist. If it doesn't
             earn its place, you get your money back.
@@ -622,11 +628,11 @@ export function renderLandingPageView(): string {
               <span class="plan-tag is-featured">Stores, cafés, and gaming centres</span>
               <h3 class="plan-name">Business</h3>
               <p class="plan-for">Friendly Local Game Stores, board game cafés, and dedicated gaming venues.</p>
-              <div class="pricing-price">$15 <span>/ month</span></div>
-              <p class="plan-alt">or $99 / year — two months cheaper</p>
+              <div class="pricing-price">${monthlyPriceLabel()} <span>/ month</span></div>
+              <p class="plan-alt">${annualOfferLine()}</p>
               <ul class="guarantee-list">
-                <li>${icon('shield')}<span><strong>30 days</strong> money back on monthly</span></li>
-                <li>${icon('shield')}<span><strong>90 days</strong> money back on annual</span></li>
+                <li>${icon('shield')}<span><strong>${MONTHLY_REFUND_DAYS} days</strong> money back on monthly</span></li>
+                <li>${icon('shield')}<span><strong>${ANNUAL_REFUND_DAYS} days</strong> money back on annual</span></li>
               </ul>
               <ul class="pricing-features">
                 <li>Everything in Community</li>
@@ -638,7 +644,7 @@ export function renderLandingPageView(): string {
                 <li><strong>We set your venue up in person (Limerick &amp; Dublin)</strong></li>
               </ul>
             </div>
-            <a href="/register" class="btn btn-primary">Start Business — $15/month</a>
+            <a href="/register" class="btn btn-primary">Start Business — $${MONTHLY_PRICE_USD}/month</a>
           </div>
         </div>
       </div>
