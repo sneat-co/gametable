@@ -55,7 +55,7 @@ jobs:
       admin: ${{ steps.filter.outputs.admin }}
       backend: ${{ steps.filter.outputs.backend }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: filter
@@ -91,7 +91,7 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           # Pinned exact rather than a bare '22': setup-node can serve a
@@ -118,7 +118,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
         with:
           # Matches "packageManager" in package.json. A floating pnpm@11 has
@@ -141,7 +141,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Guard against local replace directives
         # backend/ is imported by sneat-bots and sneat-go. A local-path
         # `replace` makes the module unbuildable for both, and one has been
@@ -211,7 +211,7 @@ jobs:
     # called "production" the very first deploy would sit waiting for approval
     # instead of shipping. Add it once that policy is known.
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
         with:
           version: 11.20.0
