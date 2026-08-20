@@ -171,6 +171,100 @@ main.ion-content {
   background: currentColor;
 }
 
+/* Illustrations — drawn floorplans replacing the stock photography. Every
+   part inherits the theme; --gt-ill-accent carries a table's live status. */
+.gt-illustration {
+  display: block;
+  width: 100%;
+  height: 100%;
+  --gt-ill-accent: var(--accent-green);
+}
+
+.gt-ill-grid {
+  stroke: var(--text-dim);
+  stroke-width: 0.5;
+  opacity: 0.16;
+  fill: none;
+}
+
+.gt-ill-surface {
+  fill: var(--surface-sunken);
+  stroke: var(--border-active);
+  stroke-width: 1.5;
+}
+
+.gt-ill-surface.is-taken {
+  fill: color-mix(in srgb, var(--gt-ill-accent) 22%, transparent);
+  stroke: var(--gt-ill-accent);
+}
+
+.gt-ill-room {
+  fill: none;
+  stroke: var(--border-active);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.gt-ill-bench,
+.gt-ill-shelf {
+  fill: var(--border-active);
+  stroke: var(--border-active);
+  stroke-width: 1.5;
+}
+
+.gt-ill-shelf {
+  fill: none;
+}
+
+.gt-ill-seat {
+  fill: none;
+  stroke: var(--text-dim);
+  stroke-width: 1.5;
+}
+
+.gt-ill-seat.is-taken {
+  fill: var(--gt-ill-accent);
+  stroke: var(--gt-ill-accent);
+}
+
+.gt-ill-terrain {
+  fill: color-mix(in srgb, var(--accent-green) 26%, transparent);
+  stroke: var(--accent-green);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.gt-ill-divider {
+  stroke: var(--border-active);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+
+.gt-ill-box,
+.gt-ill-block {
+  fill: var(--surface-sunken);
+  stroke: var(--border-active);
+  stroke-width: 1.4;
+}
+
+.gt-ill-box.is-accent,
+.gt-ill-block.is-accent {
+  fill: color-mix(in srgb, var(--accent-green) 24%, transparent);
+  stroke: var(--accent-green);
+}
+
+.gt-ill-line {
+  fill: none;
+  stroke: var(--border-active);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.gt-ill-line.is-accent {
+  stroke: var(--accent-green);
+  stroke-width: 2;
+}
+
 /* Container */
 .container {
   max-width: 1200px;
