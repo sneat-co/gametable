@@ -247,11 +247,72 @@ jobs:
           command: deploy --config wrangler.jsonc
 
       - name: Post-deploy smoke test
-        # A deploy that reports success is not evidence the site serves. These
-        # are the three surfaces the pilot demo actually opens.
+        working-directory: web
+        # A deploy that reports success is not evidence the site serves what
+        # was just built. The first automated deploy proved exactly that: every
+        # job was green, all three URLs returned 200, and gametable.space was
+        # still handing visitors an index.html pointing at the PREVIOUS bundle.
+        # Asserting only on status codes cannot see that, so this asserts on
+        # the entry bundle filename — which is content-hashed, so it changes
+        # whenever the app does.
         run: |
           set -euo pipefail
-          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://gametable.space/ > /dev/null
-          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://gametable.space/v/the-gathering > /dev/null
-          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://gametable.space/admin/ > /dev/null
-          echo "gametable.space, /v/the-gathering and /admin/ all responded."
+
+          # `|| true` so a no-match does not abort under `set -e -o pipefail`
+          # before the diagnostic below can explain what went wrong.
+          entry=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' dist/index.html | head -1 || true)
+          if [ -z "$entry" ]; then
+            echo "::error title=No entry bundle::Could not find /assets/index-*.js in the built dist/index.html."
+            exit 1
+          fi
+          echo "Built entry bundle: $entry"
+
+          # 1. The asset itself has to be reachable — and it has to be the
+          #    asset, not the SPA fallback. The Worker answers an unknown path
+          #    with 200 text/html, so a status-code check alone reports success
+          #    for a bundle that was never uploaded. Assert the content type.
+          asset_type=$(curl -fsS --retry 5 --retry-delay 3 --retry-all-errors \
+            -o /dev/null -w '%{content_type}' "https://gametable.space${entry}")
+          case "$asset_type" in
+            *javascript*) ;;
+            *)
+              echo "::error title=Entry bundle not served::https://gametable.space${entry} returned content-type '$asset_type', not JavaScript — the Worker is falling back to index.html, so that bundle is not deployed."
+              exit 1
+              ;;
+          esac
+
+          # 2. Did the deploy actually ship? A cache-busting query string
+          #    bypasses the edge and asks the origin directly, so this
+          #    distinguishes "the deploy did not land" (a real failure) from
+          #    "the edge is still serving an older document" (checked below).
+          served=""
+          for attempt in 1 2 3 4 5 6; do
+            served=$(curl -fsS "https://gametable.space/?deploy-check=${GITHUB_RUN_ID}-${attempt}" \
+              | grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' | head -1 || true)
+            [ "$served" = "$entry" ] && break
+            sleep 5
+          done
+          if [ "$served" != "$entry" ]; then
+            echo "::error title=Deploy did not ship::Origin served '${served:-nothing}', expected '$entry'. The wrangler step reported success but gametable.space is not serving this build."
+            exit 1
+          fi
+          echo "Origin is serving the build from this run."
+
+          # 3. What a returning visitor actually gets. Deliberately a WARNING,
+          #    not a failure: the deploy has already been proven correct at
+          #    step 2, and an edge cache holding an older document is a
+          #    Cloudflare caching condition this repository cannot fix. Failing
+          #    here would make every deploy red for something the deploy did
+          #    not do — the exact false-red that makes a signal worthless.
+          cached=$(curl -fsS https://gametable.space/ \
+            | grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' | head -1 || true)
+          if [ "$cached" != "$entry" ]; then
+            echo "::warning title=Edge is serving a stale document::https://gametable.space/ still references '${cached:-nothing}' rather than '$entry'. The deploy is live at the origin; returning visitors may see the previous app until the edge revalidates. Check the Cloudflare cache rules for gametable.space."
+          else
+            echo "Edge is serving this build too."
+          fi
+
+          # 4. The other two surfaces the pilot demo opens.
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null https://gametable.space/v/the-gathering
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null https://gametable.space/admin/
+          echo "/v/the-gathering and /admin/ responded."
