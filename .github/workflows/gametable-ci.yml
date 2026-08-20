@@ -134,34 +134,60 @@ jobs:
       - name: Build the admin app
         run: pnpm exec nx build gametable-app --base-href=/admin/
 
-  backend:
-    name: Verify backend (Go)
+  backend-guard:
+    name: Guard backend/go.mod
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: backend
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
       - name: Guard against local replace directives
-        # A local-path replace makes this module unbuildable for every
-        # consumer (sneat-bots and sneat-go both import it). This repository
-        # has shipped one before; catching it here is cheaper than catching it
-        # in their CI.
+        # backend/ is imported by sneat-bots and sneat-go. A local-path
+        # `replace` makes the module unbuildable for both, and one has been
+        # shipped from here before (the-gathering-pilot task-1). This is its
+        # own job because it needs no Go toolchain and no credentials, so it
+        # still reports even when the build below cannot start.
+        working-directory: backend
         run: |
           if grep -nE '^\s*replace\s|=>\s*\.{1,2}/' go.mod; then
             echo "::error title=Local replace directive::backend/go.mod must depend on published versions, not local paths."
             exit 1
           fi
-      - run: go build ./...
-      - run: go vet ./...
-      - run: go test ./...
+
+  backend:
+    name: Verify backend (Go)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    # The fleet's shared Go workflow rather than an inline job. backend/ depends
+    # on PRIVATE sneat-co modules (calendarius, sneat-core-modules), so a plain
+    # `go build` on a runner dies with
+    #   reading github.com/sneat-co/calendarius/backend/go.mod ...
+    #   git ls-remote ...: exit status 128
+    # This workflow owns the GOPRIVATE credential rewrite that fixes it, and
+    # brings lint and the fleet's standard Go gates with it. competios calls it
+    # the same way.
+    uses: strongo/cicd/.github/workflows/workflow.yml@v1.14.0
+    permissions:
+      contents: write
+    secrets:
+      GH_TOKEN: ${{ secrets.SNEAT_CI_READWRITE_TOKEN }}
+    with:
+      working_directory: backend
+      GOPRIVATE: github.com/sneat-co
+      goprivate_git_host: github.com/sneat-co
+      # No min_test_coverage_percent: the input has no default, and without it
+      # the workflow runs plain `go test ./...` with no gate. backend/ measures
+      # 64.1% today; pick a floor deliberately rather than inheriting one that
+      # would fail this PR on unrelated grounds.
+      #
+      # Version bumping is off for now. Turning it on makes the first merge to
+      # main cut a backend/vX.Y.Z tag — which is what would finally let
+      # sneat-bots and sneat-go pin a published version instead of a replace
+      # (the-gathering-pilot task-1) — but that is a deliberate decision about
+      # when versioning starts, not a side effect of adding CI.
+      disable-version-bumping: true
+      tag_prefix: backend/v
 
   deploy-web:
     name: Deploy web (Cloudflare)
