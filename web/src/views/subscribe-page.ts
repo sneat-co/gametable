@@ -133,7 +133,9 @@ export function attachSubscribePageEvents(): void {
     button.disabled = true;
     button.textContent = 'Opening checkout…';
     try {
-      const session = await createCheckoutSession(plan);
+      // The venue's space is what the provisioner will set the plan on.
+      const spaceId = slug ? getVenueBySlug(slug)?.spaceId : undefined;
+      const session = await createCheckoutSession(plan, spaceId);
       if (slug) rememberPending(slug, plan, session.sessionId, session.mode);
       await mountStripeCheckout(session.clientSecret);
     } catch (error) {
