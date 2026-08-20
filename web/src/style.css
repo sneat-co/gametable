@@ -2804,6 +2804,218 @@ header#main-site-header {
   flex-wrap: wrap;
 }
 
+
+/* ==========================================================================
+   Venue directory (/venues)
+   ========================================================================== */
+
+.venues-page {
+  padding: 3.5rem 0 5rem;
+}
+
+.venues-header {
+  text-align: center;
+  max-width: 720px;
+  margin: 0 auto 3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.venues-header h1 {
+  font-size: 2.6rem;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+}
+
+.venues-header p {
+  color: var(--text-muted);
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.venue-dir-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 1.75rem;
+  margin-bottom: 4rem;
+}
+
+.venue-dir-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  /* The old cards let the banner bleed past these corners and the body text
+     spill outside the box; clipping here is what stops both. */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.venue-dir-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-active);
+}
+
+.venue-dir-card.is-featured {
+  border-color: var(--accent-green);
+  box-shadow: 0 10px 34px var(--accent-green-glow);
+}
+
+.venue-dir-figure {
+  position: relative;
+  display: block;
+  height: 168px;
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.venue-dir-figure-top {
+  position: absolute;
+  inset: 0.85rem 0.85rem auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.venue-badge-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.24rem 0.55rem;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-active);
+  color: var(--text-muted);
+}
+
+.venue-badge-tag.is-demo {
+  border-color: color-mix(in srgb, var(--accent-amber) 55%, transparent);
+  color: var(--accent-amber);
+}
+
+.venue-badge-tag.is-registered {
+  border-color: color-mix(in srgb, var(--accent-cyan) 55%, transparent);
+  color: var(--accent-cyan);
+}
+
+.venue-dir-body {
+  padding: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  flex: 1;
+}
+
+.venue-dir-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+}
+
+.venue-dir-name {
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.venue-dir-name a {
+  color: var(--text-main);
+  text-decoration: none;
+}
+
+.venue-dir-name a:hover { color: var(--accent-green); }
+
+.venue-dir-address {
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+
+.venue-dir-desc {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+  flex: 1;
+}
+
+.venue-dir-stats {
+  display: flex;
+  gap: 1.1rem;
+  flex-wrap: wrap;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.venue-dir-stats strong { color: var(--text-main); }
+
+.venue-dir-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.venue-tag {
+  font-size: 0.72rem;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+}
+
+.venue-dir-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.35rem;
+}
+
+.venue-dir-actions .btn:first-child { flex: 1; }
+
+.venues-cta {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 2.5rem;
+  text-align: center;
+  border-radius: 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-active);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.venues-cta h2 {
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.venues-cta p {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  max-width: 580px;
+}
+
+.venues-cta-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+
 @media print {
   body {
     background: #ffffff;

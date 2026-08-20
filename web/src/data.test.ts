@@ -272,7 +272,10 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     expect(venuesListHtml).toContain('The Gaming Guild Test 1');
     expect(venuesListHtml).toContain('/venue/the-gaming-guild-test-1');
     expect(venuesListHtml).toContain('Limerick');
-    expect(venuesListHtml).toContain('10 Tables');
+    // The directory shows the venue's table count on the card, both as the
+    // status pill and in the stat row.
+    expect(venuesListHtml).toContain('10 tables');
+    expect(venuesListHtml).toContain('<strong>10</strong> tables');
 
     // 3. Check /v/:slug portal renders real venue and real calendar
     const portalHtml = renderVenuePortalView('the-gaming-guild-test-1');
