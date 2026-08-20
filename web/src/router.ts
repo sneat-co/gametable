@@ -13,7 +13,7 @@ import { updateHeaderAuthState, initFirebaseAuthListener } from './auth.ts';
 import { trackPageView } from './analytics.ts';
 import { renderGameSettingsView, attachGameSettingsEvents } from './views/game-settings.ts';
 import { applyThemeForPath } from './theme.ts';
-import { attachThemeToggle } from './components/layout.ts';
+import { attachThemeToggle, attachNavToggle } from './components/layout.ts';
 
 export function handleRoute(): void {
   const path = window.location.pathname;
@@ -94,6 +94,7 @@ export function handleRoute(): void {
     attachVenueRegisterEvents();
     updateHeaderAuthState();
     attachThemeToggle();
+    attachNavToggle();
     return;
   }
 
@@ -102,6 +103,7 @@ export function handleRoute(): void {
     appRoot.innerHTML = renderVenuesListView();
     updateHeaderAuthState();
     attachThemeToggle();
+    attachNavToggle();
     return;
   }
 
@@ -135,6 +137,7 @@ export function handleRoute(): void {
     attachVenuePortalEvents();
     updateHeaderAuthState();
     attachThemeToggle();
+    attachNavToggle();
     return;
   }
 
@@ -147,6 +150,7 @@ export function handleRoute(): void {
     attachVenuePortalEvents();
     updateHeaderAuthState();
     attachThemeToggle();
+    attachNavToggle();
     return;
   }
 
@@ -155,6 +159,7 @@ export function handleRoute(): void {
   attachLandingPageEvents();
   updateHeaderAuthState();
     attachThemeToggle();
+    attachNavToggle();
 }
 
 export function initRouter(): void {
