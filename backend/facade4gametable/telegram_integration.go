@@ -50,11 +50,6 @@ type tgUserResponse struct {
 	Description string `json:"description,omitempty"`
 }
 
-type tgStandardResponse struct {
-	Ok          bool   `json:"ok"`
-	Description string `json:"description,omitempty"`
-}
-
 type tgBotCommand struct {
 	Command     string `json:"command"`
 	Description string `json:"description"`
@@ -217,7 +212,7 @@ func (s *TelegramIntegrationService) callGetMe(ctx context.Context, token string
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -250,7 +245,7 @@ func (s *TelegramIntegrationService) setMyCommands(ctx context.Context, token st
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	return nil
 }
 
@@ -272,7 +267,7 @@ func (s *TelegramIntegrationService) setWebhook(ctx context.Context, token, webh
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	return nil
 }
 
@@ -286,7 +281,7 @@ func (s *TelegramIntegrationService) deleteWebhook(ctx context.Context, token st
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	return nil
 }
 

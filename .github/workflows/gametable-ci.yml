@@ -1,0 +1,257 @@
+name: GameTable CI
+
+# This repository had no .github/ at all until this file: no CI, and no deploy.
+# gametable.space was shipped by running `npm run deploy` (wrangler) from a
+# laptop, so main could be — and was — several merges ahead of what the public
+# site served, and web/'s vitest suite never gated a single pull request.
+#
+# TWO PACKAGE MANAGERS, ON PURPOSE
+# --------------------------------
+# The root is a pnpm/Nx workspace (the Angular admin app, apps/gametable-app).
+# web/ is the public Vite app and uses npm with its own package-lock.json;
+# pnpm-workspace.yaml excludes it deliberately ("web/ is the existing public
+# Vite app and is intentionally excluded — it is not part of this Nx/Angular
+# workspace and must keep working untouched").
+#
+# That is why this does not call the shared sneat-co/cicd cf-deploy.yml the way
+# competios does: that workflow installs with pnpm in its working-directory,
+# and pointing it at web/ would resolve dependencies from package.json while
+# ignoring package-lock.json. The deploy job below therefore installs each
+# workspace with its own manager and then runs the repo's own `build:all`,
+# rather than reimplementing the build order in YAML — web/scripts/
+# copy-admin-dist.mjs documents that the admin copy must happen AFTER vite
+# build, because vite empties dist/ on every run.
+#
+# Every `uses:` here is already proven in this org's Actions allowlist
+# (competios-ci.yml, cf-deploy.yml). A non-allowlisted action fails the whole
+# run at startup with no diagnosis, so do not introduce a new one casually.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  # Never let two deploys of the same branch race for gametable.space; queue
+  # them instead of cancelling, so a merge is not silently left undeployed.
+  group: gametable-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  # paths-filter reads the authoritative base comparison from the GitHub API on
+  # a pull_request event. Without pull-requests: read that call fails with
+  # "Resource not accessible by integration" and every downstream job is
+  # skipped — which looks like "nothing changed", not like a broken gate.
+  pull-requests: read
+
+jobs:
+  changes:
+    name: Select changed stacks
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      admin: ${{ steps.filter.outputs.admin }}
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Select stacks from changed paths
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        with:
+          filters: |
+            web:
+              - 'web/**'
+              - '.github/workflows/**'
+            # The admin app is assembled into web/dist and shipped by the same
+            # Worker, so an admin change is also a deploy trigger.
+            admin:
+              - 'apps/**'
+              - 'libs/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'nx.json'
+              - 'tsconfig.base.json'
+              - '.github/workflows/**'
+            backend:
+              - 'backend/**'
+              - '.github/workflows/**'
+
+  web:
+    name: Verify web (public Vite app)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          # Pinned exact rather than a bare '22': setup-node can serve a
+          # runner-cached patch, and a reproducible toolchain is worth more
+          # here than tracking the newest 22.x.
+          node-version: '22.23.2'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        # `ci`, not `install`: fail on a lockfile that does not match
+        # package.json rather than silently resolving something else.
+        run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  admin:
+    name: Verify admin (Angular/Nx)
+    needs: changes
+    if: needs.changes.outputs.admin == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          # Matches "packageManager" in package.json. A floating pnpm@11 has
+          # previously self-installed a broken version mid-run across this
+          # fleet, so this stays pinned and in sync by hand.
+          version: 11.20.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.23.2'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build the admin app
+        run: pnpm exec nx build gametable-app --base-href=/admin/
+
+  backend-guard:
+    name: Guard backend/go.mod
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Guard against local replace directives
+        # backend/ is imported by sneat-bots and sneat-go. A local-path
+        # `replace` makes the module unbuildable for both, and one has been
+        # shipped from here before (the-gathering-pilot task-1). This is its
+        # own job because it needs no Go toolchain and no credentials, so it
+        # still reports even when the build below cannot start.
+        working-directory: backend
+        run: |
+          if grep -nE '^\s*replace\s|=>\s*\.{1,2}/' go.mod; then
+            echo "::error title=Local replace directive::backend/go.mod must depend on published versions, not local paths."
+            exit 1
+          fi
+
+  backend:
+    name: Verify backend (Go)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    # The fleet's shared Go workflow rather than an inline job. backend/ depends
+    # on PRIVATE sneat-co modules (calendarius, sneat-core-modules), so a plain
+    # `go build` on a runner dies with
+    #   reading github.com/sneat-co/calendarius/backend/go.mod ...
+    #   git ls-remote ...: exit status 128
+    # This workflow owns the GOPRIVATE credential rewrite that fixes it, and
+    # brings lint and the fleet's standard Go gates with it. competios calls it
+    # the same way.
+    uses: strongo/cicd/.github/workflows/workflow.yml@v1.14.0
+    permissions:
+      contents: write
+    secrets:
+      GH_TOKEN: ${{ secrets.SNEAT_CI_READWRITE_TOKEN }}
+    with:
+      working_directory: backend
+      GOPRIVATE: github.com/sneat-co
+      goprivate_git_host: github.com/sneat-co
+      # No min_test_coverage_percent: the input has no default, and without it
+      # the workflow runs plain `go test ./...` with no gate. backend/ measures
+      # 64.1% today; pick a floor deliberately rather than inheriting one that
+      # would fail this PR on unrelated grounds.
+      #
+      # Version bumping is off for now. Turning it on makes the first merge to
+      # main cut a backend/vX.Y.Z tag — which is what would finally let
+      # sneat-bots and sneat-go pin a published version instead of a replace
+      # (the-gathering-pilot task-1) — but that is a deliberate decision about
+      # when versioning starts, not a side effect of adding CI.
+      disable-version-bumping: true
+      tag_prefix: backend/v
+
+  deploy-web:
+    name: Deploy web (Cloudflare)
+    needs: [changes, web, admin]
+    # Deploy only from main, and only when something that ships actually
+    # changed. `always()` is required because `admin` (or `web`) is skipped
+    # when its paths are untouched, and a skipped need would otherwise block
+    # this job — but each result is then checked explicitly so a genuine
+    # failure never deploys.
+    if: >-
+      always()
+      && github.event_name != 'pull_request'
+      && github.ref == 'refs/heads/main'
+      && (needs.changes.outputs.web == 'true' || needs.changes.outputs.admin == 'true')
+      && needs.web.result != 'failure' && needs.web.result != 'cancelled'
+      && needs.admin.result != 'failure' && needs.admin.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Deliberately no `environment:`. A named environment would give a nicer
+    # deployment record, but if the org attaches required reviewers to one
+    # called "production" the very first deploy would sit waiting for approval
+    # instead of shipping. Add it once that policy is known.
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.23.2'
+
+      # Both workspaces are installed with their own manager. The admin build
+      # runs from the root pnpm workspace; web/ builds from its own npm
+      # lockfile.
+      - name: Install root workspace (pnpm — admin app)
+        run: pnpm install --frozen-lockfile
+      - name: Install web workspace (npm — public app)
+        working-directory: web
+        run: npm ci
+
+      - name: Build both apps into one distribution
+        working-directory: web
+        # The repo's own script, deliberately: build:all encodes the required
+        # order (admin build -> vite build, which empties dist/ -> copy admin
+        # into dist/admin). Reimplementing that order here would be free to
+        # drift away from it.
+        run: npm run build:all
+
+      - name: Deploy to Cloudflare
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # No accountId input: web/wrangler.jsonc already pins account_id, so
+          # the account is version-controlled next to the routes it owns rather
+          # than depending on an org variable this repo would silently inherit.
+          workingDirectory: web
+          command: deploy --config wrangler.jsonc
+
+      - name: Post-deploy smoke test
+        # A deploy that reports success is not evidence the site serves. These
+        # are the three surfaces the pilot demo actually opens.
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://gametable.space/ > /dev/null
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://gametable.space/v/the-gathering > /dev/null
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://gametable.space/admin/ > /dev/null
+          echo "gametable.space, /v/the-gathering and /admin/ all responded."
