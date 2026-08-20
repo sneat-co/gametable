@@ -16,7 +16,7 @@ export function renderPublicHeaderHtml(): string {
         </a>
         <ul class="nav-links" id="main-nav-links">
           <li><a href="/venues">Venues</a></li>
-          <li><a href="/#pricing">Pricing</a></li>
+          <li><a href="/pricing">Pricing</a></li>
           <li><a href="/#demo">Demo</a></li>
         </ul>
         <div class="nav-actions">
@@ -98,7 +98,7 @@ export function renderPublicFooterHtml(): string {
         </div>
         <nav class="footer-links" aria-label="Related products">
           <a href="/venues">Venues</a>
-          <a href="/#pricing">Pricing</a>
+          <a href="/pricing">Pricing</a>
           <a href="mailto:alex@sneat.co">alex@sneat.co</a>
           <a href="https://competios.com" target="_blank" rel="noopener">Competios.com${icon('external')}</a>
           <a href="https://togethered.app" target="_blank" rel="noopener">ToGethered.app${icon('external')}</a>

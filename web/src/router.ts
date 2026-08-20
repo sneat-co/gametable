@@ -12,7 +12,10 @@ import { renderLandingPageView, attachLandingPageEvents } from './views/landing-
 import { updateHeaderAuthState, initFirebaseAuthListener } from './auth.ts';
 import { trackPageView } from './analytics.ts';
 import { renderGameSettingsView, attachGameSettingsEvents } from './views/game-settings.ts';
+import { renderPricingPageView } from './views/pricing-page.ts';
 import { applyThemeForPath } from './theme.ts';
+import { applyPageMeta } from './page-meta.ts';
+import { getVenueBySlug } from './venue-registry.ts';
 import { attachThemeToggle, attachNavToggle } from './components/layout.ts';
 
 export function handleRoute(): void {
@@ -20,6 +23,7 @@ export function handleRoute(): void {
   // Marketing and public pages run light, in-venue surfaces run dark. Stamp
   // before rendering so the first paint is already the right theme.
   applyThemeForPath(path);
+  applyPageMeta(path, venueNameForPath(path));
   trackPageView(path);
   const appRoot = document.getElementById('app-root');
   if (!appRoot) return;
@@ -154,12 +158,46 @@ export function handleRoute(): void {
     return;
   }
 
+  // 8. Match /pricing
+  if (path === '/pricing' || path === '/pricing/') {
+    appRoot.innerHTML = renderPricingPageView();
+    updateHeaderAuthState();
+    attachThemeToggle();
+    attachNavToggle();
+    return;
+  }
+
   // Default: Landing Page
   appRoot.innerHTML = renderLandingPageView();
   attachLandingPageEvents();
   updateHeaderAuthState();
     attachThemeToggle();
     attachNavToggle();
+}
+
+/**
+ * Honour the fragment on a same-origin link. The click handler used to scroll
+ * to the top unconditionally, which silently broke every "/#section" link in
+ * the header — the URL changed and nothing moved.
+ */
+function scrollToFragmentOrTop(fragment: string | undefined): void {
+  if (!fragment) {
+    window.scrollTo(0, 0);
+    return;
+  }
+  // Wait a frame so a freshly rendered view has its elements in the document.
+  requestAnimationFrame(() => {
+    const target = document.getElementById(fragment);
+    if (target) target.scrollIntoView({ behavior: 'smooth' });
+    else window.scrollTo(0, 0);
+  });
+}
+
+/** The venue a route is about, so its title can name it. */
+function venueNameForPath(path: string): string | undefined {
+  const match = path.match(/^\/(?:venue|v|manage\/venue)\/([a-zA-Z0-9_-]+)/);
+  if (!match) return undefined;
+  return getVenueBySlug(match[1])?.name;
 }
 
 export function initRouter(): void {
@@ -175,9 +213,12 @@ export function initRouter(): void {
       const href = target.getAttribute('href')!;
       if (!href.startsWith('//') && !href.startsWith('http') && !href.startsWith('mailto:')) {
         e.preventDefault();
+        const [pathPart, fragment] = href.split('#');
+        const samePage = (pathPart || '/') === window.location.pathname;
         window.history.pushState({}, '', href);
-        handleRoute();
-        window.scrollTo(0, 0);
+        // Re-render unless we are only moving within the page we are already on.
+        if (!samePage) handleRoute();
+        scrollToFragmentOrTop(fragment);
       }
     }
   });

@@ -15,14 +15,12 @@ import {
 } from '../data.ts';
 import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/layout.ts';
 import { icon, iconLabel } from '../components/icons.ts';
+import { renderPricingCardsHtml } from '../components/pricing-cards.ts';
 import {
   MONTHLY_PRICE_USD,
   ANNUAL_PRICE_USD,
   MONTHLY_REFUND_DAYS,
-  ANNUAL_REFUND_DAYS,
   PERSONAL_SETUP_PLACES,
-  annualOfferLine,
-  monthlyPriceLabel,
 } from '../pricing.ts';
 import {
   tableDiagram,
@@ -605,48 +603,11 @@ export function renderLandingPageView(): string {
           </p>
         </div>
 
-        <div class="pricing-grid">
-          <div class="pricing-card">
-            <div>
-              <span class="plan-tag">Clubs and societies</span>
-              <h3 class="plan-name">Community</h3>
-              <p class="plan-for">University gaming societies, school clubs, and non-profit groups.</p>
-              <div class="pricing-price">$0 <span>forever</span></div>
-              <ul class="pricing-features">
-                <li>Public club profile</li>
-                <li>Weekly recurring schedule</li>
-                <li>Shareable RSVP links</li>
-                <li>Single-elimination brackets</li>
-                <li>Set it up yourself</li>
-              </ul>
-            </div>
-            <a href="/register" class="btn btn-secondary">Start free</a>
-          </div>
+        ${renderPricingCardsHtml()}
 
-          <div class="pricing-card featured">
-            <div>
-              <span class="plan-tag is-featured">Stores, cafés, and gaming centres</span>
-              <h3 class="plan-name">Business</h3>
-              <p class="plan-for">Friendly Local Game Stores, board game cafés, and dedicated gaming venues.</p>
-              <div class="pricing-price">${monthlyPriceLabel()} <span>/ month</span></div>
-              <p class="plan-alt">${annualOfferLine()}</p>
-              <ul class="guarantee-list">
-                <li>${icon('shield')}<span><strong>${MONTHLY_REFUND_DAYS} days</strong> money back on monthly</span></li>
-                <li>${icon('shield')}<span><strong>${ANNUAL_REFUND_DAYS} days</strong> money back on annual</span></li>
-              </ul>
-              <ul class="pricing-features">
-                <li>Everything in Community</li>
-                <li>Table and room layouts</li>
-                <li>Game library and condition tracking</li>
-                <li>Tournament results and table allocation</li>
-                <li>The staff console</li>
-                <li>Up to 100 players per event</li>
-                <li><strong>We set your venue up in person (Limerick &amp; Dublin)</strong></li>
-              </ul>
-            </div>
-            <a href="/register" class="btn btn-primary">Start Business — $${MONTHLY_PRICE_USD}/month</a>
-          </div>
-        </div>
+          <p class="pricing-more">
+            <a href="/pricing">${icon('arrow-right')}<span>Full comparison and the awkward questions</span></a>
+          </p>
       </div>
     </section>
 
@@ -658,8 +619,8 @@ export function renderLandingPageView(): string {
           <h2>I'll set up your first game night with you.</h2>
           <p>
             Personally, for the next ${PERSONAL_SETUP_PLACES} venues. I'll build your table layout, import your
-            game library, and be there on the night to make sure it runs. If it doesn't save you an hour of
-            hassle, don't pay for the second month.
+            game library, and be there on the night to make sure it runs. You have
+            ${MONTHLY_REFUND_DAYS} days to get your money back if it isn't worth keeping.
           </p>
           <div class="outreach-ctas">
             <a href="mailto:alex@sneat.co?subject=GameTable%20setup" class="btn btn-primary">
