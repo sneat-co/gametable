@@ -395,37 +395,37 @@ export function renderLandingPageView(): string {
 
         <div class="modularity-grid">
           <div class="module-toggles">
-            <div class="module-toggle-item enabled" data-module="tables">
+            <div class="module-toggle-item enabled" data-module="tables" role="switch" aria-checked="true" tabindex="0" aria-labelledby="mod-tables-and-rooms">
               <div class="module-scene">${moduleScene('tables')}</div>
               <div class="module-copy">
-                <h4>Tables and rooms</h4>
+                <h4 id="mod-tables-and-rooms">Tables and rooms</h4>
                 <p>4×4s, 6×4 boards, private rooms. Who's on them, who's holding them.</p>
               </div>
-              <div class="toggle-switch on" role="switch" aria-checked="true"></div>
+              <div class="toggle-switch on" aria-hidden="true"></div>
             </div>
-            <div class="module-toggle-item enabled" data-module="library">
+            <div class="module-toggle-item enabled" data-module="library" role="switch" aria-checked="true" tabindex="0" aria-labelledby="mod-game-library">
               <div class="module-scene">${moduleScene('library')}</div>
               <div class="module-copy">
-                <h4>Game library</h4>
+                <h4 id="mod-game-library">Game library</h4>
                 <p>Player counts, play time, shelf codes, and what came back damaged.</p>
               </div>
-              <div class="toggle-switch on" role="switch" aria-checked="true"></div>
+              <div class="toggle-switch on" aria-hidden="true"></div>
             </div>
-            <div class="module-toggle-item enabled" data-module="events">
+            <div class="module-toggle-item enabled" data-module="events" role="switch" aria-checked="true" tabindex="0" aria-labelledby="mod-nights-and-rsvp">
               <div class="module-scene">${moduleScene('events')}</div>
               <div class="module-copy">
-                <h4>Nights and RSVP</h4>
+                <h4 id="mod-nights-and-rsvp">Nights and RSVP</h4>
                 <p>Weekly templates and one shareable link per night.</p>
               </div>
-              <div class="toggle-switch on" role="switch" aria-checked="true"></div>
+              <div class="toggle-switch on" aria-hidden="true"></div>
             </div>
-            <div class="module-toggle-item enabled" data-module="tournaments">
+            <div class="module-toggle-item enabled" data-module="tournaments" role="switch" aria-checked="true" tabindex="0" aria-labelledby="mod-tournaments">
               <div class="module-scene">${moduleScene('tournaments')}</div>
               <div class="module-copy">
-                <h4>Tournaments</h4>
+                <h4 id="mod-tournaments">Tournaments</h4>
                 <p>Knockout and round-robin, with matches seated on real tables.</p>
               </div>
-              <div class="toggle-switch on" role="switch" aria-checked="true"></div>
+              <div class="toggle-switch on" aria-hidden="true"></div>
             </div>
           </div>
           <div id="modularity-summary">${renderModularitySummaryHtml()}</div>
@@ -692,19 +692,26 @@ export function attachLandingPageEvents(): void {
     });
   });
 
-  // Capability toggles.
-  document.querySelectorAll('.module-toggle-item').forEach((item) => {
-    item.addEventListener('click', (e) => {
-      const target = e.currentTarget as HTMLElement;
-      const mod = target.dataset.module as keyof typeof enabledModules;
-      if (!mod) return;
-      enabledModules[mod] = !enabledModules[mod];
-      target.classList.toggle('enabled', enabledModules[mod]);
-      const sw = target.querySelector('.toggle-switch');
-      sw?.classList.toggle('on', enabledModules[mod]);
-      sw?.setAttribute('aria-checked', String(enabledModules[mod]));
-      const summaryEl = document.getElementById('modularity-summary');
-      if (summaryEl) summaryEl.innerHTML = renderModularitySummaryHtml();
+  // Capability toggles. The row is the switch, so it answers to a pointer and
+  // to the keys a switch is expected to answer to.
+  const flipModule = (row: HTMLElement) => {
+    const mod = row.dataset.module as keyof typeof enabledModules;
+    if (!mod) return;
+    enabledModules[mod] = !enabledModules[mod];
+    row.classList.toggle('enabled', enabledModules[mod]);
+    row.setAttribute('aria-checked', String(enabledModules[mod]));
+    row.querySelector('.toggle-switch')?.classList.toggle('on', enabledModules[mod]);
+    const summaryEl = document.getElementById('modularity-summary');
+    if (summaryEl) summaryEl.innerHTML = renderModularitySummaryHtml();
+  };
+
+  document.querySelectorAll<HTMLElement>('.module-toggle-item').forEach((item) => {
+    item.addEventListener('click', () => flipModule(item));
+    item.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        flipModule(item);
+      }
     });
   });
 
