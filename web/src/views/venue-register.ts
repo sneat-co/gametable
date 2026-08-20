@@ -12,6 +12,7 @@ import {
   logoutSneatUser,
 } from '../auth.ts';
 import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/layout.ts';
+import { MONTHLY_REFUND_DAYS, ANNUAL_REFUND_DAYS, annualOfferLine, monthlyPriceLabel } from '../pricing.ts';
 
 const DRAFT_STORAGE_KEY = 'gametable_reg_form_draft';
 
@@ -357,12 +358,12 @@ export function renderVenueRegistrationView(): string {
                       </div>
                     </div>
                     <div style="text-align: right; min-width: 80px;">
-                      <span style="font-size: 1.6rem; font-weight: 900; color: #fff;">€0</span>
+                      <span style="font-size: 1.6rem; font-weight: 900; color: #fff;">$0</span>
                       <span style="font-size: 0.85rem; color: var(--text-dim);">/mo</span>
                     </div>
                   </label>
 
-                  <!-- Plan Option 2: Founding Venue Pilot - €9/mo -->
+                  <!-- Plan Option 2: Business -->
                   <label id="plan-card-pilot" style="display: flex; justify-content: space-between; align-items: center; padding: 1.25rem; background: ${defaultPlan === 'founding_pilot' ? 'rgba(16, 185, 129, 0.08)' : 'rgba(15, 23, 42, 0.6)'}; border: 2px solid ${defaultPlan === 'founding_pilot' ? 'var(--accent-green)' : 'var(--border-subtle)'}; border-radius: 12px; cursor: pointer; transition: all 0.2s ease;">
                     <div style="display: flex; align-items: flex-start; gap: 0.85rem;">
                       <input
@@ -375,16 +376,16 @@ export function renderVenueRegistrationView(): string {
                       />
                       <div>
                         <div style="display: flex; align-items: center; gap: 0.5rem;">
-                          <span style="font-weight: 800; font-size: 1.05rem; color: #fff;">Founding Venue Pilot</span>
+                          <span style="font-weight: 800; font-size: 1.05rem; color: #fff;">Business</span>
                           <span class="glow-badge" style="font-size: 0.65rem; padding: 0.15rem 0.45rem;">Setup Concierge</span>
                         </div>
                         <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0.35rem 0 0; line-height: 1.4;">
-                          Full FLGS package: Unlimited multi-table layouts, printed tent cards, 250+ game library tracking, tournament brackets, WhatsApp/Telegram/Discord dispatch, and concierge onboarding.
+                          Full FLGS package: Unlimited multi-table layouts, printed tent cards, 250+ game library tracking, tournament brackets, WhatsApp/Telegram/Discord dispatch, and concierge onboarding. ${annualOfferLine()}. Money back within ${MONTHLY_REFUND_DAYS} days monthly, ${ANNUAL_REFUND_DAYS} days annual.
                         </p>
                       </div>
                     </div>
                     <div style="text-align: right; min-width: 80px;">
-                      <span style="font-size: 1.6rem; font-weight: 900; color: var(--accent-green);">€9</span>
+                      <span style="font-size: 1.6rem; font-weight: 900; color: var(--accent-green);">${monthlyPriceLabel()}</span>
                       <span style="font-size: 0.85rem; color: var(--text-dim);">/mo</span>
                     </div>
                   </label>
@@ -409,7 +410,7 @@ export function renderVenueRegistrationView(): string {
               <div style="padding: 1.25rem; background: linear-gradient(180deg, #111726, #0c101c); border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center;">
                 <span class="status-pill status-available" style="font-size: 0.75rem;">🟢 Live Portal Preview</span>
                 <span id="prev-plan-badge" style="font-size: 0.75rem; color: var(--accent-green); font-family: var(--font-mono); font-weight: 700;">
-                  ${defaultPlan === 'community_free' ? 'FREE COMMUNITY' : 'FOUNDING PILOT'}
+                  ${defaultPlan === 'community_free' ? 'FREE COMMUNITY' : 'BUSINESS'}
                 </span>
               </div>
 
@@ -487,12 +488,16 @@ export function renderVenueRegistrationView(): string {
             </a>
           </div>
 
+          <a id="success-subscribe-link" href="/register/subscribe" class="btn btn-primary" style="display: flex; width: 100%; padding: 1rem; font-weight: 800; margin-bottom: 1rem;" hidden>
+            Set up billing →
+          </a>
+
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem;">
-            <a id="success-portal-link" href="/venue/the-gathering" class="btn btn-primary" style="padding: 0.85rem; font-weight: 700;">
+            <a id="success-portal-link" href="/venue/the-gathering" class="btn btn-secondary" style="padding: 0.85rem; font-weight: 700;">
               Visit Venue Portal →
             </a>
             <a id="success-manage-link" href="/manage/venue/the-gathering" class="btn btn-secondary" style="padding: 0.85rem; font-weight: 700;">
-              Open Venue App (Ionic)
+              Open venue console
             </a>
             <a id="success-qr-link" href="/venue/the-gathering/t/t1" class="btn btn-secondary" style="padding: 0.85rem;">
               📱 Test Table 1 QR View
@@ -601,7 +606,7 @@ export function attachVenueRegisterEvents(): void {
         planCardCommunity.style.background = 'rgba(15, 23, 42, 0.6)';
       }
       if (prevPlanBadge) {
-        prevPlanBadge.textContent = 'FOUNDING PILOT';
+        prevPlanBadge.textContent = 'BUSINESS';
         prevPlanBadge.style.color = 'var(--accent-green)';
       }
       if (tableInput && tableInput.value === '1') {
@@ -756,6 +761,17 @@ export function attachVenueRegisterEvents(): void {
     if (successPrintLink) successPrintLink.href = `/v/${slug}/print-tables`;
     if (successFirestorePath) successFirestorePath.textContent = `/spaces/${apiResult.spaceId}`;
     if (successFirestoreLink) successFirestoreLink.href = apiResult.firestoreViewerUrl || getFirestoreViewerUrl(apiResult.spaceId);
+
+    // A paid plan still has to be paid for. Send them straight on to the
+    // billing step rather than leaving it to be discovered later — they can
+    // still choose to set up first and pay later once there.
+    if (plan !== 'community_free') {
+      const subscribeLink = document.getElementById('success-subscribe-link') as HTMLAnchorElement | null;
+      if (subscribeLink) {
+        subscribeLink.href = `/register/subscribe?venue=${encodeURIComponent(slug)}`;
+        subscribeLink.hidden = false;
+      }
+    }
 
     if (successAnnouncement) {
       successAnnouncement.textContent = `🎲 *${name}* is now live on GameTable.space!\n\n📍 ${city}\n🪑 Check live tables & digital companion: https://gametable.space/v/${slug}`;

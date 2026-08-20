@@ -272,7 +272,10 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     expect(venuesListHtml).toContain('The Gaming Guild Test 1');
     expect(venuesListHtml).toContain('/venue/the-gaming-guild-test-1');
     expect(venuesListHtml).toContain('Limerick');
-    expect(venuesListHtml).toContain('10 Tables');
+    // The directory shows the venue's table count on the card, both as the
+    // status pill and in the stat row.
+    expect(venuesListHtml).toContain('10 tables');
+    expect(venuesListHtml).toContain('<strong>10</strong> tables');
 
     // 3. Check /v/:slug portal renders real venue and real calendar
     const portalHtml = renderVenuePortalView('the-gaming-guild-test-1');
@@ -369,8 +372,8 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     expect(loggedInHtml).toContain('🇬🇧 United Kingdom');
     expect(loggedInHtml).toContain('Community (Single Table)');
     expect(loggedInHtml).toContain('Free Forever');
-    expect(loggedInHtml).toContain('Founding Venue Pilot');
-    expect(loggedInHtml).toContain('€9');
+    expect(loggedInHtml).toContain('Business');
+    expect(loggedInHtml).toContain('$15');
     // First game night field must be removed from registration
     expect(loggedInHtml).not.toContain('reg-event-title');
     expect(loggedInHtml).not.toContain('Featured Weekly Game Night Title');

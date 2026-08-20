@@ -63,7 +63,13 @@ function renderRealScheduleAndNightLinkHtml(venueSlug: string, venueName: string
 // Venues that are demo previews on this live pilot deployment — not yet
 // operated by the venue itself. Keep this explicit and small; do not default
 // every venue to "demo" as more real operators come on board.
-const DEMO_PREVIEW_SLUGS = new Set(['the-gathering']);
+/**
+ * Venues shown as a preview built from a real business's publicly published
+ * schedule, rather than a venue that has actually signed up. Exported so the
+ * directory badges them the same way this page disclaims them — the home page
+ * used to advertise one of these as "LIVE" while this page disclaimed it.
+ */
+export const DEMO_PREVIEW_SLUGS = new Set(['the-gathering']);
 
 // Each portal tab gets its own URL segment, e.g. /venue/the-gathering/events.
 // The slug IS the internal tab key (used for data-portal-tab and the

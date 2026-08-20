@@ -36,6 +36,8 @@ import {
   setCachedTogetheredSpotId,
 } from '../real-venue-state.ts';
 import { publicNightChoices } from '../togethered-link.ts';
+import { renderSubscriptionBannerHtml, confirmEditWhilstUnpaid } from '../components/subscription-banner.ts';
+import type { VenueSubscription } from '../subscription.ts';
 import {
   getSneatAuthUser,
   isSneatAuthenticated,
@@ -391,6 +393,11 @@ export function renderOperatorConsoleView(venueSlugOrSpaceId?: string, tabId?: s
 
       <!-- Ionic Content (ion-content) -->
       <main class="ion-content" style="flex: 1; padding: 2rem 1.5rem; width: 100%;">
+        ${renderSubscriptionBannerHtml({
+          slug: activeSpace.slug,
+          plan: venueRecord?.plan,
+          subscription: venueRecord?.subscription,
+        })}
         
         <!-- ==================== TAB 1: DASHBOARD & FLOORPLAN ==================== -->
         <div id="tab-content-overview" class="app-tab-panel ${currentActiveTab === 'overview' ? 'active' : ''}">
@@ -1201,6 +1208,16 @@ function renderArchivedTablesListHtml(archivedTables: Table[]): string {
   `;
 }
 
+/**
+ * The billing facts about the space currently open, for the edit guard.
+ * Re-read per call so a subscription completed in another tab is picked up.
+ */
+function venueForBilling(): { slug: string; plan?: string; subscription?: VenueSubscription } {
+  const space = getActiveSpace();
+  const record = getVenueBySlug(space.slug);
+  return { slug: space.slug, plan: record?.plan, subscription: record?.subscription };
+}
+
 export function attachOperatorEvents(): void {
   // If not authenticated, attach login events
   if (!isSneatAuthenticated()) {
@@ -1539,6 +1556,11 @@ export function attachOperatorEvents(): void {
       alert('Please enter a table name.');
       return;
     }
+
+    // Adding capacity is a setup edit, so it gets the unpaid warning. Live
+    // table operations — seating a walk-in, ending a session — deliberately
+    // do not: nobody should be interrupted mid-service.
+    if (!confirmEditWhilstUnpaid(venueForBilling(), `Add table "${nameInput.value.trim()}"`)) return;
 
     addVenueTable(activeSpace.slug, {
       name: nameInput.value.trim(),

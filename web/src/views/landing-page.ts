@@ -1,5 +1,8 @@
-// Public Marketing Landing Page View for GameTable.space
-// Interactive live simulation of The Gathering Limerick
+// Public marketing landing page for GameTable.space.
+//
+// The page is built around one interactive demo of a venue actually running,
+// because that argues the product better than a feature list does. Everything
+// else on the page exists to frame that demo, price it, and ask for the sale.
 
 import {
   INITIAL_TABLES,
@@ -11,8 +14,22 @@ import {
   GamingEvent,
 } from '../data.ts';
 import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/layout.ts';
+import { icon, iconLabel } from '../components/icons.ts';
+import { renderPricingCardsHtml } from '../components/pricing-cards.ts';
+import {
+  MONTHLY_PRICE_USD,
+  ANNUAL_PRICE_USD,
+  MONTHLY_REFUND_DAYS,
+  PERSONAL_SETUP_PLACES,
+} from '../pricing.ts';
+import {
+  tableDiagram,
+  venueArchetypeScene,
+  moduleScene,
+  type VenueArchetype,
+} from '../components/illustrations.ts';
 
-// State for landing demo
+// State for the demo venue.
 let tables: Table[] = [...INITIAL_TABLES];
 let games: GameItem[] = [...INITIAL_GAMES];
 let events: GamingEvent[] = [...INITIAL_EVENTS];
@@ -26,35 +43,46 @@ let enabledModules = {
   tournaments: true,
 };
 
+const DEMO_VENUE_PATH = '/venue/the-gathering';
+
+function statusLabel(status: Table['status']): string {
+  return status === 'in_play' ? 'In play' : status === 'available' ? 'Free' : status.replace('_', ' ');
+}
+
 function renderFloorplanHtml(): string {
   return tables
     .map((table) => {
-      const statusClass = `status-${table.status}`;
-      const statusLabel = table.status.replace('_', ' ');
-
+      const seated = table.playersSeated ?? 0;
       return `
       <div class="table-card" data-table-id="${table.id}">
-        <div class="table-card-img-banner" style="background-image: linear-gradient(180deg, rgba(17, 23, 38, 0.3) 0%, rgba(30, 41, 59, 0.95) 100%), url('${table.imageUrl}');">
-          <span class="status-pill ${statusClass}">${statusLabel}</span>
-          <div class="table-img-title">
-            <div class="table-num"><a href="/venue/the-gathering/t/${table.id}" style="color: #fff; text-decoration: none;">${table.name}</a></div>
-            <div class="table-meta">${table.room} · ${table.dimensions}</div>
-          </div>
-        </div>
+        <a class="table-card-figure" href="${DEMO_VENUE_PATH}/t/${table.id}" aria-label="${table.name} — ${statusLabel(table.status)}">
+          ${tableDiagram({
+            type: table.type,
+            capacity: table.capacity,
+            status: table.status,
+            playersSeated: seated,
+          })}
+          <span class="status-pill status-${table.status}">${statusLabel(table.status)}</span>
+        </a>
         <div class="table-body-content">
+          <div class="table-card-head">
+            <a class="table-num" href="${DEMO_VENUE_PATH}/t/${table.id}">${table.name}</a>
+            <span class="table-meta">${table.room} · ${table.dimensions}</span>
+          </div>
           <div class="table-content">
             ${
               table.status === 'in_play'
-                ? `<div><strong>Active:</strong> ${table.currentGame}</div>`
+                ? `<strong>${table.currentGame}</strong>`
                 : table.status === 'reserved'
-                ? `<div><strong>Reserved:</strong> ${table.reservedFor}</div>`
-                : `<span style="color: var(--text-dim);">Open for walk-ins & bookings</span>`
+                ? `<strong>Held for ${table.reservedFor}</strong>`
+                : `<span class="table-free">Open for walk-ins</span>`
             }
           </div>
           <div class="table-capacity-bar">
-            <span>👥 ${table.capacity} seats</span>
-            ${table.playersSeated ? `<span>· ${table.playersSeated} seated</span>` : ''}
-            <a href="/venue/the-gathering/t/${table.id}" style="margin-left: auto; color: var(--accent-green); text-decoration: none; font-weight: 600;">QR View →</a>
+            ${iconLabel('players', `${seated}/${table.capacity} seated`)}
+            <a class="table-qr-link" href="${DEMO_VENUE_PATH}/t/${table.id}">
+              ${icon('qr')}<span>Table QR</span>
+            </a>
           </div>
         </div>
       </div>
@@ -76,9 +104,9 @@ function renderGameLibraryHtml(): string {
 
   if (filtered.length === 0) {
     return `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--text-dim);">
-        <p>No games found matching your filters.</p>
-        <button class="btn btn-secondary btn-sm" id="reset-game-filters" style="margin-top: 1rem;">Reset Filters</button>
+      <div class="library-empty">
+        <p>Nothing on the shelf matches that.</p>
+        <button class="btn btn-secondary btn-sm" id="reset-game-filters">Clear filters</button>
       </div>
     `;
   }
@@ -87,20 +115,18 @@ function renderGameLibraryHtml(): string {
     .map(
       (game) => `
     <div class="game-card">
-      <div class="game-card-img" style="background-image: linear-gradient(180deg, rgba(17, 23, 38, 0.2) 0%, rgba(30, 41, 59, 0.95) 100%), url('${game.imageUrl}');">
-        <span class="game-badge" style="position: absolute; top: 0.75rem; left: 0.75rem; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(4px); padding: 0.2rem 0.6rem; border-radius: 4px;">${game.complexity}</span>
-        <span style="position: absolute; top: 0.75rem; right: 0.75rem; font-size: 0.75rem; background: rgba(15, 23, 42, 0.85); padding: 0.2rem 0.5rem; border-radius: 4px; color: #fff; font-family: var(--font-mono);">📍 ${game.shelf}</span>
-        <div class="game-img-title"><a href="/venue/the-gathering" style="color: #fff; text-decoration: none;">${game.title}</a></div>
+      <div class="game-card-head">
+        <span class="game-complexity">${game.complexity}</span>
+        <span class="game-shelf">${iconLabel('pin', game.shelf)}</span>
       </div>
-      <div class="game-card-body">
-        <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; margin-bottom: 0.75rem;">${game.description}</p>
-        <div class="game-stats">
-          <span>👥 ${game.minPlayers}–${game.maxPlayers}p</span>
-          <span>⏱️ ${game.playTimeMinutes}m</span>
-          <span style="color: ${game.availableCopies > 0 ? 'var(--accent-green)' : 'var(--accent-rose)'}; font-weight: 600;">
-            ${game.availableCopies > 0 ? `✓ ${game.availableCopies} available` : 'In Play'}
-          </span>
-        </div>
+      <a class="game-title" href="${DEMO_VENUE_PATH}">${game.title}</a>
+      <p class="game-desc">${game.description}</p>
+      <div class="game-stats">
+        ${iconLabel('players', `${game.minPlayers}–${game.maxPlayers}`)}
+        ${iconLabel('timer', `${game.playTimeMinutes}m`)}
+        <span class="${game.availableCopies > 0 ? 'is-available' : 'is-out'}">
+          ${game.availableCopies > 0 ? `${game.availableCopies} on the shelf` : 'On a table'}
+        </span>
       </div>
     </div>
   `
@@ -113,27 +139,27 @@ function renderEventsHtml(): string {
     .map(
       (event) => `
     <div class="event-row">
-      <div class="event-img-thumbnail" style="background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.8)), url('${event.imageUrl}');">
+      <div class="event-when">
         <div class="event-date-day">${event.dayOfWeek}</div>
         <div class="event-date-time">${event.time}</div>
       </div>
       <div class="event-main">
         <div class="event-genre">${event.genre}</div>
-        <div class="event-title"><a href="/venue/the-gathering" style="color: #fff; text-decoration: none;">${event.title}</a></div>
+        <a class="event-title" href="${DEMO_VENUE_PATH}">${event.title}</a>
         <div class="event-desc">${event.description}</div>
         <div class="event-meta">
-          <span>👥 <strong>${event.currentRsvpCount}/${event.maxSeats}</strong> Confirmed</span>
-          <span>💳 ${event.entryFee}</span>
-          <span>📍 Tables: ${event.allocatedTables.join(', ')}</span>
-          ${event.officialCode ? `<span>🏷️ Wizards Code: <strong>${event.officialCode}</strong></span>` : ''}
+          ${iconLabel('players', `<strong>${event.currentRsvpCount}/${event.maxSeats}</strong> in`)}
+          ${iconLabel('card', event.entryFee)}
+          ${iconLabel('table', `Tables ${event.allocatedTables.join(', ')}`)}
+          ${event.officialCode ? iconLabel('tag', `EventLink <strong>${event.officialCode}</strong>`) : ''}
         </div>
       </div>
       <div class="event-actions">
         <button class="btn btn-primary btn-sm rsvp-btn" data-event-id="${event.id}">
-          ✓ Quick RSVP
+          ${icon('check')}<span>RSVP</span>
         </button>
         <button class="btn btn-secondary btn-sm share-btn" data-event-title="${event.title}">
-          💬 WhatsApp Link
+          ${icon('whatsapp')}<span>Copy link</span>
         </button>
       </div>
     </div>
@@ -146,47 +172,29 @@ function renderBracketHtml(): string {
   const semis = INITIAL_BRACKET.filter((m) => m.round === 'Semifinals');
   const finals = INITIAL_BRACKET.filter((m) => m.round === 'Grand Final');
 
+  const match = (m: (typeof INITIAL_BRACKET)[number], isFinal: boolean) => `
+    <div class="match-box${isFinal ? ' is-final' : ''}">
+      <div class="match-table-tag">
+        ${isFinal ? iconLabel('trophy', m.tableNumber) : iconLabel('table', `On ${m.tableNumber}`)}
+      </div>
+      <div class="player-slot ${m.winner === m.playerA ? 'winner' : ''}">
+        <span>${m.playerA}</span><span><strong>${m.scoreA}</strong></span>
+      </div>
+      <div class="player-slot ${m.winner === m.playerB ? 'winner' : ''}">
+        <span>${m.playerB}</span><span><strong>${m.scoreB}</strong></span>
+      </div>
+    </div>
+  `;
+
   return `
     <div class="bracket-rounds">
       <div class="bracket-round-col">
         <div class="round-header">Semifinals (Bo3)</div>
-        ${semis
-          .map(
-            (m) => `
-          <div class="match-box">
-            <div class="match-table-tag">📍 Match on ${m.tableNumber}</div>
-            <div class="player-slot ${m.winner === m.playerA ? 'winner' : ''}">
-              <span>${m.playerA}</span>
-              <span><strong>${m.scoreA}</strong></span>
-            </div>
-            <div class="player-slot ${m.winner === m.playerB ? 'winner' : ''}" style="margin-top: 4px;">
-              <span>${m.playerB}</span>
-              <span><strong>${m.scoreB}</strong></span>
-            </div>
-          </div>
-        `
-          )
-          .join('')}
+        ${semis.map((m) => match(m, false)).join('')}
       </div>
       <div class="bracket-round-col">
-        <div class="round-header">Grand Final</div>
-        ${finals
-          .map(
-            (m) => `
-          <div class="match-box" style="border-color: var(--accent-green); box-shadow: 0 4px 20px rgba(16, 185, 129, 0.15);">
-            <div class="match-table-tag" style="color: var(--accent-green);">🏆 ${m.tableNumber}</div>
-            <div class="player-slot ${m.winner === m.playerA ? 'winner' : ''}">
-              <span>${m.playerA}</span>
-              <span><strong>${m.scoreA}</strong></span>
-            </div>
-            <div class="player-slot ${m.winner === m.playerB ? 'winner' : ''}" style="margin-top: 4px;">
-              <span>${m.playerB}</span>
-              <span><strong>${m.scoreB}</strong></span>
-            </div>
-          </div>
-        `
-          )
-          .join('')}
+        <div class="round-header">Grand final</div>
+        ${finals.map((m) => match(m, true)).join('')}
       </div>
     </div>
   `;
@@ -195,22 +203,21 @@ function renderBracketHtml(): string {
 function renderModularitySummaryHtml(): string {
   const count = Object.values(enabledModules).filter(Boolean).length;
   const list: string[] = [];
-  if (enabledModules.tables) list.push('Table & Space Layout');
-  if (enabledModules.library) list.push('Game Library Catalog');
-  if (enabledModules.events) list.push('Recurring Game Nights & RSVP');
-  if (enabledModules.tournaments) list.push('Tournament Brackets & Table Allocations');
+  if (enabledModules.tables) list.push('Tables and room layout');
+  if (enabledModules.library) list.push('Game library');
+  if (enabledModules.events) list.push('Game nights and RSVP');
+  if (enabledModules.tournaments) list.push('Tournaments and brackets');
 
   return `
-    <div style="background: rgba(30, 41, 59, 0.6); padding: 1.5rem; border-radius: 12px; border-left: 4px solid var(--accent-green);">
-      <h4 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem;">Your Tailored Configuration (${count} Active Modules)</h4>
-      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">
-        Everything runs over one unified Sneat Space with zero duplicate data entry.
-      </p>
-      <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.4rem;">
-        ${list.map((item) => `<li style="font-size: 0.85rem; color: #34d399;">✓ ${item}</li>`).join('')}
+    <div class="config-summary">
+      <h4>${count === 0 ? 'Nothing switched on' : `Your setup: ${count} of 4`}</h4>
+      <p>One venue, one set of records. Switching a capability off doesn't cost you the data behind it.</p>
+      <ul class="config-list">
+        ${list.map((item) => `<li>${icon('check')}<span>${item}</span></li>`).join('')}
+        ${count === 0 ? '<li class="is-empty">Switch something on to see the setup.</li>' : ''}
       </ul>
-      <div style="margin-top: 1.25rem; font-weight: 700; font-size: 1.15rem; color: var(--text-main);">
-        Founding Venue Rate: €9 / month <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-dim);">(Includes all selected capabilities)</span>
+      <div class="config-price">
+        $${MONTHLY_PRICE_USD} / month <span>or $${ANNUAL_PRICE_USD} / year — the price is the same whichever you switch on</span>
       </div>
     </div>
   `;
@@ -226,607 +233,413 @@ function showToast(message: string): void {
   }, 3500);
 }
 
+const ARCHETYPES: { kind: VenueArchetype; eyebrow: string; title: string; body: string }[] = [
+  {
+    kind: 'cafe',
+    eyebrow: 'Board game cafés',
+    title: 'Turn tables over without losing the shelf',
+    body: 'Guests browse the library from the table, so staff stop reciting player counts. Every box that goes out is logged against the table it went to.',
+  },
+  {
+    kind: 'wargaming',
+    eyebrow: 'Wargaming clubs',
+    title: 'Nobody arrives with 2,000 points and no board',
+    body: 'Book a 6×4 with the terrain on it, not just "a table". League standings publish themselves as results come in.',
+  },
+  {
+    kind: 'tcg',
+    eyebrow: 'Card game stores',
+    title: 'Run Friday Night Magic without the clipboard',
+    body: 'Seat pairings onto real table numbers, and show your EventLink code beside them so you stay WPN-compliant.',
+  },
+  {
+    kind: 'rpg',
+    eyebrow: 'RPG rooms',
+    title: 'A room, a GM, and six seats that stay booked',
+    body: 'Recurring campaign slots hold the room and the seats week after week, so a player dropping out is visible before the session starts.',
+  },
+];
+
 export function renderLandingPageView(): string {
   const activeTablesCount = tables.filter((t) => t.status === 'in_play' || t.status === 'reserved').length;
 
   return `
     ${renderPublicHeaderHtml()}
-    
-    <div id="landing-root">
-      <!-- Hero Section with Live Tabletop Photography -->
-      <section class="hero-section">
-        <div class="hero-glow"></div>
-        <div class="container hero-content">
-          <div class="glow-badge" style="margin-bottom: 1.25rem;">
-            The Dedicated Operating Platform for Gaming Venues
-          </div>
-          <h1 class="hero-title">
-            Run your tables, game library, events, and tournaments <span>in one place.</span>
-          </h1>
-          <p class="hero-desc">
-            Built for Friendly Local Game Stores, board game cafés, tabletop clubs, and TCG shops.
-            Gain full control over physical tables and game inventory — without forcing your community to leave WhatsApp, Telegram, or Discord.
+
+    <!-- 1. Hero -->
+    <section class="hero-section">
+      <div class="hero-glow"></div>
+      <div class="container hero-content">
+        <div class="glow-badge">Built for game stores, cafés, and clubs</div>
+        <h1 class="hero-title">
+          Run the whole game night from one place.
+          <span>Your players just tap a link.</span>
+        </h1>
+        <p class="hero-desc">
+          Tables, game library, weekly nights, and tournament brackets for Friendly Local Game Stores,
+          board game cafés, tabletop clubs, and TCG shops. Nothing for your community to install —
+          what you share opens straight in WhatsApp, Telegram, and Discord.
+        </p>
+        <div class="hero-ctas">
+          <a href="#demo" class="btn btn-primary">${icon('table')}<span>See a venue running</span></a>
+          <a href="/register" class="btn btn-secondary">${icon('arrow-right')}<span>Set up my venue</span></a>
+        </div>
+        <p class="hero-footnote">
+          $${MONTHLY_PRICE_USD}/month. Free for student and non-profit clubs. Money back within ${MONTHLY_REFUND_DAYS} days.
+        </p>
+      </div>
+    </section>
+
+    <!-- 2. The demo, up front: it argues better than a feature list -->
+    <section id="demo" class="showcase-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-tag">Interactive demo</div>
+          <h2 class="section-title">A Tuesday night, mid-service</h2>
+          <p class="section-subtitle">
+            A worked demo venue, modelled on a real Limerick store's published schedule.
+            Move around it: seat a walk-in, filter the shelf by player count, RSVP to a night, follow a bracket.
           </p>
-          <div class="hero-ctas">
-            <a href="#showcase" class="btn btn-primary">
-              Explore Interactive Demo
+        </div>
+
+        <div class="showcase-frame">
+          <div class="showcase-topbar">
+            <div class="venue-badge">
+              <div class="venue-avatar">TG</div>
+              <div class="venue-info">
+                <h3>The Gathering — Limerick <span class="demo-tag">Demo</span></h3>
+                <p>${iconLabel('pin', '13 Thomas St')} ${iconLabel('clock', '11:00 – 23:00')}</p>
+              </div>
+            </div>
+            <div class="tab-nav" role="tablist">
+              <button class="tab-btn active" data-tab="floorplan" role="tab">${icon('table')}<span>Floor</span></button>
+              <button class="tab-btn" data-tab="games" role="tab">${icon('game-box')}<span>Library</span></button>
+              <button class="tab-btn" data-tab="events" role="tab">${icon('calendar')}<span>Nights</span></button>
+              <button class="tab-btn" data-tab="bracket" role="tab">${icon('trophy')}<span>Bracket</span></button>
+            </div>
+          </div>
+
+          <div class="showcase-body">
+            <div id="view-floorplan" class="showcase-view">
+              <div class="view-head">
+                <div>
+                  <h4>The floor right now</h4>
+                  <p><span id="occupancy-stat">${activeTablesCount}/${tables.length} tables active</span> across Main Hall, the Wargaming Zone, and the RPG room</p>
+                </div>
+                <div class="status-legend">
+                  <span class="legend-available"><i class="gt-dot"></i>Free</span>
+                  <span class="legend-in_play"><i class="gt-dot"></i>In play</span>
+                  <span class="legend-reserved"><i class="gt-dot"></i>Held</span>
+                </div>
+              </div>
+              <div class="table-grid" id="floorplan-container">${renderFloorplanHtml()}</div>
+            </div>
+
+            <div id="view-games" class="showcase-view" style="display: none;">
+              <div class="view-head">
+                <div>
+                  <h4>What's on the shelf</h4>
+                  <p>What a guest sees when they scan the card on their table</p>
+                </div>
+                <div class="library-controls">
+                  <label class="search-field">
+                    ${icon('search')}
+                    <input type="search" id="game-search" placeholder="Search the shelf" aria-label="Search the game library" />
+                  </label>
+                  <div class="filter-chips" role="group" aria-label="Filter by player count">
+                    <button class="filter-chip active" data-players="all">Any</button>
+                    <button class="filter-chip" data-players="2">2</button>
+                    <button class="filter-chip" data-players="4">4</button>
+                    <button class="filter-chip" data-players="6">6</button>
+                  </div>
+                </div>
+              </div>
+              <div class="game-grid" id="games-container">${renderGameLibraryHtml()}</div>
+            </div>
+
+            <div id="view-events" class="showcase-view" style="display: none;">
+              <div class="view-head">
+                <div>
+                  <h4>This week's nights</h4>
+                  <p>Each one is a link you paste into the group chat. RSVP here to see it move.</p>
+                </div>
+              </div>
+              <div class="events-list" id="events-container">${renderEventsHtml()}</div>
+            </div>
+
+            <div id="view-bracket" class="showcase-view" style="display: none;">
+              <div class="view-head">
+                <div>
+                  <h4>Saturday's Modern tournament</h4>
+                  <p>Every match sits on a real table number, so players know where to go</p>
+                </div>
+              </div>
+              ${renderBracketHtml()}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. What it runs: the model, the modules, and who each suits -->
+    <section class="modularity-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-tag">What you switch on</div>
+          <h2 class="section-title">Start with one night. Add the rest when it earns it.</h2>
+          <p class="section-subtitle">
+            Everything hangs off the one thing your venue can't make more of: a table.
+            Take only the parts you need — the price doesn't change either way.
+          </p>
+        </div>
+
+        <div class="modularity-grid">
+          <div class="module-toggles">
+            <div class="module-toggle-item enabled" data-module="tables" role="switch" aria-checked="true" tabindex="0" aria-labelledby="mod-tables-and-rooms">
+              <div class="module-scene">${moduleScene('tables')}</div>
+              <div class="module-copy">
+                <h4 id="mod-tables-and-rooms">Tables and rooms</h4>
+                <p>4×4s, 6×4 boards, private rooms. Who's on them, who's holding them.</p>
+              </div>
+              <div class="toggle-switch on" aria-hidden="true"></div>
+            </div>
+            <div class="module-toggle-item enabled" data-module="library" role="switch" aria-checked="true" tabindex="0" aria-labelledby="mod-game-library">
+              <div class="module-scene">${moduleScene('library')}</div>
+              <div class="module-copy">
+                <h4 id="mod-game-library">Game library</h4>
+                <p>Player counts, play time, shelf codes, and what came back damaged.</p>
+              </div>
+              <div class="toggle-switch on" aria-hidden="true"></div>
+            </div>
+            <div class="module-toggle-item enabled" data-module="events" role="switch" aria-checked="true" tabindex="0" aria-labelledby="mod-nights-and-rsvp">
+              <div class="module-scene">${moduleScene('events')}</div>
+              <div class="module-copy">
+                <h4 id="mod-nights-and-rsvp">Nights and RSVP</h4>
+                <p>Weekly templates and one shareable link per night.</p>
+              </div>
+              <div class="toggle-switch on" aria-hidden="true"></div>
+            </div>
+            <div class="module-toggle-item enabled" data-module="tournaments" role="switch" aria-checked="true" tabindex="0" aria-labelledby="mod-tournaments">
+              <div class="module-scene">${moduleScene('tournaments')}</div>
+              <div class="module-copy">
+                <h4 id="mod-tournaments">Tournaments</h4>
+                <p>Knockout and round-robin, with matches seated on real tables.</p>
+              </div>
+              <div class="toggle-switch on" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div id="modularity-summary">${renderModularitySummaryHtml()}</div>
+        </div>
+
+        <div class="archetype-grid">
+          ${ARCHETYPES.map(
+            (a) => `
+            <article class="archetype-card">
+              <div class="archetype-figure">${venueArchetypeScene(a.kind)}</div>
+              <div class="archetype-body">
+                <div class="archetype-eyebrow">${a.eyebrow}</div>
+                <h3>${a.title}</h3>
+                <p>${a.body}</p>
+              </div>
+            </article>
+          `
+          ).join('')}
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. The counter -->
+    <section class="operator-preview-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-tag">Behind the counter</div>
+          <h2 class="section-title">Built for someone standing up, mid-shift</h2>
+          <p class="section-subtitle">
+            The staff view is one screen: what's on tonight, what's free, and the two or three things
+            you actually do between customers.
+          </p>
+        </div>
+
+        <div class="operator-grid">
+          <div class="operator-panel">
+            <div class="panel-head">
+              <h4>Tonight</h4>
+              <span class="status-pill status-in_play">${activeTablesCount}/${tables.length} tables active</span>
+            </div>
+            <div class="schedule-row">
+              <div>
+                <div class="schedule-title">Monday Social Board Games</div>
+                <div class="schedule-meta">18:00 – 22:30 · 16 confirmed · Tables 1–4 held</div>
+              </div>
+              <span class="status-pill status-reserved">In 2h</span>
+            </div>
+            <div class="schedule-row">
+              <div>
+                <div class="schedule-title">Curse of Strahd (private)</div>
+                <div class="schedule-meta">19:00 – 22:30 · 6 confirmed · The Dungeon</div>
+              </div>
+              <span class="status-pill status-reserved">Held</span>
+            </div>
+            <div class="schedule-row">
+              <div>
+                <div class="schedule-title">Walk-in 40k</div>
+                <div class="schedule-meta">Since 16:15 · Wargaming 1</div>
+              </div>
+              <span class="status-pill status-in_play">In play</span>
+            </div>
+          </div>
+
+          <div class="operator-panel operator-actions">
+            <div class="panel-head">
+              <h4>One tap</h4>
+              <span class="panel-hint">What you press between customers</span>
+            </div>
+            <div class="quick-grid">
+              <button class="quick-btn" data-action="assign-walkin">${icon('table')}<span>Seat a walk-in</span></button>
+              <button class="quick-btn" data-action="copy-link">${icon('whatsapp')}<span>Copy tonight's link</span></button>
+              <a class="quick-btn" href="/manage/venue/the-gathering">${icon('settings')}<span>Full console</span></a>
+              <a class="quick-btn" href="${DEMO_VENUE_PATH}/print-tables">${icon('printer')}<span>Print table cards</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Where the community already is -->
+    <section class="dispatch-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-tag">Paste, don't port</div>
+          <h2 class="section-title">Your community doesn't move. The link does.</h2>
+          <p class="section-subtitle">
+            No app to download, no account to make before someone can look. The pages you share open
+            in the chat your players already use, and they only sign in when they actually reply.
+          </p>
+        </div>
+
+        <div class="dispatch-grid">
+          <article class="dispatch-card">
+            <div class="dispatch-figure">${moduleScene('dispatch')}</div>
+            <h3>One link per night</h3>
+            <p>Copy a mobile-ready card straight into your WhatsApp, Telegram, or Discord announcement channel.</p>
+            <div class="dispatch-marks">
+              ${icon('whatsapp', { size: 22, title: 'WhatsApp' })}
+              ${icon('telegram', { size: 22, title: 'Telegram' })}
+              ${icon('discord', { size: 22, title: 'Discord' })}
+            </div>
+          </article>
+
+          <article class="dispatch-card">
+            <div class="dispatch-icon">${icon('tag', { size: 26 })}</div>
+            <h3>Sits beside EventLink, not on top of it</h3>
+            <p>Show your official Wizards Companion code next to your own table allocations. We don't ask you to risk WPN compliance to use us.</p>
+          </article>
+
+          <article class="dispatch-card">
+            <div class="dispatch-icon">${icon('shield', { size: 26 })}</div>
+            <h3>Federation exports — planned</h3>
+            <p>TRF rating files for chess arbiters and a Best Coast Pairings deep link for 40k army lists are on the roadmap. Not built yet, and we won't pretend otherwise.</p>
+          </article>
+        </div>
+
+        <div class="ecosystem-grid">
+          <article class="ecosystem-card">
+            <header>
+              <div class="ecosystem-mark">${icon('trophy', { size: 22 })}</div>
+              <div>
+                <div class="ecosystem-eyebrow">Tournaments</div>
+                <h3>Competios.com</h3>
+              </div>
+            </header>
+            <p>
+              Create a tournament from your venue here; Competios holds the entries, fixtures, and standings.
+              Single-elimination and round-robin today, with founder-assisted setup for your first one.
+            </p>
+            <p class="ecosystem-planned">
+              Planned: Swiss pairing with table assignment, live public brackets, and FIDE/ICU TRF export.
+            </p>
+            <a class="ecosystem-link" href="https://competios.com" target="_blank" rel="noopener">
+              <span>Competios.com</span>${icon('external')}
             </a>
-            <a href="/manage/venue/the-gathering" class="btn btn-secondary">
-              Open Venue App (Ionic)
+          </article>
+
+          <article class="ecosystem-card">
+            <header>
+              <div class="ecosystem-mark">${icon('players', { size: 22 })}</div>
+              <div>
+                <div class="ecosystem-eyebrow">Weekly nights</div>
+                <h3>ToGethered.app</h3>
+              </div>
+            </header>
+            <p>
+              One link per game night that opens with no account, from WhatsApp, Telegram, Discord, or a
+              plain browser. Players sign in only at the point of actually replying.
+            </p>
+            <p class="ecosystem-planned">
+              Planned: a shared roster and attendance history across nights.
+            </p>
+            <a class="ecosystem-link" href="https://togethered.app" target="_blank" rel="noopener">
+              <span>ToGethered.app</span>${icon('external')}
+            </a>
+          </article>
+        </div>
+
+        <p class="ecosystem-note">
+          ${icon('link')}
+          <span>Set your venue up once. The same venue carries across GameTable, Competios, and ToGethered — you don't re-enter it on each.</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- 6. Pricing -->
+    <section id="pricing" class="pricing-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-tag">Pricing</div>
+          <h2 class="section-title">$${MONTHLY_PRICE_USD} a month. That's the whole thing.</h2>
+          <p class="section-subtitle">
+            No cut of your door money, no per-player fee, no paying to skip a waitlist. If it doesn't
+            earn its place, you get your money back.
+          </p>
+        </div>
+
+        ${renderPricingCardsHtml()}
+
+          <p class="pricing-more">
+            <a href="/pricing">${icon('arrow-right')}<span>Full comparison and the awkward questions</span></a>
+          </p>
+      </div>
+    </section>
+
+    <!-- 7. The ask -->
+    <section id="outreach" class="outreach-section">
+      <div class="container">
+        <div class="outreach-card">
+          <div class="glow-badge">Early access</div>
+          <h2>I'll set up your first game night with you.</h2>
+          <p>
+            Personally, for the next ${PERSONAL_SETUP_PLACES} venues. I'll build your table layout, import your
+            game library, and be there on the night to make sure it runs. You have
+            ${MONTHLY_REFUND_DAYS} days to get your money back if it isn't worth keeping.
+          </p>
+          <div class="outreach-ctas">
+            <a href="mailto:alex@sneat.co?subject=GameTable%20setup" class="btn btn-primary">
+              ${icon('mail')}<span>Email me — alex@sneat.co</span>
+            </a>
+            <a href="/register" class="btn btn-secondary">
+              ${icon('building')}<span>Set up my venue</span>
             </a>
           </div>
-
-          <!-- Hero Live Table Showcase Banner -->
-          <div class="hero-showcase-banner">
-            <div class="hero-banner-photo" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.2) 0%, rgba(9, 13, 22, 0.85) 100%), url('https://images.unsplash.com/photo-1610890716171-6b1bb98ffd09?auto=format&fit=crop&w=1000&q=80');">
-              <span class="status-pill status-in_play">🟢 Live at The Gathering</span>
-              <div>
-                <div style="font-weight: 800; font-size: 1.15rem; color: #fff;">Table 1 (Main Hall) · Catan in Play</div>
-                <div style="font-size: 0.8rem; color: #e2e8f0;">👥 4/4 Players Seated · Session: 45m · 📍 Shelf A-01</div>
-              </div>
-            </div>
-            <div class="hero-banner-meta">
-              <div class="glow-badge" style="font-size: 0.75rem; margin-bottom: 0.5rem;">Live Tabletop Operations</div>
-              <h3>Connect Physical Tables to Digital Community</h3>
-              <p>
-                Give players instant on-table QR companions to browse your 250+ game library, check tonight's tournaments, and RSVP without leaving WhatsApp.
-              </p>
-              <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                <a href="/venue/the-gathering/t/t1" class="btn btn-primary btn-sm">📍 View Table 1 Companion</a>
-                <a href="/venue/the-gathering" class="btn btn-secondary btn-sm">🏢 View Venue Portal</a>
-              </div>
-            </div>
-          </div>
-
-          <!-- Hero Visual Cards with Live Photography -->
-          <div class="hero-visual-grid">
-            <div class="hero-visual-card" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.2) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1610890716171-6b1bb98ffd09?auto=format&fit=crop&w=600&q=80');">
-              <div class="hero-visual-badge">Board Game Cafés</div>
-              <div class="hero-visual-title">Social Nights & Library Menus</div>
-            </div>
-            <div class="hero-visual-card" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.2) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=600&q=80');">
-              <div class="hero-visual-badge">Wargaming Hubs</div>
-              <div class="hero-visual-title">6x4 Terrain Tables & Matches</div>
-            </div>
-            <div class="hero-visual-card" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.2) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80');">
-              <div class="hero-visual-badge">RPG & Campaign Rooms</div>
-              <div class="hero-visual-title">Private Dungeons & D&D Tables</div>
-            </div>
-          </div>
-
-          <div class="hero-proof-grid">
-            <div class="proof-item">
-              <h4>€9 / month</h4>
-              <p>Founding venue rate with founder-assisted onboarding.</p>
-            </div>
-            <div class="proof-item">
-              <h4>Paste-Not-Port</h4>
-              <p>Shareable links that drop into WhatsApp, Telegram, and Discord.</p>
-            </div>
-            <div class="proof-item">
-              <h4>Zero Account Friction</h4>
-              <p>Players check tables, games, and brackets instantly without login.</p>
-            </div>
-            <div class="proof-item">
-              <h4>Unified Identity</h4>
-              <p>Powered by the Sneat ecosystem over one shared Space.</p>
-            </div>
-          </div>
         </div>
-      </section>
-
-      <!-- Mental Model: The Game Table Loop -->
-      <section id="mental-model" class="model-section">
-        <div class="container">
-          <div class="section-header">
-            <div class="section-tag">Core Organizing Principle</div>
-            <h2 class="section-title">The Game Table as the Central Atom</h2>
-            <p class="section-subtitle">
-              Gaming spaces operate on a scarce physical resource: tables where people play together. Around each table rotates an entire operational and community loop.
-            </p>
-          </div>
-
-          <div class="loop-container">
-            <div class="loop-nodes">
-              <div class="loop-node active" data-desc="The physical location and Sneat Space holding your organization identity, opening hours, staff roles, and community links.">
-                <div class="loop-node-icon">🏢</div>
-                <div class="loop-node-title">1. Venue</div>
-                <div class="loop-node-subtitle">Sneat Space</div>
-              </div>
-              <div class="loop-node" data-desc="Physical rooms, wargaming zones, and private RPG spaces configured with specific table dimensions and layouts.">
-                <div class="loop-node-icon">📐</div>
-                <div class="loop-node-title">2. Spaces</div>
-                <div class="loop-node-subtitle">Zones & Rooms</div>
-              </div>
-              <div class="loop-node" data-desc="The scarce asset: 4x4 board game tables, 6x4 wargaming terrain boards, and round RPG tables with live occupancy tracking.">
-                <div class="loop-node-icon">🪑</div>
-                <div class="loop-node-title">3. Tables</div>
-                <div class="loop-node-subtitle">Physical Inventory</div>
-              </div>
-              <div class="loop-node" data-desc="Your physical board game library and demo games with player counts, play times, condition grades, and shelf locations.">
-                <div class="loop-node-icon">📦</div>
-                <div class="loop-node-title">4. Games</div>
-                <div class="loop-node-subtitle">Asset Library</div>
-              </div>
-              <div class="loop-node" data-desc="Recurring weekly game nights, prereleases, and club meetups with mobile-first RSVP links and seat capacity caps.">
-                <div class="loop-node-icon">📅</div>
-                <div class="loop-node-title">5. Events</div>
-                <div class="loop-node-subtitle">Schedules & RSVP</div>
-              </div>
-              <div class="loop-node" data-desc="Knockout brackets, round-robin leagues, and retry-safe results with matches automatically assigned to physical table numbers.">
-                <div class="loop-node-icon">🏆</div>
-                <div class="loop-node-title">6. Tournaments</div>
-                <div class="loop-node-subtitle">Competios Engine</div>
-              </div>
-            </div>
-
-            <div class="loop-detail-box">
-              <div style="font-weight: 700; font-size: 0.95rem; margin-bottom: 0.25rem; color: var(--accent-green);">
-                Interactive Stage Breakdown
-              </div>
-              <p id="loop-detail-text" style="font-size: 0.95rem; color: var(--text-muted);">
-                The physical location and Sneat Space holding your organization identity, opening hours, staff roles, and community links.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Interactive Live Showcase -->
-      <section id="showcase" class="showcase-section">
-        <div class="container">
-          <div class="section-header">
-            <div class="section-tag">Live Venue Simulation</div>
-            <h2 class="section-title">See GameTable in Action</h2>
-            <p class="section-subtitle">
-              Explore a simulated live deployment for <strong>The Gathering (13 Thomas St, Limerick)</strong>. Toggle tables, filter the game library, simulate an event RSVP, or view live tournament brackets.
-            </p>
-          </div>
-
-          <div class="showcase-frame">
-            <div class="showcase-topbar">
-              <div class="venue-badge">
-                <div class="venue-avatar">TG</div>
-                <div class="venue-info">
-                  <h3>The Gathering — Limerick</h3>
-                  <p>13 Thomas St, Limerick · Open 11:00 AM – 11:00 PM</p>
-                </div>
-              </div>
-              <div class="tab-nav">
-                <button class="tab-btn active" data-tab="floorplan">🪑 Floorplan & Tables</button>
-                <button class="tab-btn" data-tab="games">📦 Game Library</button>
-                <button class="tab-btn" data-tab="events">📅 Upcoming Events</button>
-                <button class="tab-btn" data-tab="bracket">🏆 Tournament Bracket</button>
-              </div>
-            </div>
-
-            <div class="showcase-body">
-              <!-- View 1: Floorplan -->
-              <div id="view-floorplan" class="showcase-view">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
-                  <div>
-                    <h4 style="font-size: 1.1rem; font-weight: 700;">Live Table Floorplan</h4>
-                    <p style="font-size: 0.85rem; color: var(--text-muted);">Real-time status across Main Hall, Wargaming Zone, and RPG Room</p>
-                  </div>
-                  <div style="display: flex; gap: 1rem; font-size: 0.75rem; color: var(--text-dim);">
-                    <span>🟢 Available</span>
-                    <span>🔵 In Play</span>
-                    <span>🟠 Reserved</span>
-                  </div>
-                </div>
-                <div id="floorplan-container" class="floorplan-grid">${renderFloorplanHtml()}</div>
-              </div>
-
-              <!-- View 2: Games Library -->
-              <div id="view-games" class="showcase-view" style="display: none;">
-                <div class="catalog-controls">
-                  <input
-                    type="text"
-                    id="game-search"
-                    class="search-input"
-                    placeholder="🔍 Search 250+ games by title, genre, or mechanic..."
-                    value="${searchQuery}"
-                  />
-                  <div class="filter-btn-group">
-                    <button class="filter-chip ${selectedPlayerFilter === null ? 'active' : ''}" data-players="all">All Players</button>
-                    <button class="filter-chip ${selectedPlayerFilter === 2 ? 'active' : ''}" data-players="2">2 Players</button>
-                    <button class="filter-chip ${selectedPlayerFilter === 4 ? 'active' : ''}" data-players="4">4 Players</button>
-                    <button class="filter-chip ${selectedPlayerFilter === 5 ? 'active' : ''}" data-players="5">5+ Players</button>
-                  </div>
-                </div>
-                <div id="games-container" class="game-grid">${renderGameLibraryHtml()}</div>
-              </div>
-
-              <!-- View 3: Events & Nights -->
-              <div id="view-events" class="showcase-view" style="display: none;">
-                <div style="margin-bottom: 1.5rem;">
-                  <h4 style="font-size: 1.1rem; font-weight: 700;">Scheduled Game Nights & Tournaments</h4>
-                  <p style="font-size: 0.85rem; color: var(--text-muted);">
-                    Tap "Quick RSVP" to simulate a player response, or "WhatsApp Link" to copy a shareable mobile card.
-                  </p>
-                </div>
-                <div id="events-container" class="events-list">${renderEventsHtml()}</div>
-              </div>
-
-              <!-- View 4: Tournament Bracket -->
-              <div id="view-bracket" class="showcase-view" style="display: none;">
-                <div style="margin-bottom: 1.5rem;">
-                  <h4 style="font-size: 1.1rem; font-weight: 700;">Active Tournament: Lorcana Summer Open</h4>
-                  <p style="font-size: 0.85rem; color: var(--text-muted);">
-                    Single-elimination knockout powered by the Competios engine with physical table allocation.
-                  </p>
-                </div>
-                <div id="bracket-container" class="bracket-wrapper">${renderBracketHtml()}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Atmosphere & Spaces Gallery -->
-      <section id="atmosphere" class="atmosphere-section">
-        <div class="container">
-          <div class="section-header">
-            <div class="section-tag">Atmosphere & Spaces</div>
-            <h2 class="section-title">Built for the Real World of Gaming Spaces</h2>
-            <p class="section-subtitle">
-              From bustling high-street board game cafés to dedicated wargaming clubs and competitive card shops.
-            </p>
-          </div>
-
-          <div class="atmosphere-gallery-grid">
-            <div class="atmosphere-card" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.1) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1543269865-cbf427effbad?auto=format&fit=crop&w=800&q=80');">
-              <div class="atmosphere-badge">☕ Social Venues</div>
-              <div class="atmosphere-title">Board Game Cafés</div>
-              <p class="atmosphere-desc">Quick table turnover, QR menu browsing from the table, cover fees, and casual party game curation.</p>
-            </div>
-
-            <div class="atmosphere-card" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.1) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=800&q=80');">
-              <div class="atmosphere-badge">⚔️ Miniature Hubs</div>
-              <div class="atmosphere-title">Wargaming Clubs</div>
-              <p class="atmosphere-desc">6x4 terrain board allocations, matched play sessions, ITC scoring, and army list link integrations.</p>
-            </div>
-
-            <div class="atmosphere-card" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.1) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1613771404784-3a5686aa2be3?auto=format&fit=crop&w=800&q=80');">
-              <div class="atmosphere-badge">🃏 TCG Stores</div>
-              <div class="atmosphere-title">Card Game Centres</div>
-              <p class="atmosphere-desc">Prerelease seatings, Friday Night Magic, Lorcana cups, and Wizards EventLink codes displayed alongside your table allocations.</p>
-            </div>
-
-            <div class="atmosphere-card" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.1) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80');">
-              <div class="atmosphere-badge">🐉 Immersive Rooms</div>
-              <div class="atmosphere-title">RPG Dungeons</div>
-              <p class="atmosphere-desc">Private room reservations, soundscapes, campaign recurrence, and player seat caps for Game Masters.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Operator Cockpit Preview -->
-      <section id="operator" class="operator-preview-section">
-        <div class="container">
-          <div class="section-header">
-            <div class="section-tag">Operator Console</div>
-            <h2 class="section-title">The Daily Cockpit for Venue Staff</h2>
-            <p class="section-subtitle">
-              Designed for busy counters and tournament desks. Check in players, assign walk-ins, and post links in seconds.
-            </p>
-          </div>
-
-          <div class="cockpit-grid">
-            <div class="cockpit-card">
-              <div class="cockpit-card-header">
-                <h4 style="font-size: 1.1rem; font-weight: 700;">Today's Schedule & Arrivals</h4>
-                <span id="occupancy-stat" class="status-pill status-in_play">${activeTablesCount}/${tables.length} Tables Active</span>
-              </div>
-              <div style="display: flex; flex-direction: column; gap: 1rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-surface); padding: 0.85rem 1rem; border-radius: 8px;">
-                  <div>
-                    <div style="font-weight: 700; font-size: 0.95rem;">Monday Social Board Games Night</div>
-                    <div style="font-size: 0.75rem; color: var(--text-dim);">6:00 PM – 10:30 PM · 16 Confirmed · Tables 1–4 Reserved</div>
-                  </div>
-                  <span class="status-pill status-available">Starting in 2h</span>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-surface); padding: 0.85rem 1rem; border-radius: 8px;">
-                  <div>
-                    <div style="font-weight: 700; font-size: 0.95rem;">Private D&D 5e: Curse of Strahd</div>
-                    <div style="font-size: 0.75rem; color: var(--text-dim);">7:00 PM – 10:30 PM · 6 Confirmed · The Dungeon Room</div>
-                  </div>
-                  <span class="status-pill status-reserved">Reserved</span>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-surface); padding: 0.85rem 1rem; border-radius: 8px;">
-                  <div>
-                    <div style="font-weight: 700; font-size: 0.95rem;">Walk-in Wargame: Warhammer 40k</div>
-                    <div style="font-size: 0.75rem; color: var(--text-dim);">Active since 4:15 PM · Wargaming Table 1</div>
-                  </div>
-                  <span class="status-pill status-in_play">In Play</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="cockpit-card">
-              <div class="cockpit-card-header">
-                <h4 style="font-size: 1.1rem; font-weight: 700;">Quick Actions</h4>
-                <span style="font-size: 0.75rem; color: var(--text-dim);">1-Tap Counter Tools</span>
-              </div>
-              <div class="quick-action-btn-grid">
-                <button class="quick-btn" data-action="assign-walkin">
-                  <span>🪑</span> Assign Walk-in Table
-                </button>
-                <button class="quick-btn" data-action="copy-link">
-                  <span>💬</span> Copy WhatsApp Link
-                </button>
-                <a href="/manage/venue/the-gathering" class="quick-btn" style="text-decoration: none;">
-                  <span>⚙️</span> Full Operator App
-                </a>
-                <a href="/venue/the-gathering/print-tables" class="quick-btn" style="text-decoration: none;">
-                  <span>🖨️</span> Print Table Cards
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Modularity: Use What You Need -->
-      <section id="modularity" class="modularity-section">
-        <div class="container">
-          <div class="section-header">
-            <div class="section-tag">Modular Architecture</div>
-            <h2 class="section-title">Use What You Need. Works Better Together.</h2>
-            <p class="section-subtitle">
-              Never pay for or configure features you don't use. Start with a single weekly event link, or run your entire gaming space.
-            </p>
-          </div>
-
-          <div class="modularity-box">
-            <div class="module-toggle-list">
-              <div class="module-toggle-item enabled" data-module="tables">
-                <div>
-                  <div style="font-weight: 700; font-size: 0.95rem;">Table & Space Management</div>
-                  <div style="font-size: 0.8rem; color: var(--text-dim);">Rooms, 4x4 & 6x4 tables, reservations, and occupancy.</div>
-                </div>
-                <div class="toggle-switch on"><div class="toggle-knob"></div></div>
-              </div>
-
-              <div class="module-toggle-item enabled" data-module="library">
-                <div>
-                  <div style="font-weight: 700; font-size: 0.95rem;">Game Library Inventory</div>
-                  <div style="font-size: 0.8rem; color: var(--text-dim);">Board game catalog, player counts, shelf codes, and wear logs.</div>
-                </div>
-                <div class="toggle-switch on"><div class="toggle-knob"></div></div>
-              </div>
-
-              <div class="module-toggle-item enabled" data-module="events">
-                <div>
-                  <div style="font-weight: 700; font-size: 0.95rem;">Events & Recurring Nights</div>
-                  <div style="font-size: 0.8rem; color: var(--text-dim);">Weekly templates, mobile RSVP links, and table reservations.</div>
-                </div>
-                <div class="toggle-switch on"><div class="toggle-knob"></div></div>
-              </div>
-
-              <div class="module-toggle-item enabled" data-module="tournaments">
-                <div>
-                  <div style="font-weight: 700; font-size: 0.95rem;">Tournaments & Brackets</div>
-                  <div style="font-size: 0.8rem; color: var(--text-dim);">Knockout, round-robin, table allocations, and results integrity.</div>
-                </div>
-                <div class="toggle-switch on"><div class="toggle-knob"></div></div>
-              </div>
-            </div>
-
-            <div id="modularity-summary">${renderModularitySummaryHtml()}</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Paste Not Port Integrations -->
-      <section class="model-section">
-        <div class="container">
-          <div class="section-header">
-            <div class="section-tag">Channel-Neutral Dispatch</div>
-            <h2 class="section-title">Paste, Don't Port</h2>
-            <p class="section-subtitle">
-              We don't ask your community to download a new app or leave their group chats. GameTable generates fast public links that fit where players already talk.
-            </p>
-          </div>
-
-          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem;">
-            <div style="background: var(--bg-card); padding: 1.75rem; border-radius: 12px; border: 1px solid var(--border-subtle);">
-              <div style="font-size: 1.8rem; margin-bottom: 0.75rem;">💬 WhatsApp, Telegram & Discord</div>
-              <h4 style="font-weight: 700; margin-bottom: 0.5rem;">Direct Link Dispatch</h4>
-              <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5;">
-                Copy clean, mobile-ready event cards and bracket links directly into WhatsApp, Telegram, and Discord announcement channels.
-              </p>
-            </div>
-
-            <div style="background: var(--bg-card); padding: 1.75rem; border-radius: 12px; border: 1px solid var(--border-subtle);">
-              <div style="font-size: 1.8rem; margin-bottom: 0.75rem;">🏷️ Wizards EventLink</div>
-              <h4 style="font-weight: 700; margin-bottom: 0.5rem;">Sanctioned Coexistence</h4>
-              <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5;">
-                Display official Companion codes alongside your physical table allocations without risking WPN compliance.
-              </p>
-            </div>
-
-            <div style="background: var(--bg-card); padding: 1.75rem; border-radius: 12px; border: 1px solid var(--border-subtle);">
-              <div style="font-size: 1.8rem; margin-bottom: 0.75rem;">⚔️ FIDE & BCP</div>
-              <h4 style="font-weight: 700; margin-bottom: 0.5rem;">Federation TRF & Lists — planned</h4>
-              <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5;">
-                TRF rating-file export for chess arbiters and a deep-link to Best Coast Pairings for Warhammer 40k army lists are on our roadmap, not available yet.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Sneat Ecosystem Cross-Promotion Section -->
-      <section id="ecosystem" class="ecosystem-section">
-        <div class="container">
-          <div class="section-header">
-            <div class="section-tag">Sneat Gaming & Community Network</div>
-            <h2 class="section-title">Better Together. One Unified Space.</h2>
-            <p class="section-subtitle">
-              Create your gaming venue on GameTable.space once, then run tournaments in Competios and game-night RSVPs in ToGethered against that same Space — no separate account or duplicate venue setup on either platform.
-            </p>
-          </div>
-
-          <div class="ecosystem-grid">
-            <!-- Competios.app Card -->
-            <div class="ecosystem-card">
-              <div class="ecosystem-card-img" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.2) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=800&q=80');">
-                <span class="ecosystem-badge" style="color: var(--accent-cyan); border-color: rgba(6, 182, 212, 0.3);">🏆 Tournament & Bracket Engine</span>
-                <div class="ecosystem-brand-title">Competios<span style="color: var(--accent-cyan);">.com</span></div>
-              </div>
-              <div class="ecosystem-card-body">
-                <h3 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 0.5rem;">Competitive Tournaments, Brackets & Fair Play</h3>
-                <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1.25rem;">
-                  Competios runs single-elimination knockouts, round-robin, and Swiss-system tournaments — created from GameTable.space, with Competios holding the entries, fixtures, and standings.
-                </p>
-                <div class="ecosystem-feature-list">
-                  <div>✓ Single-elimination and round-robin tournament creation</div>
-                  <div>✓ Founder-assisted setup for your first tournament</div>
-                </div>
-                <div style="margin-top: 0.75rem; padding: 0.6rem 0.85rem; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; font-size: 0.78rem; color: #fde68a;">
-                  Planned: automated Swiss pairing with physical table assignment, live-updating public brackets, and FIDE/ICU TRF export for rated chess.
-                </div>
-                <div style="margin-top: 1.5rem;">
-                  <a href="https://competios.com" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width: 100%; justify-content: space-between;">
-                    <span>Explore Competios.com</span>
-                    <span>→</span>
-                  </a>
-                </div>
-              </div>
-            </div>
-
-            <!-- ToGethered.app Card -->
-            <div class="ecosystem-card">
-              <div class="ecosystem-card-img" style="background-image: linear-gradient(180deg, rgba(9, 13, 22, 0.2) 0%, rgba(17, 23, 38, 0.95) 100%), url('https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80');">
-                <span class="ecosystem-badge" style="color: var(--accent-green); border-color: rgba(16, 185, 129, 0.3);">👥 Social Nights & Community</span>
-                <div class="ecosystem-brand-title">ToGethered<span style="color: var(--accent-green);">.app</span></div>
-              </div>
-              <div class="ecosystem-card-body">
-                <h3 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 0.5rem;">Club Nights, Social Meetups & RSVP</h3>
-                <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1.25rem;">
-                  ToGethered owns RSVP for recurring weekly game nights: one link per night that opens with no account, and works from WhatsApp, Telegram, Discord, or a plain browser.
-                </p>
-                <div class="ecosystem-feature-list">
-                  <div>✓ One shareable link per game night — no app download to view or draft an RSVP</div>
-                  <div>✓ Sign in only when you submit your response</div>
-                  <div>✓ Instant WhatsApp, Telegram, and Discord shareable announcement cards</div>
-                </div>
-                <div style="margin-top: 0.75rem; padding: 0.6rem 0.85rem; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; font-size: 0.78rem; color: #fde68a;">
-                  Planned: a unified space roster and player attendance history across nights.
-                </div>
-                <div style="margin-top: 1.5rem;">
-                  <a href="https://togethered.app" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width: 100%; justify-content: space-between;">
-                    <span>Explore ToGethered.app</span>
-                    <span>→</span>
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="ecosystem-shared-box">
-            <div style="display: flex; align-items: center; gap: 1rem;">
-              <div class="logo-icon" style="width: 36px; height: 36px; font-size: 1.1rem; flex-shrink: 0;">🌐</div>
-              <div>
-                <h4 style="font-weight: 800; font-size: 1rem;">The Sneat Single-Space Guarantee</h4>
-                <p style="font-size: 0.85rem; color: var(--text-muted);">
-                  Create your venue once. Your tables, events, and tournament standings run against that same Space across GameTable, Competios, and ToGethered — no re-entering your venue on each platform.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Pricing -->
-      <section id="pricing" class="pricing-section">
-        <div class="container">
-          <div class="section-header">
-            <div class="section-tag">Commercial Terms</div>
-            <h2 class="section-title">Transparent, Honest Pricing</h2>
-            <p class="section-subtitle">
-              No per-ticket percentages on free game nights, no pay-to-skip waitlist gimmicks, and no lock-in.
-            </p>
-          </div>
-
-          <div class="pricing-grid">
-            <div class="pricing-card">
-              <div>
-                <span class="status-pill status-available">Student & Non-Profit</span>
-                <h3 style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem;">Community</h3>
-                <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">
-                  For university gaming societies, school clubs, and non-profit casual groups.
-                </p>
-                <div class="pricing-price">€0 <span>/ forever</span></div>
-                <ul class="pricing-features">
-                  <li>Public venue / society profile</li>
-                  <li>Weekly recurring event schedule</li>
-                  <li>Mobile-first shareable RSVP links</li>
-                  <li>Basic single-elimination tournament brackets</li>
-                  <li>Self-service community setup</li>
-                </ul>
-              </div>
-              <a href="/register" class="btn btn-secondary" style="width: 100%;">Get Started Free</a>
-            </div>
-
-            <div class="pricing-card featured">
-              <div>
-                <span class="status-pill status-in_play">Commercial Venues & Stores</span>
-                <h3 style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem;">Founding Venue</h3>
-                <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">
-                  For Friendly Local Game Stores, board game cafés, and dedicated gaming centres.
-                </p>
-                <div class="pricing-price">€9 <span>/ mo</span> <span style="font-size: 0.85rem; color: var(--accent-green);">(or €99/year)</span></div>
-                <ul class="pricing-features">
-                  <li>Everything in Community</li>
-                  <li>Physical table & room layout management</li>
-                  <li>Full game library catalog & condition tracking</li>
-                  <li>Advanced Competios tournament results & table allocations</li>
-                  <li>Operator "Today" counter cockpit</li>
-                  <li><strong>Founder-assisted in-person onboarding (Limerick & Dublin)</strong></li>
-                  <li>Up to 100 players per event</li>
-                </ul>
-              </div>
-              <a href="/register" class="btn btn-primary" style="width: 100%;">Claim Founding Venue Setup (€9/mo)</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Outreach & Contact -->
-      <section id="outreach" class="outreach-section">
-        <div class="container">
-          <div class="outreach-card">
-            <div class="founder-badge">
-              🤝 Founder-Led Onboarding in Limerick & Dublin
-            </div>
-            <h2 style="font-size: 2.25rem; font-weight: 800; margin-bottom: 0.75rem;">
-              Ready to test GameTable on your next game night?
-            </h2>
-            <p style="color: var(--text-muted); font-size: 1.05rem; max-width: 600px; margin: 0 auto 2rem; line-height: 1.6;">
-              We will personally configure your store's table layout, import your game library, and ensure your first event runs without a hitch.
-            </p>
-            <div style="display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap;">
-              <a href="mailto:alex@sneat.co?subject=GameTable.space%20Founding%20Venue%20Setup" class="btn btn-primary">
-                ✉️ Email Founder Directly (alex@sneat.co)
-              </a>
-              <button class="btn btn-secondary" onclick="alert('Founder discovery session: Alex can visit your store in Limerick or Dublin on your next event night.')">
-                📅 Book In-Person Store Visit
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
+      </div>
+    </section>
 
     ${renderPublicFooterHtml()}
   `;
 }
 
 export function attachLandingPageEvents(): void {
-  // Tab switching in live showcase
+  // Demo tab switching.
   document.querySelectorAll('.tab-btn[data-tab]').forEach((tab) => {
     tab.addEventListener('click', (e) => {
       const target = e.currentTarget as HTMLElement;
@@ -841,17 +654,33 @@ export function attachLandingPageEvents(): void {
     });
   });
 
-  // Game Search input
-  const searchInput = document.getElementById('game-search') as HTMLInputElement;
-  if (searchInput) {
-    searchInput.addEventListener('input', (e) => {
-      searchQuery = (e.target as HTMLInputElement).value;
-      const container = document.getElementById('games-container');
-      if (container) container.innerHTML = renderGameLibraryHtml();
+  const refreshLibrary = () => {
+    const container = document.getElementById('games-container');
+    if (container) {
+      container.innerHTML = renderGameLibraryHtml();
+      attachLibraryResetButton();
+    }
+  };
+
+  function attachLibraryResetButton(): void {
+    document.getElementById('reset-game-filters')?.addEventListener('click', () => {
+      searchQuery = '';
+      selectedPlayerFilter = null;
+      const input = document.getElementById('game-search') as HTMLInputElement | null;
+      if (input) input.value = '';
+      document.querySelectorAll('.filter-chip').forEach((c) => c.classList.remove('active'));
+      document.querySelector('.filter-chip[data-players="all"]')?.classList.add('active');
+      refreshLibrary();
     });
   }
+  attachLibraryResetButton();
 
-  // Game Filter Chips
+  const searchInput = document.getElementById('game-search') as HTMLInputElement | null;
+  searchInput?.addEventListener('input', (e) => {
+    searchQuery = (e.target as HTMLInputElement).value;
+    refreshLibrary();
+  });
+
   document.querySelectorAll('.filter-chip').forEach((chip) => {
     chip.addEventListener('click', (e) => {
       document.querySelectorAll('.filter-chip').forEach((c) => c.classList.remove('active'));
@@ -859,121 +688,103 @@ export function attachLandingPageEvents(): void {
       target.classList.add('active');
       const val = target.dataset.players;
       selectedPlayerFilter = val === 'all' ? null : parseInt(val || '0', 10);
-      const container = document.getElementById('games-container');
-      if (container) container.innerHTML = renderGameLibraryHtml();
+      refreshLibrary();
     });
   });
 
-  // Mental Model Loop Node Click
-  document.querySelectorAll('.loop-node').forEach((node) => {
-    node.addEventListener('click', (e) => {
-      document.querySelectorAll('.loop-node').forEach((n) => n.classList.remove('active'));
-      const target = e.currentTarget as HTMLElement;
-      target.classList.add('active');
+  // Capability toggles. The row is the switch, so it answers to a pointer and
+  // to the keys a switch is expected to answer to.
+  const flipModule = (row: HTMLElement) => {
+    const mod = row.dataset.module as keyof typeof enabledModules;
+    if (!mod) return;
+    enabledModules[mod] = !enabledModules[mod];
+    row.classList.toggle('enabled', enabledModules[mod]);
+    row.setAttribute('aria-checked', String(enabledModules[mod]));
+    row.querySelector('.toggle-switch')?.classList.toggle('on', enabledModules[mod]);
+    const summaryEl = document.getElementById('modularity-summary');
+    if (summaryEl) summaryEl.innerHTML = renderModularitySummaryHtml();
+  };
 
-      const desc = target.dataset.desc || '';
-      const detailEl = document.getElementById('loop-detail-text');
-      if (detailEl) {
-        detailEl.innerText = desc;
+  document.querySelectorAll<HTMLElement>('.module-toggle-item').forEach((item) => {
+    item.addEventListener('click', () => flipModule(item));
+    item.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        flipModule(item);
       }
     });
   });
 
-  // Modularity Toggles
-  document.querySelectorAll('.module-toggle-item').forEach((item) => {
-    item.addEventListener('click', (e) => {
-      const target = e.currentTarget as HTMLElement;
-      const mod = target.dataset.module as keyof typeof enabledModules;
-      if (mod) {
-        enabledModules[mod] = !enabledModules[mod];
-        target.classList.toggle('enabled', enabledModules[mod]);
-        const sw = target.querySelector('.toggle-switch');
-        sw?.classList.toggle('on', enabledModules[mod]);
-        const summaryEl = document.getElementById('modularity-summary');
-        if (summaryEl) summaryEl.innerHTML = renderModularitySummaryHtml();
-      }
-    });
-  });
+  const refreshOccupancy = () => {
+    const occEl = document.getElementById('occupancy-stat');
+    if (!occEl) return;
+    const activeCount = tables.filter((t) => t.status === 'in_play' || t.status === 'reserved').length;
+    occEl.innerText = `${activeCount}/${tables.length} tables active`;
+  };
 
-  // Event RSVP Handlers
   document.querySelectorAll('.rsvp-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       const target = e.currentTarget as HTMLElement;
-      const eventId = target.dataset.eventId;
-      const ev = events.find((item) => item.id === eventId);
-      if (ev) {
-        if (ev.currentRsvpCount < ev.maxSeats) {
-          ev.currentRsvpCount += 1;
-          ev.rsvps = ev.rsvps || [];
-          ev.rsvps.push('You (Guest)');
-          showToast(`✓ RSVP Confirmed for ${ev.title}!`);
-          const container = document.getElementById('events-container');
-          if (container) {
-            container.innerHTML = renderEventsHtml();
-            attachLandingPageEvents();
-          }
-          const occEl = document.getElementById('occupancy-stat');
-          const activeCount = tables.filter((t) => t.status === 'in_play' || t.status === 'reserved').length;
-          if (occEl) occEl.innerText = `${activeCount}/${tables.length} Tables Active`;
-        } else {
-          showToast(`⚠️ Event is currently at full capacity (${ev.maxSeats}/${ev.maxSeats}).`);
-        }
+      const ev = events.find((item) => item.id === target.dataset.eventId);
+      if (!ev) return;
+      if (ev.currentRsvpCount >= ev.maxSeats) {
+        showToast(`${ev.title} is full (${ev.maxSeats}/${ev.maxSeats}).`);
+        return;
       }
+      ev.currentRsvpCount += 1;
+      ev.rsvps = ev.rsvps || [];
+      ev.rsvps.push('You (Guest)');
+      showToast(`You're in for ${ev.title}.`);
+      const container = document.getElementById('events-container');
+      if (container) {
+        container.innerHTML = renderEventsHtml();
+        attachLandingPageEvents();
+      }
+      refreshOccupancy();
     });
   });
 
-  // Event Share Handlers
   document.querySelectorAll('.share-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       const target = e.currentTarget as HTMLElement;
-      const title = target.dataset.eventTitle || 'Game Night';
-      const text = `🎲 Join us for ${title} at The Gathering Limerick! RSVP & check tables here: https://gametable.space/venue/the-gathering`;
+      const title = target.dataset.eventTitle || 'Game night';
+      const text = `${title} at The Gathering, Limerick. Tables, RSVP, and what's on: https://gametable.space${DEMO_VENUE_PATH}`;
       navigator.clipboard.writeText(text).then(() => {
-        showToast('📋 Share link copied! Paste into WhatsApp, Telegram, or Discord.');
+        showToast('Copied. Paste it into WhatsApp, Telegram, or Discord.');
       });
     });
   });
 
-  // Quick Action Buttons on Operator Console Preview
-  document.querySelectorAll('.quick-btn').forEach((btn) => {
+  document.querySelectorAll('.quick-btn[data-action]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
-      const target = e.currentTarget as HTMLElement;
-      const action = target.dataset.action;
+      const action = (e.currentTarget as HTMLElement).dataset.action;
       if (action === 'assign-walkin') {
         const freeTable = tables.find((t) => t.status === 'available');
-        if (freeTable) {
-          freeTable.status = 'in_play';
-          freeTable.currentGame = 'Walk-in Casual Play';
-          freeTable.playersSeated = 4;
-          showToast(`✓ Assigned walk-in group to ${freeTable.name}!`);
-          const container = document.getElementById('floorplan-container');
-          if (container) container.innerHTML = renderFloorplanHtml();
-          const occEl = document.getElementById('occupancy-stat');
-          const activeCount = tables.filter((t) => t.status === 'in_play' || t.status === 'reserved').length;
-          if (occEl) occEl.innerText = `${activeCount}/${tables.length} Tables Active`;
-        } else {
-          showToast('⚠️ All tables currently occupied or reserved!');
+        if (!freeTable) {
+          showToast('Every table is taken or held.');
+          return;
         }
+        freeTable.status = 'in_play';
+        freeTable.currentGame = 'Walk-in casual play';
+        freeTable.playersSeated = 4;
+        showToast(`Walk-in seated at ${freeTable.name}.`);
+        const container = document.getElementById('floorplan-container');
+        if (container) container.innerHTML = renderFloorplanHtml();
+        refreshOccupancy();
       } else if (action === 'copy-link') {
-        navigator.clipboard
-          .writeText('https://gametable.space/venue/the-gathering')
-          .then(() => {
-            showToast('📋 Copied WhatsApp, Telegram & Discord link for tonight’s game night!');
-          });
+        navigator.clipboard.writeText(`https://gametable.space${DEMO_VENUE_PATH}`).then(() => {
+          showToast("Copied tonight's link.");
+        });
       }
     });
   });
 
-  // Smooth scroll
   document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
     anchor.addEventListener('click', (e) => {
       e.preventDefault();
-      const target = e.currentTarget as HTMLAnchorElement;
-      const href = target.getAttribute('href');
+      const href = (e.currentTarget as HTMLAnchorElement).getAttribute('href');
       if (href && href !== '#') {
-        document.querySelector(href)?.scrollIntoView({
-          behavior: 'smooth',
-        });
+        document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' });
       }
     });
   });

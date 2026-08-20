@@ -3,6 +3,7 @@
 import { getVenueBySlug, getVenueBySpaceId, getVenueGames, addVenueGame, updateVenueGame } from '../venue-registry.ts';
 import { GameItem } from '../data.ts';
 import { getSneatAuthUser } from '../auth.ts';
+import { confirmEditWhilstUnpaid } from '../components/subscription-banner.ts';
 
 export function renderGameSettingsView(venueSlug: string, gameId?: string): string {
   const venue = getVenueBySlug(venueSlug) || getVenueBySpaceId(venueSlug);
@@ -304,10 +305,13 @@ export function attachGameSettingsEvents(venueSlug: string, gameId?: string): vo
       description: descInput?.value?.trim() || '',
     };
 
-    if (gameId && gameId !== 'new') {
-      updateVenueGame(venueSlug, gameId, gameData);
-    } else {
+    const isNew = !gameId || gameId === 'new';
+    if (!confirmEditWhilstUnpaid(venueForBilling(venueSlug), `${isNew ? 'Add' : 'Save'} "${gameData.title}" in your game library`)) return;
+
+    if (isNew) {
       addVenueGame(venueSlug, gameData);
+    } else {
+      updateVenueGame(venueSlug, gameId, gameData);
     }
 
     if (feedbackEl) {
@@ -322,4 +326,10 @@ export function attachGameSettingsEvents(venueSlug: string, gameId?: string): vo
       window.location.href = `/manage/venue/${venueSlug}/library`;
     }, 400);
   });
+}
+
+/** Billing facts for the venue being edited, for the unpaid-edit warning. */
+function venueForBilling(venueSlug: string) {
+  const record = getVenueBySlug(venueSlug);
+  return { slug: venueSlug, plan: record?.plan, subscription: record?.subscription };
 }
