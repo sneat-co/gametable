@@ -616,7 +616,16 @@ export function updateVenueGame(
 
 const inMemoryVenueCompetitions = new Map<string, CompetitionItem[]>();
 
-export function getVenueCompetitions(slugOrSpaceId: string): CompetitionItem[] {
+/**
+ * Competitions this venue has actually had stored against it, or null when it
+ * has never had any.
+ *
+ * Split out of getVenueCompetitions so a caller can tell "no competitions" from
+ * "fall back to the demo seed". The public venue portal must never show the
+ * seed: it is fabricated content (an invented prize pool, an invented
+ * sanctioning tier) and the portal renders under a real venue's name.
+ */
+export function getStoredVenueCompetitions(slugOrSpaceId: string): CompetitionItem[] | null {
   const venue = getVenueBySlug(slugOrSpaceId) || getVenueBySpaceId(slugOrSpaceId);
   const slug = venue ? venue.slug : slugOrSpaceId.replace('space-', '');
 
@@ -639,7 +648,11 @@ export function getVenueCompetitions(slugOrSpaceId: string): CompetitionItem[] {
     return [...venue.competitions];
   }
 
-  return [...INITIAL_COMPETITIONS];
+  return null;
+}
+
+export function getVenueCompetitions(slugOrSpaceId: string): CompetitionItem[] {
+  return getStoredVenueCompetitions(slugOrSpaceId) ?? [...INITIAL_COMPETITIONS];
 }
 
 export function saveVenueCompetitions(slugOrSpaceId: string, competitions: CompetitionItem[]): void {
