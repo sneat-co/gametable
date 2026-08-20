@@ -80,12 +80,19 @@ export interface CheckoutSession {
   mode: 'test' | 'live';
 }
 
-/** Open an embedded Stripe Checkout session for one of our plans. */
-export async function createCheckoutSession(plan: CheckoutPlanId): Promise<CheckoutSession> {
+/**
+ * Open an embedded Stripe Checkout session for one of our plans.
+ *
+ * spaceId names the venue being paid for. It matters: an entitlement is keyed
+ * by the buyer's email, which does not identify WHICH of their venues was
+ * paid for — without it, someone running two venues would have one upgraded at
+ * random. sneat-go's provisioner reads it back off the entitlement.
+ */
+export async function createCheckoutSession(plan: CheckoutPlanId, spaceId?: string): Promise<CheckoutSession> {
   const response = await fetch(`${checkoutBaseUrl()}/session`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ site: CHECKOUT_SITE, plan }),
+    body: JSON.stringify(spaceId ? { site: CHECKOUT_SITE, plan, spaceId } : { site: CHECKOUT_SITE, plan }),
   });
   if (!response.ok) {
     throw new CheckoutUnavailableError(await describeFailure(response));

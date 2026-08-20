@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import {
   venueOwesPayment,
   editNeedsPaymentWarning,
@@ -8,6 +8,7 @@ import {
   PLAN_MONTHLY,
   PLAN_ANNUAL,
   CHECKOUT_SITE,
+  createCheckoutSession,
   type VenueSubscription,
 } from './subscription.ts';
 
@@ -94,5 +95,41 @@ describe('catalogue identifiers', () => {
     expect(CHECKOUT_SITE).toBe('gametable');
     expect(PLAN_MONTHLY).toBe('gametable-business');
     expect(PLAN_ANNUAL).toBe('gametable-business-annual');
+  });
+});
+
+describe('naming the venue at checkout', () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  const capture = () => {
+    const seen: { body: unknown }[] = [];
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      seen.push({ body: JSON.parse(String(init.body)) });
+      return {
+        ok: true,
+        json: async () => ({ clientSecret: 'sec', sessionId: 'cs_1', mode: 'test' }),
+      } as unknown as Response;
+    }) as typeof fetch;
+    return seen;
+  };
+
+  it('sends the space so the provisioner knows which venue was paid for', async () => {
+    const seen = capture();
+    await createCheckoutSession(PLAN_MONTHLY, 'space-gathering-limerick');
+    expect(seen[0].body).toEqual({
+      site: CHECKOUT_SITE,
+      plan: PLAN_MONTHLY,
+      spaceId: 'space-gathering-limerick',
+    });
+  });
+
+  it('omits the key entirely rather than sending an empty space', async () => {
+    const seen = capture();
+    await createCheckoutSession(PLAN_ANNUAL);
+    expect(seen[0].body).toEqual({ site: CHECKOUT_SITE, plan: PLAN_ANNUAL });
+    expect(seen[0].body).not.toHaveProperty('spaceId');
   });
 });
