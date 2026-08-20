@@ -29,7 +29,7 @@ func TestGetVenueSummary_Endpoint(t *testing.T) {
 	handleGetVenueSummary(w, req)
 
 	resp := w.Result()
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 
