@@ -7,6 +7,8 @@ import {
   getPublicVenueCompetitions,
   hydrateVenueCompetitions,
 } from '../competios-competitions.ts';
+import { fetchPublicTournament, isCompetiosCanonicalPath } from '../api/competios-api.ts';
+import { renderTournamentDetailHtml } from './competition-bracket.ts';
 import { CompetitionItem } from '../data.ts';
 import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/layout.ts';
 import { THE_GATHERING_REAL_SCHEDULE, getCachedRealHappenings, getCachedTogetheredSpotId } from '../real-venue-state.ts';
@@ -392,6 +394,14 @@ export function renderCompetitionsListHtml(competitions: CompetitionItem[]): str
               </div>
 
               ${comp.description ? `<p style="font-size: 0.8rem; color: var(--text-muted); margin: 0.85rem 0 0; line-height: 1.4;">${comp.description}</p>` : ''}
+
+              ${isCompetiosCanonicalPath(comp.id) ? `
+              <details class="competition-bracket" data-competios-path="${comp.id}" style="margin-top: 0.9rem;">
+                <summary style="cursor: pointer; font-size: 0.8rem; font-weight: 700; color: var(--accent-cyan);">Bracket &amp; standings</summary>
+                <div class="competition-bracket-body" style="margin-top: 0.85rem;">
+                  <div style="color: var(--text-muted); font-size: 0.8rem;">Loading from Competios…</div>
+                </div>
+              </details>` : ''}
             </div>
           `
           ).join('')}
@@ -432,6 +442,8 @@ export async function hydrateCompetitionsTab(
   const body = root.getElementById('portal-competitions-body');
   if (body) {
     body.innerHTML = renderCompetitionsListHtml(sortCompetitionsForPublicList(result.competitions));
+    // The assignment above discarded the previous panels and their listeners.
+    attachBracketPanels(body);
   }
   const count = root.getElementById('portal-competitions-count');
   if (count) {
@@ -441,6 +453,54 @@ export async function hydrateCompetitionsTab(
   if (tab) {
     tab.textContent = `🏆 Competitions (${result.competitions.length})`;
   }
+}
+
+/**
+ * Loads one competition's bracket the first time its panel is opened.
+ *
+ * Lazy on purpose: a venue can list several competitions, and fetching every
+ * bracket on page load would cost a request each for panels nobody opens. The
+ * result is cached on the element, so re-opening does not refetch, and a
+ * failure is reported in place rather than left as a permanent "Loading…".
+ *
+ * Exported for tests.
+ */
+export async function loadBracketInto(
+  panel: HTMLElement,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const body = panel.querySelector('.competition-bracket-body');
+  const path = panel.getAttribute('data-competios-path');
+  if (!body || !path || panel.dataset.loaded === 'true') return;
+  // Set before awaiting: two rapid toggles must not fire two requests.
+  panel.dataset.loaded = 'true';
+  try {
+    const detail = await fetchPublicTournament(path, fetchImpl);
+    body.innerHTML = renderTournamentDetailHtml(detail);
+  } catch (error) {
+    // Allow a retry on the next open — this failure is usually transient.
+    panel.dataset.loaded = 'false';
+    body.innerHTML =
+      '<div style="color: var(--text-muted); font-size: 0.8rem;">Could not load the bracket just now. Close and reopen to retry.</div>';
+    console.error('Competios bracket read failed:', error);
+  }
+}
+
+/**
+ * Binds the lazy-load handler to every bracket panel currently in the DOM.
+ *
+ * Called again after hydrateCompetitionsTab replaces the tab body: that
+ * assignment discards the previous panels along with their listeners, so a
+ * bracket opened after a live refresh would silently never load.
+ */
+export function attachBracketPanels(root: ParentNode = document): void {
+  root.querySelectorAll('.competition-bracket').forEach((panel) => {
+    panel.addEventListener('toggle', () => {
+      if ((panel as HTMLDetailsElement).open) {
+        void loadBracketInto(panel as HTMLElement);
+      }
+    });
+  });
 }
 
 export function attachVenuePortalEvents(): void {
@@ -481,6 +541,8 @@ export function attachVenuePortalEvents(): void {
   if (portalVenueSlug) {
     void hydrateCompetitionsTab(portalVenueSlug);
   }
+
+  attachBracketPanels();
 
   document.querySelectorAll('.rsvp-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
