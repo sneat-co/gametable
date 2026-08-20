@@ -146,6 +146,31 @@ main.ion-content {
   overflow: visible !important;
 }
 
+/* Icons — one inline-SVG language replacing the emoji that used to stand in
+   for icons. Optically centred against text, and the gap between glyph and
+   label is owned here rather than by a hand-typed space. */
+.gt-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.145em;
+}
+
+.gt-icon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+/* Status dots, replacing the 🟢/🔵/🟠 emoji in legends and pills. */
+.gt-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 /* Container */
 .container {
   max-width: 1200px;

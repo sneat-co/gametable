@@ -1,18 +1,20 @@
 // Per-surface theming for GameTable.space.
 //
-// The site serves two audiences in two lighting conditions, so it runs two
-// themes rather than one compromise:
+// The site is a tool in some places and an experience in others, so it runs
+// two themes rather than one compromise:
 //
-//   light — the marketing and public surfaces. An operator evaluating the
-//           product is on a laptop at a counter in daylight, reading dense
-//           feature and pricing copy; a player opening a shared venue link
-//           from WhatsApp is usually outdoors or on the move. Warm paper and
-//           ink also keeps us in the tabletop category rather than reading as
-//           an esports product.
+//   light — the pages you WORK in. Marketing and pricing copy an operator
+//           evaluates on a laptop, the registration form, and the operator
+//           console itself: long sessions over dense schedules, table grids,
+//           and inventory. Warm paper and ink also keeps us in the tabletop
+//           category rather than reading as an esports product.
 //
-//   dark  — the in-venue surfaces. The operator console lives on a tournament
-//           desk and the table QR companion is opened at the table itself,
-//           both typically in a dim room in the evening.
+//   dark  — the pages you PLAY in. Everything under /venue: the public venue
+//           portal and the on-table QR companion are read in the room, in the
+//           evening, at a glance, and should feel like the venue rather than
+//           like admin software.
+//
+// The printable table cards are the exception — they are ink on paper.
 //
 // A visitor's explicit choice always wins over the route default.
 
@@ -20,20 +22,20 @@ export type Theme = 'light' | 'dark';
 
 const STORAGE_KEY = 'gametable.theme';
 
-/** Surfaces used inside the venue, where a dark UI is easier on the eyes. */
-function isInVenueSurface(path: string): boolean {
-  // Operator console and its sub-pages (/manage/venue/...).
-  if (path === '/manage' || path.startsWith('/manage/')) return true;
-  // Legacy operator shortcuts that redirect into the console.
-  if (/^\/(operator|app|dashboard)(\/|$)/.test(path)) return true;
-  // The on-table QR companion: /venue/:slug/t/:tableId (and legacy /v/...).
-  if (/^\/(?:venue|v)\/[a-zA-Z0-9_-]+\/t\/[a-zA-Z0-9_-]+\/?$/.test(path)) return true;
-  return false;
+/** Venue-facing surfaces read in the room: the public portal and table QR. */
+function isVenueSurface(path: string): boolean {
+  return /^\/(?:venue|v)\/[a-zA-Z0-9_-]+(?:\/|$)/.test(path);
+}
+
+/** The print sheet of table tent cards — ink on paper, never dark. */
+function isPrintSurface(path: string): boolean {
+  return /^\/(?:venue|v)\/[a-zA-Z0-9_-]+\/print-tables\/?$/.test(path);
 }
 
 /** The theme a given route uses when the visitor has not chosen one. */
 export function themeForPath(path: string): Theme {
-  return isInVenueSurface(path) ? 'dark' : 'light';
+  if (isPrintSurface(path)) return 'light';
+  return isVenueSurface(path) ? 'dark' : 'light';
 }
 
 /** An explicit visitor choice, or null when they have not made one. */
