@@ -210,7 +210,7 @@ function renderModularitySummaryHtml(): string {
         ${list.map((item) => `<li style="font-size: 0.85rem; color: #34d399;">✓ ${item}</li>`).join('')}
       </ul>
       <div style="margin-top: 1.25rem; font-weight: 700; font-size: 1.15rem; color: var(--text-main);">
-        Founding Venue Rate: €9 / month <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-dim);">(Includes all selected capabilities)</span>
+        Business plan: $15 / month <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-dim);">(or $99 / year — includes all selected capabilities)</span>
       </div>
     </div>
   `;
@@ -296,8 +296,8 @@ export function renderLandingPageView(): string {
 
           <div class="hero-proof-grid">
             <div class="proof-item">
-              <h4>€9 / month</h4>
-              <p>Founding venue rate with founder-assisted onboarding.</p>
+              <h4>$15 / month</h4>
+              <p>Or $99 / year. Money back within 30 days monthly, 90 days annual.</p>
             </div>
             <div class="proof-item">
               <h4>Paste-Not-Port</h4>
@@ -748,6 +748,7 @@ export function renderLandingPageView(): string {
             <h2 class="section-title">Transparent, Honest Pricing</h2>
             <p class="section-subtitle">
               No per-ticket percentages on free game nights, no pay-to-skip waitlist gimmicks, and no lock-in.
+              Every paid plan is money-back guaranteed.
             </p>
           </div>
 
@@ -759,7 +760,7 @@ export function renderLandingPageView(): string {
                 <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">
                   For university gaming societies, school clubs, and non-profit casual groups.
                 </p>
-                <div class="pricing-price">€0 <span>/ forever</span></div>
+                <div class="pricing-price">$0 <span>/ forever</span></div>
                 <ul class="pricing-features">
                   <li>Public venue / society profile</li>
                   <li>Weekly recurring event schedule</li>
@@ -774,11 +775,15 @@ export function renderLandingPageView(): string {
             <div class="pricing-card featured">
               <div>
                 <span class="status-pill status-in_play">Commercial Venues & Stores</span>
-                <h3 style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem;">Founding Venue</h3>
+                <h3 style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem;">Business</h3>
                 <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">
                   For Friendly Local Game Stores, board game cafés, and dedicated gaming centres.
                 </p>
-                <div class="pricing-price">€9 <span>/ mo</span> <span style="font-size: 0.85rem; color: var(--accent-green);">(or €99/year)</span></div>
+                <div class="pricing-price">$15 <span>/ mo</span> <span style="font-size: 0.85rem; color: var(--accent-green);">(or $99 / year)</span></div>
+                <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.5rem;">
+                  <strong style="color: var(--accent-green);">30-day money-back guarantee</strong> on monthly ·
+                  <strong style="color: var(--accent-green);">90-day money-back guarantee</strong> on annual.
+                </p>
                 <ul class="pricing-features">
                   <li>Everything in Community</li>
                   <li>Physical table & room layout management</li>
@@ -789,7 +794,7 @@ export function renderLandingPageView(): string {
                   <li>Up to 100 players per event</li>
                 </ul>
               </div>
-              <a href="/register" class="btn btn-primary" style="width: 100%;">Claim Founding Venue Setup (€9/mo)</a>
+              <a href="/register" class="btn btn-primary" style="width: 100%;">Start Business Plan ($15/mo)</a>
             </div>
           </div>
         </div>

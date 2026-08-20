@@ -369,8 +369,8 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     expect(loggedInHtml).toContain('🇬🇧 United Kingdom');
     expect(loggedInHtml).toContain('Community (Single Table)');
     expect(loggedInHtml).toContain('Free Forever');
-    expect(loggedInHtml).toContain('Founding Venue Pilot');
-    expect(loggedInHtml).toContain('€9');
+    expect(loggedInHtml).toContain('Business');
+    expect(loggedInHtml).toContain('$15');
     // First game night field must be removed from registration
     expect(loggedInHtml).not.toContain('reg-event-title');
     expect(loggedInHtml).not.toContain('Featured Weekly Game Night Title');

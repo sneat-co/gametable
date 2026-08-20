@@ -88,7 +88,7 @@ export function renderVenuesListView(): string {
           <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem; max-width: 600px; margin-left: auto; margin-right: auto;">
             Get your space listed with physical table layouts, game library inventory, and instant WhatsApp, Telegram, and Discord shareable game nights.
           </p>
-          <a href="/register" class="btn btn-primary">Register Your Venue (€9/mo) →</a>
+          <a href="/register" class="btn btn-primary">Register Your Venue ($15/mo) →</a>
         </div>
       </div>
     </div>

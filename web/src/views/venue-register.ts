@@ -357,12 +357,12 @@ export function renderVenueRegistrationView(): string {
                       </div>
                     </div>
                     <div style="text-align: right; min-width: 80px;">
-                      <span style="font-size: 1.6rem; font-weight: 900; color: #fff;">€0</span>
+                      <span style="font-size: 1.6rem; font-weight: 900; color: #fff;">$0</span>
                       <span style="font-size: 0.85rem; color: var(--text-dim);">/mo</span>
                     </div>
                   </label>
 
-                  <!-- Plan Option 2: Founding Venue Pilot - €9/mo -->
+                  <!-- Plan Option 2: Business - $15/mo -->
                   <label id="plan-card-pilot" style="display: flex; justify-content: space-between; align-items: center; padding: 1.25rem; background: ${defaultPlan === 'founding_pilot' ? 'rgba(16, 185, 129, 0.08)' : 'rgba(15, 23, 42, 0.6)'}; border: 2px solid ${defaultPlan === 'founding_pilot' ? 'var(--accent-green)' : 'var(--border-subtle)'}; border-radius: 12px; cursor: pointer; transition: all 0.2s ease;">
                     <div style="display: flex; align-items: flex-start; gap: 0.85rem;">
                       <input
@@ -375,16 +375,16 @@ export function renderVenueRegistrationView(): string {
                       />
                       <div>
                         <div style="display: flex; align-items: center; gap: 0.5rem;">
-                          <span style="font-weight: 800; font-size: 1.05rem; color: #fff;">Founding Venue Pilot</span>
+                          <span style="font-weight: 800; font-size: 1.05rem; color: #fff;">Business</span>
                           <span class="glow-badge" style="font-size: 0.65rem; padding: 0.15rem 0.45rem;">Setup Concierge</span>
                         </div>
                         <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0.35rem 0 0; line-height: 1.4;">
-                          Full FLGS package: Unlimited multi-table layouts, printed tent cards, 250+ game library tracking, tournament brackets, WhatsApp/Telegram/Discord dispatch, and concierge onboarding.
+                          Full FLGS package: Unlimited multi-table layouts, printed tent cards, 250+ game library tracking, tournament brackets, WhatsApp/Telegram/Discord dispatch, and concierge onboarding. $99/year also available — money back within 30 days monthly, 90 days annual.
                         </p>
                       </div>
                     </div>
                     <div style="text-align: right; min-width: 80px;">
-                      <span style="font-size: 1.6rem; font-weight: 900; color: var(--accent-green);">€9</span>
+                      <span style="font-size: 1.6rem; font-weight: 900; color: var(--accent-green);">$15</span>
                       <span style="font-size: 0.85rem; color: var(--text-dim);">/mo</span>
                     </div>
                   </label>
@@ -409,7 +409,7 @@ export function renderVenueRegistrationView(): string {
               <div style="padding: 1.25rem; background: linear-gradient(180deg, #111726, #0c101c); border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center;">
                 <span class="status-pill status-available" style="font-size: 0.75rem;">🟢 Live Portal Preview</span>
                 <span id="prev-plan-badge" style="font-size: 0.75rem; color: var(--accent-green); font-family: var(--font-mono); font-weight: 700;">
-                  ${defaultPlan === 'community_free' ? 'FREE COMMUNITY' : 'FOUNDING PILOT'}
+                  ${defaultPlan === 'community_free' ? 'FREE COMMUNITY' : 'BUSINESS'}
                 </span>
               </div>
 
@@ -601,7 +601,7 @@ export function attachVenueRegisterEvents(): void {
         planCardCommunity.style.background = 'rgba(15, 23, 42, 0.6)';
       }
       if (prevPlanBadge) {
-        prevPlanBadge.textContent = 'FOUNDING PILOT';
+        prevPlanBadge.textContent = 'BUSINESS';
         prevPlanBadge.style.color = 'var(--accent-green)';
       }
       if (tableInput && tableInput.value === '1') {
