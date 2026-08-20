@@ -12,9 +12,14 @@ import { renderLandingPageView, attachLandingPageEvents } from './views/landing-
 import { updateHeaderAuthState, initFirebaseAuthListener } from './auth.ts';
 import { trackPageView } from './analytics.ts';
 import { renderGameSettingsView, attachGameSettingsEvents } from './views/game-settings.ts';
+import { applyThemeForPath } from './theme.ts';
+import { attachThemeToggle } from './components/layout.ts';
 
 export function handleRoute(): void {
   const path = window.location.pathname;
+  // Marketing and public pages run light, in-venue surfaces run dark. Stamp
+  // before rendering so the first paint is already the right theme.
+  applyThemeForPath(path);
   trackPageView(path);
   const appRoot = document.getElementById('app-root');
   if (!appRoot) return;
@@ -88,6 +93,7 @@ export function handleRoute(): void {
     appRoot.innerHTML = renderVenueRegistrationView();
     attachVenueRegisterEvents();
     updateHeaderAuthState();
+    attachThemeToggle();
     return;
   }
 
@@ -95,6 +101,7 @@ export function handleRoute(): void {
   if (path === '/venues' || path === '/venues/' || path.startsWith('/venues/')) {
     appRoot.innerHTML = renderVenuesListView();
     updateHeaderAuthState();
+    attachThemeToggle();
     return;
   }
 
@@ -127,6 +134,7 @@ export function handleRoute(): void {
     appRoot.innerHTML = renderVenuePortalView(venueTabMatch[1], venueTabMatch[2]);
     attachVenuePortalEvents();
     updateHeaderAuthState();
+    attachThemeToggle();
     return;
   }
 
@@ -138,6 +146,7 @@ export function handleRoute(): void {
     appRoot.innerHTML = renderVenuePortalView(venueMatch[1]);
     attachVenuePortalEvents();
     updateHeaderAuthState();
+    attachThemeToggle();
     return;
   }
 
@@ -145,6 +154,7 @@ export function handleRoute(): void {
   appRoot.innerHTML = renderLandingPageView();
   attachLandingPageEvents();
   updateHeaderAuthState();
+    attachThemeToggle();
 }
 
 export function initRouter(): void {
