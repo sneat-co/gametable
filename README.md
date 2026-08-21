@@ -47,6 +47,14 @@ gametable/
 └── specscore.yaml             # SpecScore repository configuration
 ```
 
+## Going live
+
+[`docs/going-live.md`](docs/going-live.md) — what must be true before a real
+venue can pay us and get a working product: the signup-to-console journey, our
+contract with the Paymentus subscriptions catalogue, the current blockers, and
+the promises the product has to keep. The Stripe mechanics live in
+[paymentus `docs/going-live.md`](https://github.com/sneat-co/paymentus/blob/main/docs/going-live.md).
+
 ## Quick Start
 
 - Run SpecScore lint: `specscore spec lint`
