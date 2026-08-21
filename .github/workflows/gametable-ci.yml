@@ -167,7 +167,7 @@ jobs:
     # This workflow owns the GOPRIVATE credential rewrite that fixes it, and
     # brings lint and the fleet's standard Go gates with it. competios calls it
     # the same way.
-    uses: strongo/cicd/.github/workflows/workflow.yml@v1.14.0
+    uses: strongo/cicd/.github/workflows/workflow.yml@v1.14.4
     permissions:
       contents: write
     secrets:
