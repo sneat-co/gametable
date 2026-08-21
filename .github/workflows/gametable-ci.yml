@@ -189,6 +189,47 @@ jobs:
       disable-version-bumping: true
       tag_prefix: backend/v
 
+  # A single required status check for branch protection. Each stack job is
+  # conditional on its paths changing, so protecting them individually is not
+  # workable — a job that correctly skips looks the same as one that never
+  # ran. This asserts the whole matrix instead: every selected stack passed,
+  # and every unselected one skipped rather than silently failing to start.
+  ci:
+    name: CI
+    needs: [changes, web, admin, backend-guard, backend]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every selected stack to succeed and every other to skip
+        env:
+          WEB_SELECTED: ${{ needs.changes.outputs.web }}
+          ADMIN_SELECTED: ${{ needs.changes.outputs.admin }}
+          BACKEND_SELECTED: ${{ needs.changes.outputs.backend }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+          ADMIN_RESULT: ${{ needs.admin.result }}
+          BACKEND_GUARD_RESULT: ${{ needs['backend-guard'].result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$CHANGES_RESULT" == success ]] || fail "stack selection did not succeed ($CHANGES_RESULT)"
+
+          check() { # name selected result
+            if [[ "$2" == true ]]; then
+              [[ "$3" == success ]] || fail "$1 was selected but its result was $3"
+            else
+              [[ "$3" == skipped ]] || fail "$1 was not selected but its result was $3"
+            fi
+          }
+          check web "$WEB_SELECTED" "$WEB_RESULT"
+          check admin "$ADMIN_SELECTED" "$ADMIN_RESULT"
+          check backend-guard "$BACKEND_SELECTED" "$BACKEND_GUARD_RESULT"
+          check backend "$BACKEND_SELECTED" "$BACKEND_RESULT"
+          echo "every selected stack passed"
+
   deploy-web:
     name: Deploy web (Cloudflare)
     needs: [changes, web, admin]
