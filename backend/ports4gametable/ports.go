@@ -5,15 +5,8 @@ import (
 
 	"github.com/sneat-co/calendarius/backend/dto4calendarius"
 	"github.com/sneat-co/gametable/backend/models4gametable"
-	"github.com/sneat-co/sneat-core-modules/spaceus/dto4spaceus"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 )
-
-// SpaceCreator defines the port for creating Sneat Spaces.
-// Concrete implementations delegate to facade4spaceus.CreateSpace.
-type SpaceCreator interface {
-	CreateSpace(ctx context.Context, actorUserID string, req dto4spaceus.CreateSpaceRequest) (spaceID coretypes.SpaceID, err error)
-}
 
 // HappeningCreator defines the port for creating Calendarius Happenings.
 // Concrete implementations delegate to facade4calendarius.CreateHappening.

@@ -24,6 +24,22 @@ import (
 // ExtensionID is the canonical extension ID for GameTable.
 const ExtensionID = "gametable"
 
+// SlugNamespace is the slugs namespace GameTable claims public venue URLs in,
+// e.g. gametable.space/v/the-gathering.
+const SlugNamespace = "gametable:space"
+
+// SpaceRegistrationProfile declares what registering a gaming venue means.
+//
+// A venue registers as a `company` Space: its staff are members and its players
+// are customers. What makes the Space a GameTable venue is this extension's id
+// in SpaceDbo.Modules, not the Space type — which is why the venue portal
+// posting type:"gametable" to create_space could only ever have been a 400.
+// See sneat-specs decision 0006.
+var SpaceRegistrationProfile = extension.SpaceRegistrationProfile{
+	SpaceType:     coretypes.SpaceTypeCompany,
+	SlugNamespace: SlugNamespace,
+}
+
 var (
 	repoOnce          sync.Once
 	inMemoryRepo      *dal4gametable.InMemoryRepository
@@ -67,6 +83,7 @@ func Extension() extension.Config {
 	return extension.NewExtension(
 		ExtensionID,
 		extension.RegisterRoutes(registerRoutes),
+		extension.RegisterSpaceProfile(SpaceRegistrationProfile),
 		extension.RegisterKnownHosts(
 			"gametable.space",
 			"www.gametable.space",

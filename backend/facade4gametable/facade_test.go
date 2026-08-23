@@ -11,77 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCreateVenueSpace(t *testing.T) {
-	ctx := context.Background()
-	rig := NewInMemoryTestRig()
-	facade := NewFacade(rig, rig, rig, rig)
-
-	t.Run("fails on invalid spec", func(t *testing.T) {
-		_, err := facade.CreateVenueSpace(ctx, "usr_1", models4gametable.VenueSpaceSpec{})
-		assert.Error(t, err)
-	})
-
-	t.Run("successfully creates space via space facade port", func(t *testing.T) {
-		spec := models4gametable.VenueSpaceSpec{
-			SpaceID:        coretypes.SpaceID("space-gathering-limerick"),
-			Title:          "The Gathering",
-			Slug:           "the-gathering",
-			City:           "Limerick",
-			CountryID:      "ie",
-			Address:        "13 Thomas St, Limerick",
-			OperatorUserID: "usr_owner_1",
-		}
-
-		spaceID, err := facade.CreateVenueSpace(ctx, "usr_owner_1", spec)
-		require.NoError(t, err)
-		assert.NotEmpty(t, spaceID)
-
-		savedReq, ok := rig.Spaces[spaceID]
-		require.True(t, ok)
-		assert.Equal(t, coretypes.SpaceTypeCompany, savedReq.Type)
-		assert.Equal(t, "The Gathering", savedReq.Title)
-	})
-
-	t.Run("prefers the caller's RequestID as the idempotency key", func(t *testing.T) {
-		spec := models4gametable.VenueSpaceSpec{
-			SpaceID:        coretypes.SpaceID("space-gathering-limerick"),
-			RequestID:      "gt-venue-11111111-2222-3333-4444-555555555555",
-			Title:          "The Gathering",
-			City:           "Limerick",
-			OperatorUserID: "usr_owner_1",
-		}
-
-		spaceID, err := facade.CreateVenueSpace(ctx, "usr_owner_1", spec)
-		require.NoError(t, err)
-
-		savedReq, ok := rig.Spaces[spaceID]
-		require.True(t, ok)
-		assert.Equal(t, "gt-venue-11111111-2222-3333-4444-555555555555", savedReq.RequestID)
-	})
-
-	t.Run("sends no idempotency key when the spec identifies nothing", func(t *testing.T) {
-		// Neither RequestID nor SpaceID is set. The key must be empty so
-		// CreateSpace allocates a fresh Space: a constant key here would make
-		// every venue this user registers replay their first one.
-		spec := models4gametable.VenueSpaceSpec{
-			Title:          "Dice & Slice",
-			City:           "Cork",
-			OperatorUserID: "usr_owner_2",
-		}
-
-		spaceID, err := facade.CreateVenueSpace(ctx, "usr_owner_2", spec)
-		require.NoError(t, err)
-
-		savedReq, ok := rig.Spaces[spaceID]
-		require.True(t, ok)
-		assert.Empty(t, savedReq.RequestID)
-	})
-}
-
 func TestCreateGamingHappening(t *testing.T) {
 	ctx := context.Background()
 	rig := NewInMemoryTestRig()
-	facade := NewFacade(rig, rig, rig, rig)
+	facade := NewFacade(rig, rig, rig)
 	spaceID := coretypes.SpaceID("space-gathering-limerick")
 
 	t.Run("creates weekly recurring happening with table allocations", func(t *testing.T) {
