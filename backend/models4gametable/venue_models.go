@@ -91,10 +91,10 @@ func (s *GameAssetSpec) Validate() error {
 type HappeningKindCategory string
 
 const (
-	HappeningCasualPlay   HappeningKindCategory = "casual_play"
-	HappeningTournament   HappeningKindCategory = "tournament"
-	HappeningRPGScenario  HappeningKindCategory = "rpg_campaign"
-	HappeningLeagueNight  HappeningKindCategory = "league_night"
+	HappeningCasualPlay  HappeningKindCategory = "casual_play"
+	HappeningTournament  HappeningKindCategory = "tournament"
+	HappeningRPGScenario HappeningKindCategory = "rpg_campaign"
+	HappeningLeagueNight HappeningKindCategory = "league_night"
 )
 
 // GamingHappeningSpec defines a scheduled gaming event (Calendarius Happening).
@@ -107,9 +107,9 @@ type GamingHappeningSpec struct {
 	KindCategory      HappeningKindCategory `json:"kindCategory"`
 	IsRecurring       bool                  `json:"isRecurring"`
 	WeekdayCode       string                `json:"weekdayCode,omitempty"` // mo, tu, we, th, fr, sa, su
-	StartTime         string                `json:"startTime"`            // HH:MM
-	EndTime           string                `json:"endTime"`              // HH:MM
-	SingleDate        string                `json:"singleDate,omitempty"` // yyyy-mm-dd (for single events)
+	StartTime         string                `json:"startTime"`             // HH:MM
+	EndTime           string                `json:"endTime"`               // HH:MM
+	SingleDate        string                `json:"singleDate,omitempty"`  // yyyy-mm-dd (for single events)
 	MaxSeats          int                   `json:"maxSeats"`
 	EntryFeeCents     int                   `json:"entryFeeCents,omitempty"`
 	Currency          string                `json:"currency,omitempty"`
@@ -145,17 +145,23 @@ func (s *GamingHappeningSpec) Validate() error {
 
 // VenueSpaceSpec defines the input specification for creating a gaming venue Space.
 type VenueSpaceSpec struct {
-	SpaceID        coretypes.SpaceID `json:"spaceId"`
-	Title          string            `json:"title"`
-	Slug           string            `json:"slug"`
-	City           string            `json:"city"`
-	CountryID      string            `json:"countryId"`
-	Address        string            `json:"address"`
-	Website        string            `json:"website,omitempty"`
-	Timezone       string            `json:"timezone"`
-	OperatorUserID string            `json:"operatorUserId"`
-	OpeningHours   string            `json:"openingHours,omitempty"`
-	ActiveModules  []string          `json:"activeModules"`
+	SpaceID coretypes.SpaceID `json:"spaceId"`
+	// RequestID makes one registration attempt idempotent. The registering
+	// client mints it when the operator opens the form and resends the same
+	// value on every retry, so a resubmit replays the original request instead
+	// of registering a second venue. Optional: an empty RequestID means "not
+	// idempotent" and each call allocates a new Space.
+	RequestID      string   `json:"requestId,omitempty"`
+	Title          string   `json:"title"`
+	Slug           string   `json:"slug"`
+	City           string   `json:"city"`
+	CountryID      string   `json:"countryId"`
+	Address        string   `json:"address"`
+	Website        string   `json:"website,omitempty"`
+	Timezone       string   `json:"timezone"`
+	OperatorUserID string   `json:"operatorUserId"`
+	OpeningHours   string   `json:"openingHours,omitempty"`
+	ActiveModules  []string `json:"activeModules"`
 }
 
 func (s *VenueSpaceSpec) Validate() error {

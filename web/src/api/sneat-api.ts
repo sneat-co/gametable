@@ -52,10 +52,35 @@ export function getGcpFirestoreViewerUrl(spaceId: string): string {
   return `https://console.cloud.google.com/firestore/databases/-default-/data/panel/spaces/${encodeURIComponent(spaceId)}?project=${SNEAT_FIREBASE_PROJECT_ID}`;
 }
 
+/**
+ * The space types `coretypes.IsValidSpaceType` accepts. Anything outside this
+ * set is rejected by `POST /v0/spaces/create_space` with a 400 — sending the
+ * extension id (`'gametable'`) as a type was exactly that bug.
+ */
+export type SneatSpaceType = 'personal' | 'family' | 'group' | 'company' | 'space' | 'club';
+
+/**
+ * A gaming venue registers as a `company` space: its staff are members, its
+ * players are customers. What makes the space a GameTable venue is the
+ * `gametable` module marker, not the space type — see sneat-specs decision
+ * 0006, unified space registration.
+ */
+export const VENUE_SPACE_TYPE: SneatSpaceType = 'company';
+
 export interface CreateSpaceApiRequest {
-  type: string;
+  type: SneatSpaceType;
   title: string;
+  /**
+   * Ignored by the backend today — `dto4spaceus.CreateSpaceRequest` carries
+   * only type/title/requestID. Sent so the venue's country lands the moment
+   * registration persists it (decision 0006, phase 1).
+   */
   country?: string;
+  /**
+   * Stable across retries of one registration attempt. `CreateSpace` hashes
+   * `userID + requestID` into the space id, so a resent request replays rather
+   * than creating a second venue — but only if the caller keeps the id fixed.
+   */
   requestID?: string;
 }
 
@@ -94,11 +119,12 @@ export interface CreateHappeningApiResponse {
 
 export interface ProvisionVenueResult {
   success: boolean;
+  /** Empty when provisioning failed — there is no space to point at. */
   spaceId: string;
   happeningId?: string;
+  /** Empty when provisioning failed; a console link to a document that was never written helps nobody. */
   firestoreViewerUrl: string;
   gcpViewerUrl: string;
-  isSimulated?: boolean;
   error?: string;
 }
 
@@ -197,6 +223,12 @@ export async function createHappeningViaSneatApi(req: CreateHappeningApiRequest)
 export async function provisionVenueToFirestoreDb(data: {
   name: string;
   slug: string;
+  /**
+   * Stable id for this registration attempt, minted when the form was opened.
+   * Retrying a failed submit with the same id replays the original request
+   * instead of registering the venue twice.
+   */
+  requestId: string;
   country?: string;
   city?: string;
   address?: string;
@@ -207,20 +239,19 @@ export async function provisionVenueToFirestoreDb(data: {
   eventTitle?: string;
   eventDay?: string;
 }): Promise<ProvisionVenueResult> {
-  const spaceId = `space-${data.slug}`;
-  const firestoreViewerUrl = getFirestoreViewerUrl(spaceId);
-  const gcpViewerUrl = getGcpFirestoreViewerUrl(spaceId);
-
   try {
     // 1. Provision Space via /v0/spaces/create_space
     const spaceRes = await createSpaceViaSneatApi({
-      type: 'gametable',
+      type: VENUE_SPACE_TYPE,
       title: data.name,
       country: data.country || 'IE',
-      requestID: `req-venue-${Date.now()}`,
+      requestID: data.requestId,
     });
 
-    const createdSpaceId = spaceRes.space?.id || spaceId;
+    const createdSpaceId = spaceRes.space?.id;
+    if (!createdSpaceId) {
+      throw new Error('Space was created but the API returned no space id.');
+    }
 
     // 2. Optionally provision initial happening if provided
     let createdHappeningId: string | undefined;
@@ -251,17 +282,17 @@ export async function provisionVenueToFirestoreDb(data: {
       happeningId: createdHappeningId,
       firestoreViewerUrl: getFirestoreViewerUrl(createdSpaceId),
       gcpViewerUrl: getGcpFirestoreViewerUrl(createdSpaceId),
-      isSimulated: false,
     };
   } catch (err) {
-    // Graceful fallback for offline / edge mode while returning the real Firestore DB document path
+    // A venue that failed to register must read as failed. This previously
+    // returned success:true with a fabricated space id and a Firestore console
+    // link to a document that was never written, so an operator whose
+    // registration 400'd was told they were live.
     return {
-      success: true,
-      spaceId,
-      happeningId: data.eventTitle ? `evt-${data.slug}-featured` : undefined,
-      firestoreViewerUrl,
-      gcpViewerUrl,
-      isSimulated: true,
+      success: false,
+      spaceId: '',
+      firestoreViewerUrl: '',
+      gcpViewerUrl: '',
       error: err instanceof Error ? err.message : String(err),
     };
   }
