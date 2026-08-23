@@ -15,6 +15,7 @@ import {
   createHappeningViaSneatApi,
   getSpaceViaSneatApi,
   mapDayToWeekdayCode,
+  VENUE_SPACE_TYPE,
 } from './api/sneat-api.ts';
 
 const REAL_SPACE_CACHE_PREFIX = 'gametable_real_space_';
@@ -180,7 +181,7 @@ export async function provisionRealVenueSpace(slug: string, title: string): Prom
   if (cached) return cached;
 
   const res = await createSpaceViaSneatApi({
-    type: 'gametable',
+    type: VENUE_SPACE_TYPE,
     title,
     country: 'IE',
     requestID: `gametable-venue-${slug}-v1`,

@@ -3,6 +3,7 @@ package facade4gametable
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/sneat-co/calendarius/backend/dbo4calendarius"
 	"github.com/sneat-co/calendarius/backend/dto4calendarius"
@@ -36,6 +37,25 @@ func NewFacade(
 	}
 }
 
+// venueSpaceRequestID is the idempotency key sent to spaceus for this venue.
+//
+// An empty result means "no idempotency key", and CreateSpace then allocates a
+// fresh Space id. That is deliberately preferred over a constant key: this
+// previously read fmt.Sprintf("gt-space-%s", spec.SpaceID), and SpaceID is
+// optional — so whenever it was empty every venue registered by the same user
+// shared the request id "gt-space-", and the second one replayed the first and
+// failed validateIdempotentSpaceReplay's title check with a misleading
+// conflict error.
+func venueSpaceRequestID(spec models4gametable.VenueSpaceSpec) string {
+	if requestID := strings.TrimSpace(spec.RequestID); requestID != "" {
+		return requestID
+	}
+	if spec.SpaceID != "" {
+		return fmt.Sprintf("gt-space-%s", spec.SpaceID)
+	}
+	return ""
+}
+
 // CreateVenueSpace creates the Sneat Space for a gaming venue using the space facade.
 func (f Facade) CreateVenueSpace(
 	ctx context.Context,
@@ -47,9 +67,12 @@ func (f Facade) CreateVenueSpace(
 	}
 
 	req := dto4spaceus.CreateSpaceRequest{
-		Type:      coretypes.SpaceTypeSpace,
+		// A gaming venue is a company: its staff are members, its players are
+		// customers. What makes the Space a GameTable venue is the gametable
+		// module marker, not the Space type — sneat-specs decision 0006.
+		Type:      coretypes.SpaceTypeCompany,
 		Title:     spec.Title,
-		RequestID: fmt.Sprintf("gt-space-%s", spec.SpaceID),
+		RequestID: venueSpaceRequestID(spec),
 	}
 
 	spaceID, err := f.spaces.CreateSpace(ctx, actorUserID, req)

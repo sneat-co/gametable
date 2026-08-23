@@ -407,7 +407,7 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
   });
 
   it('should generate valid Firestore viewer URLs for sneat-eur3-1 project', async () => {
-    const { getFirestoreViewerUrl, getGcpFirestoreViewerUrl, provisionVenueToFirestoreDb } = await import('./api/sneat-api.ts');
+    const { getFirestoreViewerUrl, getGcpFirestoreViewerUrl } = await import('./api/sneat-api.ts');
     
     const fbUrl = getFirestoreViewerUrl('space-gathering-limerick');
     expect(fbUrl).toContain('console.firebase.google.com/project/sneat-eur3-1/firestore/databases/-default-/data/~2Fspaces~2Fspace-gathering-limerick');
@@ -415,17 +415,28 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     const gcpUrl = getGcpFirestoreViewerUrl('space-gathering-limerick');
     expect(gcpUrl).toContain('console.cloud.google.com/firestore/databases/-default-/data/panel/spaces/space-gathering-limerick?project=sneat-eur3-1');
 
+  });
+
+  it('should report a failed registration as failed, not fabricate a space', async () => {
+    const { provisionVenueToFirestoreDb } = await import('./api/sneat-api.ts');
+
+    // No signed-in Firebase user in the test environment, so the call to
+    // /v0/spaces/create_space cannot succeed. It must surface that instead of
+    // returning a synthetic space id and a console link to a document that was
+    // never written — see sneat-specs decision 0006.
     const result = await provisionVenueToFirestoreDb({
       name: 'The Gathering Limerick',
       slug: 'the-gathering',
+      requestId: 'gt-venue-test-fixed-id',
       country: 'IE',
       city: 'Limerick',
       plan: 'founding_pilot',
     });
 
-    expect(result.success).toBe(true);
-    expect(result.spaceId).toBe('space-the-gathering');
-    expect(result.firestoreViewerUrl).toContain('sneat-eur3-1');
+    expect(result.success).toBe(false);
+    expect(result.spaceId).toBe('');
+    expect(result.firestoreViewerUrl).toBe('');
+    expect(result.error).toBeTruthy();
   });
 
   it('should support Google Analytics GA4 measurement ID and tracking helpers', async () => {

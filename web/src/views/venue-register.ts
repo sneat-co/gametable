@@ -27,6 +27,23 @@ interface RegFormDraft {
   tableCount?: string;
   tableFormat?: string;
   gameCount?: string;
+  /** See ensureRegistrationRequestId. */
+  requestId?: string;
+}
+
+/**
+ * The id that makes one registration attempt idempotent. It is minted once when
+ * the operator opens the form and kept in the draft, so a retry after a network
+ * error — or after a reload — resends the *same* id and replays the original
+ * request instead of registering a second venue. Minting it at submit time (as
+ * `req-venue-${Date.now()}` did) makes every attempt a new registration.
+ */
+function ensureRegistrationRequestId(): string {
+  const draft = loadFormDraft();
+  if (draft.requestId) return draft.requestId;
+  const requestId = `gt-venue-${globalThis.crypto.randomUUID()}`;
+  saveFormDraft({ ...draft, requestId });
+  return requestId;
 }
 
 function loadFormDraft(): RegFormDraft {
@@ -706,6 +723,7 @@ export function attachVenueRegisterEvents(): void {
     const apiResult = await provisionVenueToFirestoreDb({
       name,
       slug,
+      requestId: ensureRegistrationRequestId(),
       country,
       city,
       address,
@@ -715,10 +733,11 @@ export function attachVenueRegisterEvents(): void {
       gameCount: gameSelect.value,
     });
 
-    if (!apiResult.success && apiResult.error) {
+    if (!apiResult.success) {
       if (errorBanner && errorMessage) {
         errorBanner.style.display = 'block';
-        errorMessage.textContent = apiResult.error;
+        errorMessage.textContent =
+          apiResult.error || 'We could not register your venue. Please try again.';
       }
       if (submitBtn) {
         submitBtn.disabled = false;
