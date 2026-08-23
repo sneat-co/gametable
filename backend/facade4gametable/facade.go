@@ -3,7 +3,6 @@ package facade4gametable
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/sneat-co/calendarius/backend/dbo4calendarius"
 	"github.com/sneat-co/calendarius/backend/dto4calendarius"
@@ -16,7 +15,6 @@ import (
 
 // Facade defines the GameTable.space application facade.
 type Facade struct {
-	spaces     ports4gametable.SpaceCreator
 	happenings ports4gametable.HappeningCreator
 	tables     ports4gametable.TableAssetWriter
 	games      ports4gametable.GameAssetWriter
@@ -24,62 +22,15 @@ type Facade struct {
 
 // NewFacade constructs a new GameTable Facade over injected ports.
 func NewFacade(
-	spaces ports4gametable.SpaceCreator,
 	happenings ports4gametable.HappeningCreator,
 	tables ports4gametable.TableAssetWriter,
 	games ports4gametable.GameAssetWriter,
 ) Facade {
 	return Facade{
-		spaces:     spaces,
 		happenings: happenings,
 		tables:     tables,
 		games:      games,
 	}
-}
-
-// venueSpaceRequestID is the idempotency key sent to spaceus for this venue.
-//
-// An empty result means "no idempotency key", and CreateSpace then allocates a
-// fresh Space id. That is deliberately preferred over a constant key: this
-// previously read fmt.Sprintf("gt-space-%s", spec.SpaceID), and SpaceID is
-// optional — so whenever it was empty every venue registered by the same user
-// shared the request id "gt-space-", and the second one replayed the first and
-// failed validateIdempotentSpaceReplay's title check with a misleading
-// conflict error.
-func venueSpaceRequestID(spec models4gametable.VenueSpaceSpec) string {
-	if requestID := strings.TrimSpace(spec.RequestID); requestID != "" {
-		return requestID
-	}
-	if spec.SpaceID != "" {
-		return fmt.Sprintf("gt-space-%s", spec.SpaceID)
-	}
-	return ""
-}
-
-// CreateVenueSpace creates the Sneat Space for a gaming venue using the space facade.
-func (f Facade) CreateVenueSpace(
-	ctx context.Context,
-	actorUserID string,
-	spec models4gametable.VenueSpaceSpec,
-) (coretypes.SpaceID, error) {
-	if err := spec.Validate(); err != nil {
-		return "", fmt.Errorf("invalid venue space spec: %w", err)
-	}
-
-	req := dto4spaceus.CreateSpaceRequest{
-		// A gaming venue is a company: its staff are members, its players are
-		// customers. What makes the Space a GameTable venue is the gametable
-		// module marker, not the Space type — sneat-specs decision 0006.
-		Type:      coretypes.SpaceTypeCompany,
-		Title:     spec.Title,
-		RequestID: venueSpaceRequestID(spec),
-	}
-
-	spaceID, err := f.spaces.CreateSpace(ctx, actorUserID, req)
-	if err != nil {
-		return "", fmt.Errorf("failed to create venue space via facade4spaceus: %w", err)
-	}
-	return spaceID, nil
 }
 
 // CreateGamingHappening creates a recurring or single gaming event via the Calendarius facade,
@@ -211,46 +162,48 @@ func (f Facade) ProvisionGameAssets(
 	return nil
 }
 
-// ProvisionVenuePilot orchestrates the end-to-end onboarding of a venue pilot:
-// 1. Creates the Sneat Space (via facade4spaceus).
-// 2. Registers all physical tables (Assetus assets).
-// 3. Registers all board game library items (Assetus assets).
-// 4. Creates all recurring & single gaming happenings (via facade4calendarius).
+// ProvisionVenuePilot fills an already-registered venue Space with its content:
+// 1. Registers all physical tables (Assetus assets).
+// 2. Registers all board game library items (Assetus assets).
+// 3. Creates all recurring & single gaming happenings (via facade4calendarius).
+//
+// Registering the Space itself is no longer part of this: it is the platform's
+// POST /v0/spaces/register_space, driven by the profile in gametableext (see
+// sneat-specs decision 0006). Callers register first and pass the Space in, so
+// there is exactly one code path that can create a venue.
 func (f Facade) ProvisionVenuePilot(
 	ctx context.Context,
 	actorUserID string,
+	spaceID coretypes.SpaceID,
 	pilotSpec models4gametable.VenuePilotSpec,
 ) (models4gametable.VenuePilotResult, error) {
 	result := models4gametable.VenuePilotResult{}
 
+	if spaceID == "" {
+		return result, fmt.Errorf("spaceID is required: register the venue Space before provisioning it")
+	}
 	if err := pilotSpec.Validate(); err != nil {
 		return result, fmt.Errorf("invalid pilot spec: %w", err)
 	}
-
-	// 1. Create Space
-	spaceID, err := f.CreateVenueSpace(ctx, actorUserID, pilotSpec.Venue)
-	if err != nil {
-		return result, fmt.Errorf("pilot step 1 (Space creation) failed: %w", err)
-	}
 	result.SpaceID = spaceID
 
-	// 2. Provision Table Assets
+	// 1. Provision Table Assets
 	if err := f.ProvisionTableAssets(ctx, actorUserID, spaceID, pilotSpec.Tables); err != nil {
-		return result, fmt.Errorf("pilot step 2 (Table assets) failed: %w", err)
+		return result, fmt.Errorf("pilot step 1 (Table assets) failed: %w", err)
 	}
 	result.TableCount = len(pilotSpec.Tables)
 
-	// 3. Provision Game Assets
+	// 2. Provision Game Assets
 	if err := f.ProvisionGameAssets(ctx, actorUserID, spaceID, pilotSpec.Games); err != nil {
-		return result, fmt.Errorf("pilot step 3 (Game assets) failed: %w", err)
+		return result, fmt.Errorf("pilot step 2 (Game assets) failed: %w", err)
 	}
 	result.GameCount = len(pilotSpec.Games)
 
-	// 4. Create Happenings
+	// 3. Create Happenings
 	for _, happeningSpec := range pilotSpec.Happenings {
 		happeningID, err := f.CreateGamingHappening(ctx, actorUserID, spaceID, happeningSpec)
 		if err != nil {
-			return result, fmt.Errorf("pilot step 4 (Happening %s) failed: %w", happeningSpec.ID, err)
+			return result, fmt.Errorf("pilot step 3 (Happening %s) failed: %w", happeningSpec.ID, err)
 		}
 		result.HappeningIDs = append(result.HappeningIDs, happeningID)
 	}

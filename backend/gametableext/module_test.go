@@ -9,6 +9,7 @@ import (
 
 	"github.com/sneat-co/gametable/backend/models4gametable"
 	"github.com/sneat-co/sneat-go-core/coretypes"
+	"github.com/sneat-co/sneat-go-core/extension"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -76,4 +77,36 @@ func TestTelegramBot_StatusAndDisconnect(t *testing.T) {
 	wDis := httptest.NewRecorder()
 	handleDisconnectTelegramBot(wDis, reqDis)
 	assert.Equal(t, http.StatusOK, wDis.Code)
+}
+
+// TestExtension_DeclaresSpaceProfile proves the venue registration profile
+// actually reaches the platform: RegisterSpace looks it up by extension id, so
+// an extension that builds fine but declares nothing would fail only when an
+// operator tried to register.
+func TestExtension_DeclaresSpaceProfile(t *testing.T) {
+	extension.ResetSpaceProfilesForTest()
+	t.Cleanup(extension.ResetSpaceProfilesForTest)
+
+	ext := Extension()
+
+	declared := ext.SpaceProfile()
+	if declared == nil {
+		t.Fatal("Extension() declares no space registration profile")
+	}
+	// A venue's staff are members and its players are customers — that is a
+	// company. The `gametable` marker in SpaceDbo.Modules is what makes it a
+	// venue.
+	if declared.SpaceType != coretypes.SpaceTypeCompany {
+		t.Errorf("declared SpaceType = %q, want %q", declared.SpaceType, coretypes.SpaceTypeCompany)
+	}
+	if declared.SlugNamespace != SlugNamespace {
+		t.Errorf("declared SlugNamespace = %q, want %q", declared.SlugNamespace, SlugNamespace)
+	}
+	if err := declared.Validate(); err != nil {
+		t.Errorf("declared profile is invalid: %v", err)
+	}
+
+	if _, ok := extension.LookupSpaceProfile(ext.ID()); !ok {
+		t.Error("the platform registry has no profile for gametable")
+	}
 }

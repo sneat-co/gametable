@@ -54,8 +54,12 @@ export function getGcpFirestoreViewerUrl(spaceId: string): string {
 
 /**
  * The space types `coretypes.IsValidSpaceType` accepts. Anything outside this
- * set is rejected by `POST /v0/spaces/create_space` with a 400 — sending the
- * extension id (`'gametable'`) as a type was exactly that bug.
+ * set is rejected with a 400 — sending the extension id (`'gametable'`) as a
+ * type was exactly that bug.
+ *
+ * Registration no longer names a type at all: `register_space` takes the type
+ * from GameTable's registration profile on the server. This stays for the
+ * remaining direct `create_space` caller.
  */
 export type SneatSpaceType = 'personal' | 'family' | 'group' | 'company' | 'space' | 'club';
 
@@ -66,6 +70,82 @@ export type SneatSpaceType = 'personal' | 'family' | 'group' | 'company' | 'spac
  * 0006, unified space registration.
  */
 export const VENUE_SPACE_TYPE: SneatSpaceType = 'company';
+
+/** The extension id GameTable registers Spaces under. */
+export const GAMETABLE_EXTENSION_ID = 'gametable';
+
+/**
+ * Registers a venue Space — the unified platform operation every Sneat product
+ * uses (school-portal.app, gametable.space, noticeboard.cc, sneat.club).
+ *
+ * Deliberately carries no space type: the server takes it from GameTable's
+ * registration profile, so the client cannot ask for a type the extension does
+ * not own. In one call it creates the Space, records the `gametable` module
+ * marker on it, stores the country and claims the public slug — the marker and
+ * the slug being things the old create_space path never did at all.
+ */
+export interface RegisterSpaceApiRequest {
+  extensionID: string;
+  title: string;
+  requestID?: string;
+  countryID?: string;
+  slug?: string;
+}
+
+export interface RegisterSpaceApiResponse {
+  spaceID: string;
+  modules: string[];
+  publicSlug?: string;
+}
+
+export async function registerVenueSpaceViaSneatApi(
+  req: RegisterSpaceApiRequest,
+): Promise<RegisterSpaceApiResponse> {
+  const baseUrl = getSneatApiBaseUrl();
+  const headers = await buildAuthHeaders();
+
+  const response = await fetch(`${baseUrl}/v0/spaces/register_space`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(req),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => response.statusText);
+    throw new Error(`Failed to register venue: ${response.status} ${errorText}`);
+  }
+
+  return response.json();
+}
+
+/**
+ * Lists the venues the signed-in operator already manages, so registration can
+ * offer them instead of pushing someone into registering a second venue.
+ */
+export interface ManageableSpace {
+  spaceID: string;
+  title: string;
+  spaceType: string;
+}
+
+export async function listManageableVenuesViaSneatApi(): Promise<ManageableSpace[]> {
+  const baseUrl = getSneatApiBaseUrl();
+  const headers = await buildAuthHeaders();
+
+  const response = await fetch(`${baseUrl}/v0/spaces/list_manageable`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ extensionID: GAMETABLE_EXTENSION_ID }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => response.statusText);
+    throw new Error(`Failed to list venues: ${response.status} ${errorText}`);
+  }
+
+  const body = (await response.json()) as { spaces?: ManageableSpace[] };
+  return body.spaces ?? [];
+}
 
 export interface CreateSpaceApiRequest {
   type: SneatSpaceType;
@@ -240,17 +320,20 @@ export async function provisionVenueToFirestoreDb(data: {
   eventDay?: string;
 }): Promise<ProvisionVenueResult> {
   try {
-    // 1. Provision Space via /v0/spaces/create_space
-    const spaceRes = await createSpaceViaSneatApi({
-      type: VENUE_SPACE_TYPE,
+    // 1. Register the venue Space via /v0/spaces/register_space. One call
+    //    creates the Space, marks it as a GameTable venue and claims its
+    //    public slug.
+    const spaceRes = await registerVenueSpaceViaSneatApi({
+      extensionID: GAMETABLE_EXTENSION_ID,
       title: data.name,
-      country: data.country || 'IE',
       requestID: data.requestId,
+      countryID: data.country || 'IE',
+      slug: data.slug,
     });
 
-    const createdSpaceId = spaceRes.space?.id;
+    const createdSpaceId = spaceRes.spaceID;
     if (!createdSpaceId) {
-      throw new Error('Space was created but the API returned no space id.');
+      throw new Error('Venue was registered but the API returned no space id.');
     }
 
     // 2. Optionally provision initial happening if provided

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/sneat-co/gametable/backend/models4gametable"
+	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -12,19 +13,17 @@ import (
 func TestProvisionTheGatheringPilot(t *testing.T) {
 	ctx := context.Background()
 	rig := NewInMemoryTestRig()
-	facade := NewFacade(rig, rig, rig, rig)
+	facade := NewFacade(rig, rig, rig)
 
 	pilotSpec := models4gametable.GetTheGatheringPilotSpec()
 	require.NoError(t, pilotSpec.Validate())
 
-	result, err := facade.ProvisionVenuePilot(ctx, "usr_gathering_owner", pilotSpec)
+	// The Space is registered by the platform before provisioning; this only
+	// fills an already-registered venue with its content.
+	const spaceID = coretypes.SpaceID("space-gathering-limerick")
+	result, err := facade.ProvisionVenuePilot(ctx, "usr_gathering_owner", spaceID, pilotSpec)
 	require.NoError(t, err)
-
-	// Validate Space created
-	assert.NotEmpty(t, result.SpaceID)
-	assert.Contains(t, rig.Spaces, result.SpaceID)
-	spaceReq := rig.Spaces[result.SpaceID]
-	assert.Equal(t, "The Gathering", spaceReq.Title)
+	assert.Equal(t, spaceID, result.SpaceID)
 
 	// Validate Table Assets provisioned
 	assert.Equal(t, 8, result.TableCount)
