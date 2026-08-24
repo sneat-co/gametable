@@ -18,6 +18,7 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/angular/standalone';
+import { CountrySelectComponent } from './country-select.component';
 import {
   loadRegistrationDraft,
   newDraftRequestID,
@@ -54,6 +55,7 @@ import {
     IonItem,
     IonInput,
     IonNote,
+    CountrySelectComponent,
   ],
   template: `
     <ion-header>
@@ -97,15 +99,11 @@ import {
                   [(ngModel)]="slug"
                 />
               </ion-item>
-              <ion-item>
-                <ion-input
-                  label="Country"
-                  labelPlacement="stacked"
-                  placeholder="IE"
-                  maxlength="2"
-                  [(ngModel)]="countryID"
-                />
-              </ion-item>
+              <gametable-country-select
+                label="Country"
+                [countryID]="countryID"
+                (countryIDChange)="countryID = $event"
+              />
             </ion-list>
 
             <p>
