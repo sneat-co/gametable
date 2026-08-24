@@ -70,8 +70,6 @@ export function handleRoute(): void {
   if (
     path === '/operator' ||
     path === '/operator/' ||
-    path === '/app' ||
-    path === '/app/' ||
     path === '/dashboard' ||
     path === '/dashboard/' ||
     path === '/manage' ||
@@ -79,7 +77,6 @@ export function handleRoute(): void {
     path === '/manage/venue' ||
     path === '/manage/venue/' ||
     path.startsWith('/operator/') ||
-    path.startsWith('/app/') ||
     path.startsWith('/dashboard/')
   ) {
     const parts = path.split('/').filter(Boolean);

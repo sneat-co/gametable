@@ -7,7 +7,7 @@ name: GameTable CI
 #
 # TWO PACKAGE MANAGERS, ON PURPOSE
 # --------------------------------
-# The root is a pnpm/Nx workspace (the Angular admin app, apps/gametable-app).
+# The root is a pnpm/Nx workspace (the Angular app, apps/gametable-app, mounted at /app).
 # web/ is the public Vite app and uses npm with its own package-lock.json;
 # pnpm-workspace.yaml excludes it deliberately ("web/ is the existing public
 # Vite app and is intentionally excluded — it is not part of this Nx/Angular
@@ -19,7 +19,7 @@ name: GameTable CI
 # ignoring package-lock.json. The deploy job below therefore installs each
 # workspace with its own manager and then runs the repo's own `build:all`,
 # rather than reimplementing the build order in YAML — web/scripts/
-# copy-admin-dist.mjs documents that the admin copy must happen AFTER vite
+# copy-app-dist.mjs documents that the Angular copy must happen AFTER vite
 # build, because vite empties dist/ on every run.
 #
 # Every `uses:` here is already proven in this org's Actions allowlist
@@ -66,8 +66,8 @@ jobs:
             web:
               - 'web/**'
               - '.github/workflows/**'
-            # The admin app is assembled into web/dist and shipped by the same
-            # Worker, so an admin change is also a deploy trigger.
+            # The Angular app is assembled into web/dist and shipped by the
+            # same Worker, so an app change is also a deploy trigger.
             admin:
               - 'apps/**'
               - 'libs/**'
@@ -112,7 +112,7 @@ jobs:
         run: npm run build
 
   admin:
-    name: Verify admin (Angular/Nx)
+    name: Verify app (Angular/Nx)
     needs: changes
     if: needs.changes.outputs.admin == 'true'
     runs-on: ubuntu-latest
@@ -131,8 +131,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Build the admin app
-        run: pnpm exec nx build gametable-app --base-href=/admin/
+      - name: Build the Angular app
+        run: pnpm exec nx build gametable-app --base-href=/app/
 
   backend-guard:
     name: Guard backend/go.mod
@@ -260,10 +260,10 @@ jobs:
         with:
           node-version: '22.23.2'
 
-      # Both workspaces are installed with their own manager. The admin build
+      # Both workspaces are installed with their own manager. The Angular build
       # runs from the root pnpm workspace; web/ builds from its own npm
       # lockfile.
-      - name: Install root workspace (pnpm — admin app)
+      - name: Install root workspace (pnpm — Angular app)
         run: pnpm install --frozen-lockfile
       - name: Install web workspace (npm — public app)
         working-directory: web
@@ -272,8 +272,8 @@ jobs:
       - name: Build both apps into one distribution
         working-directory: web
         # The repo's own script, deliberately: build:all encodes the required
-        # order (admin build -> vite build, which empties dist/ -> copy admin
-        # into dist/admin). Reimplementing that order here would be free to
+        # order (Angular build -> vite build, which empties dist/ -> copy the
+        # app into dist/app). Reimplementing that order here would be free to
         # drift away from it.
         run: npm run build:all
 
@@ -355,5 +355,5 @@ jobs:
 
           # 4. The other two surfaces the pilot demo opens.
           curl -fsS --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null https://gametable.space/v/the-gathering
-          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null https://gametable.space/admin/
-          echo "/v/the-gathering and /admin/ responded."
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null https://gametable.space/app/register
+          echo "/v/the-gathering and /app/register responded."

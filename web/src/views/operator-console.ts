@@ -308,7 +308,7 @@ export function renderOperatorConsoleView(venueSlugOrSpaceId?: string, tabId?: s
                 <div style="padding: 0.75rem 1rem; background: #090d16; border-top: 1px solid var(--border-subtle); font-size: 0.75rem; color: var(--text-dim);">
                   <div>🔒 Filtered by <code>spaceType: 'gametable'</code></div>
                   <div style="color: #64748b; font-size: 0.7rem; margin-top: 0.2rem;">(${hiddenNonGamingCount} non-gaming spaces hidden: Family, Work, Personal)</div>
-                  <a href="/register" class="btn btn-primary btn-sm" style="width: 100%; margin-top: 0.6rem; text-align: center; justify-content: center; font-size: 0.75rem;">
+                  <a href="/app/register" class="btn btn-primary btn-sm" style="width: 100%; margin-top: 0.6rem; text-align: center; justify-content: center; font-size: 0.75rem;">
                     + Register Another Venue Space
                   </a>
                 </div>
