@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -89,6 +90,10 @@ export class SneatRegistrationService {
     return signInWithEmailAndPassword(this.auth(), email, password);
   }
 
+  public signUpWithEmail(email: string, password: string): Promise<unknown> {
+    return createUserWithEmailAndPassword(this.auth(), email, password);
+  }
+
   public signOut(): Promise<void> {
     return signOut(this.auth());
   }
@@ -143,26 +148,70 @@ export class SneatRegistrationService {
   }
 }
 
-const REQUEST_ID_KEY = 'gametable_app_registration_request_id';
-
 /**
- * The id that makes one registration attempt idempotent. Minted when the form
- * is opened and kept in sessionStorage, so a retry after a network error — or
- * a reload — resends the same id and replays the original request instead of
- * registering a second venue.
+ * The registration draft: what the visitor typed BEFORE being asked to sign
+ * in. Sign-in happens at the commit point, with the draft still on screen.
+ * Kept in sessionStorage so the draft — and its requestID, which makes a
+ * retried create replay instead of registering a second venue — survives the
+ * sign-in round trip and a reload.
  */
-export function registrationRequestId(): string {
-  const existing = sessionStorage.getItem(REQUEST_ID_KEY);
-  if (existing) {
-    return existing;
-  }
-  const requestId = `gt-venue-${globalThis.crypto.randomUUID()}`;
-  sessionStorage.setItem(REQUEST_ID_KEY, requestId);
-  return requestId;
+export interface RegistrationDraft {
+  title: string;
+  slug: string;
+  countryID: string;
+  requestID: string;
 }
 
-export function clearRegistrationRequestId(): void {
-  sessionStorage.removeItem(REQUEST_ID_KEY);
+/** What the wizard remembers once the venue exists — feeds plan/welcome. */
+export interface RegisteredResult {
+  spaceID: string;
+  title: string;
+  publicSlug?: string;
+}
+
+const DRAFT_KEY = 'gametable_registration_draft';
+const RESULT_KEY = 'gametable_registration_result';
+
+export function loadRegistrationDraft(): RegistrationDraft | undefined {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as RegistrationDraft) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveRegistrationDraft(draft: RegistrationDraft): void {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Storage disabled: the wizard still works within one navigation.
+  }
+}
+
+export function newDraftRequestID(): string {
+  return `gt-venue-${globalThis.crypto.randomUUID()}`;
+}
+
+export function clearRegistrationDraft(): void {
+  sessionStorage.removeItem(DRAFT_KEY);
+}
+
+export function loadRegisteredResult(): RegisteredResult | undefined {
+  try {
+    const raw = sessionStorage.getItem(RESULT_KEY);
+    return raw ? (JSON.parse(raw) as RegisteredResult) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveRegisteredResult(result: RegisteredResult): void {
+  try {
+    sessionStorage.setItem(RESULT_KEY, JSON.stringify(result));
+  } catch {
+    // See saveRegistrationDraft.
+  }
 }
 
 /** Turns a venue name into a candidate public slug. */
