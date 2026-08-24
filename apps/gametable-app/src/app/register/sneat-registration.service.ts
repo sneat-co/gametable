@@ -109,6 +109,44 @@ export class SneatRegistrationService {
     };
   }
 
+  private userRecordEnsured = false;
+
+  /**
+   * Creates the users/{uid} record if it does not exist yet.
+   *
+   * The full Sneat apps do this reactively after sign-in; this wizard's
+   * audience is precisely NEW accounts, whose first ever API call would
+   * otherwise be register_space — which requires the record and 500s without
+   * it. The endpoint is idempotent (create-if-missing).
+   */
+  public async ensureUserRecord(): Promise<void> {
+    if (this.userRecordEnsured) {
+      return;
+    }
+    const user = this.auth().currentUser;
+    if (!user) {
+      throw new Error('Sign in to register your venue.');
+    }
+    const request: Record<string, unknown> = {
+      email: user.email || undefined,
+      emailIsVerified: user.emailVerified,
+      authProvider: user.providerData[0]?.providerId || undefined,
+    };
+    if (user.displayName) {
+      request['names'] = { fullName: user.displayName };
+    }
+    const response = await fetch(`${SNEAT_API_BASE_URL}/v0/users/init_user_record`, {
+      method: 'POST',
+      headers: await this.headers(),
+      body: JSON.stringify(request),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => response.statusText);
+      throw new Error(`Could not prepare your account: ${response.status} ${detail}`);
+    }
+    this.userRecordEnsured = true;
+  }
+
   /**
    * Registers a venue. One call creates the Space (type `company` — staff are
    * members, players are customers — taken from GameTable's registration
@@ -116,6 +154,8 @@ export class SneatRegistrationService {
    * stores the country and claims the public slug.
    */
   public async registerVenue(request: RegisterVenueRequest): Promise<RegisteredVenue> {
+    // A brand-new account's users/{uid} record must exist first.
+    await this.ensureUserRecord();
     const response = await fetch(`${SNEAT_API_BASE_URL}/v0/spaces/register_space`, {
       method: 'POST',
       headers: await this.headers(),
