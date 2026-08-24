@@ -24,9 +24,13 @@ minimumReleaseAgeExclude:
   - '@ionic/angular@8.8.19'
   - '@ionic/core@8.8.19'
 allowBuilds:
+  # Browser bundle only — the postinstall is not needed to build; proven green
+  # with both ignored (same call as sneat-club's landing).
+  '@firebase/util': false
   '@parcel/watcher': true
   esbuild: true
   less: true
   lmdb: true
   msgpackr-extract: true
   nx: true
+  protobufjs: false

@@ -190,7 +190,7 @@ export function renderPricingPageView(): string {
             <a href="mailto:alex@sneat.co?subject=GameTable%20setup" class="btn btn-primary">
               ${icon('mail')}<span>Email me — alex@sneat.co</span>
             </a>
-            <a href="/register" class="btn btn-secondary">${icon('building')}<span>Set up my venue</span></a>
+            <a href="/app/register" class="btn btn-secondary">${icon('building')}<span>Set up my venue</span></a>
           </div>
           <p class="pricing-close-note">
             Prices in US dollars. Annual is $${ANNUAL_PRICE_USD}, billed once.

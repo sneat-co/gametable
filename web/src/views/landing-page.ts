@@ -282,7 +282,7 @@ export function renderLandingPageView(): string {
         </p>
         <div class="hero-ctas">
           <a href="#demo" class="btn btn-primary">${icon('table')}<span>See a venue running</span></a>
-          <a href="/register" class="btn btn-secondary">${icon('arrow-right')}<span>Set up my venue</span></a>
+          <a href="/app/register" class="btn btn-secondary">${icon('arrow-right')}<span>Set up my venue</span></a>
         </div>
         <p class="hero-footnote">
           $${MONTHLY_PRICE_USD}/month. Free for student and non-profit clubs. Money back within ${MONTHLY_REFUND_DAYS} days.
@@ -626,7 +626,7 @@ export function renderLandingPageView(): string {
             <a href="mailto:alex@sneat.co?subject=GameTable%20setup" class="btn btn-primary">
               ${icon('mail')}<span>Email me — alex@sneat.co</span>
             </a>
-            <a href="/register" class="btn btn-secondary">
+            <a href="/app/register" class="btn btn-secondary">
               ${icon('building')}<span>Set up my venue</span>
             </a>
           </div>

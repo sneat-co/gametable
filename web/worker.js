@@ -24,6 +24,26 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
 
+    // Unified registration front door: the plain register page moved into the
+    // Angular app (served at /app/register) in the shared focused frame — see
+    // sneat-specs decision 0006. The claim-by-slug flow (?slug=...) and the
+    // checkout routes (/register/subscribe, /register/return) stay in the
+    // public web app: they are different journeys.
+    const isPlainRegisterPath =
+      p === '/register' || p === '/register/' ||
+      p === '/register-venue' || p === '/register-venue/' ||
+      p === '/venues/register' || p === '/venues/register/';
+    if (isPlainRegisterPath && !url.searchParams.has('slug')) {
+      return Response.redirect(new URL('/app/register', url.origin).toString(), 301);
+    }
+
+    // The Angular app moved from /admin to /app (it is no longer admin-only:
+    // it hosts public registration). Old links keep working.
+    if (p === '/admin' || p.startsWith('/admin/')) {
+      url.pathname = p.replace(/^\/admin/, '/app');
+      return Response.redirect(url.toString(), 301);
+    }
+
     // Handle robots.txt
     if (p === '/robots.txt') {
       return new Response(
@@ -66,28 +86,28 @@ export default {
     const res = await env.ASSETS.fetch(request);
     if (res.status !== 404) return res;
 
-    // GameTable admin (a separate Angular SPA, root-mounted at /admin — see
-    // dist/admin/, built by ../apps/gametable-app) has no static file for a
-    // deep link like /admin/venue/:id/competition. Fall back to ITS OWN
-    // index.html, not the public app's, so the mount stays a self-contained
-    // SPA. Must be checked before the public-app fallback below.
-    if (p === '/admin' || p.startsWith('/admin/')) {
-      const adminFallbackRes = await fetchAssetFollowingRedirect(
+    // The GameTable Angular SPA (root-mounted at /app — see dist/app/, built
+    // by ../apps/gametable-app) has no static file for a deep link like
+    // /app/register. Fall back to ITS OWN index.html, not the public app's, so
+    // the mount stays a self-contained SPA. Must be checked before the
+    // public-app fallback below.
+    if (p === '/app' || p.startsWith('/app/')) {
+      const appFallbackRes = await fetchAssetFollowingRedirect(
         request,
         env,
-        '/admin/index.html',
+        '/app/index.html',
         url.origin,
       );
-      if (adminFallbackRes.status === 200) {
-        return new Response(adminFallbackRes.body, {
+      if (appFallbackRes.status === 200) {
+        return new Response(appFallbackRes.body, {
           status: 200,
-          headers: adminFallbackRes.headers,
+          headers: appFallbackRes.headers,
         });
       }
       return res;
     }
 
-    // If route is a SPA deep link (e.g. /v/..., /t/..., /operator, /app), serve index.html
+    // If route is a SPA deep link (e.g. /v/..., /t/..., /operator), serve index.html
     const fallbackRes = await fetchAssetFollowingRedirect(request, env, '/index.html', url.origin);
     if (fallbackRes.status === 200) {
       return new Response(fallbackRes.body, {

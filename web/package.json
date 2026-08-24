@@ -6,9 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "build:admin": "npm --prefix .. run build:admin",
-    "copy:admin": "node scripts/copy-admin-dist.mjs",
-    "build:all": "npm run build:admin && npm run build && npm run copy:admin",
+    "build:app": "npm --prefix .. run build:app",
+    "copy:app": "node scripts/copy-app-dist.mjs",
+    "build:all": "npm run build:app && npm run build && npm run copy:app",
     "preview": "vite preview",
     "test": "vitest run",
     "deploy": "npm run build:all && wrangler deploy",

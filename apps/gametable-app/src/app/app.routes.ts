@@ -3,6 +3,17 @@ import { gametableRoutes } from '@sneat/extension-gametable';
 
 export const appRoutes: Route[] = [
   {
+    // Register a venue — the unified space-registration flow (sneat-specs
+    // decision 0006), in the shared focused frame. Served at
+    // gametable.space/app/register; the worker redirects the old /register
+    // front door here.
+    path: 'register',
+    loadComponent: () =>
+      import('./register/register-venue-page.component').then(
+        (m) => m.RegisterVenuePageComponent,
+      ),
+  },
+  {
     path: '',
     pathMatch: 'full',
     // The one real page this scaffold has. "fixture-venue" is a made-up id —

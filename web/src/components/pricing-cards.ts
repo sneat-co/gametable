@@ -40,7 +40,7 @@ export function renderPricingCardsHtml(): string {
             ${COMMUNITY_FEATURES.map((f) => `<li>${f}</li>`).join('')}
           </ul>
         </div>
-        <a href="/register" class="btn btn-secondary">Start free</a>
+        <a href="/app/register" class="btn btn-secondary">Start free</a>
       </div>
 
       <div class="pricing-card featured">
@@ -59,7 +59,7 @@ export function renderPricingCardsHtml(): string {
             <li><strong>We set your venue up in person (Limerick &amp; Dublin)</strong></li>
           </ul>
         </div>
-        <a href="/register" class="btn btn-primary">Start Business — $${MONTHLY_PRICE_USD}/month</a>
+        <a href="/app/register" class="btn btn-primary">Start Business — $${MONTHLY_PRICE_USD}/month</a>
       </div>
     </div>
   `;

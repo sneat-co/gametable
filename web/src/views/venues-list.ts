@@ -35,7 +35,7 @@ export function renderVenuesListView(): string {
             Friendly local game stores, board game cafés, wargaming clubs, and tabletop communities
             running on GameTable.space. Open any one to see what's on this week and what's free tonight.
           </p>
-          <a href="/register" class="btn btn-primary">${icon('building')}<span>List your venue</span></a>
+          <a href="/app/register" class="btn btn-primary">${icon('building')}<span>List your venue</span></a>
         </header>
 
         <div class="venue-dir-grid">
@@ -50,7 +50,7 @@ export function renderVenuesListView(): string {
             Your table layout, your game library, and a link you can paste straight into the group chat.
           </p>
           <div class="venues-cta-actions">
-            <a href="/register" class="btn btn-primary">${icon('arrow-right')}<span>Set up my venue — $${MONTHLY_PRICE_USD}/month</span></a>
+            <a href="/app/register" class="btn btn-primary">${icon('arrow-right')}<span>Set up my venue — $${MONTHLY_PRICE_USD}/month</span></a>
             <a href="mailto:alex@sneat.co?subject=GameTable%20setup" class="btn btn-secondary">${icon('mail')}<span>Ask me first</span></a>
           </div>
         </aside>
