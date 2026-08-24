@@ -3,15 +3,44 @@ import { gametableRoutes } from '@sneat/extension-gametable';
 
 export const appRoutes: Route[] = [
   {
-    // Register a venue — the unified space-registration flow (sneat-specs
-    // decision 0006), in the shared focused frame. Served at
-    // gametable.space/app/register; the worker redirects the old /register
-    // front door here.
+    // Register a venue — the unified space-registration wizard (sneat-specs
+    // decision 0006): form first, sign-in at the commit point with the
+    // visitor's data still on screen, then plan, then onboarding. Served at
+    // gametable.space/app/register/*; the worker redirects the old /register
+    // front door here. Deliberately unguarded — a sign-in wall before the
+    // form is where registrations die.
     path: 'register',
-    loadComponent: () =>
-      import('./register/register-venue-page.component').then(
-        (m) => m.RegisterVenuePageComponent,
-      ),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'start' },
+      {
+        path: 'start',
+        loadComponent: () =>
+          import('./register/register-start-page.component').then(
+            (m) => m.RegisterStartPageComponent,
+          ),
+      },
+      {
+        path: 'sign-in',
+        loadComponent: () =>
+          import('./register/register-sign-in-page.component').then(
+            (m) => m.RegisterSignInPageComponent,
+          ),
+      },
+      {
+        path: 'plan',
+        loadComponent: () =>
+          import('./register/register-plan-page.component').then(
+            (m) => m.RegisterPlanPageComponent,
+          ),
+      },
+      {
+        path: 'welcome',
+        loadComponent: () =>
+          import('./register/register-welcome-page.component').then(
+            (m) => m.RegisterWelcomePageComponent,
+          ),
+      },
+    ],
   },
   {
     path: '',
