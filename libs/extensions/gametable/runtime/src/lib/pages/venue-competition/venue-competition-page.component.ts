@@ -16,7 +16,6 @@ import {
 } from '@ionic/angular';
 import { Button } from 'primeng/button';
 import { OrganizationChart } from 'primeng/organizationchart';
-import { PrimeTemplate } from 'primeng/api';
 import type { TreeNode } from 'primeng/api';
 
 import { FIXTURE_TOURNAMENT, FIXTURE_VENUE } from '../../bracket/bracket.fixtures';
@@ -48,7 +47,6 @@ import type { TournamentRecord, VenueSummary } from '../../bracket/tournament.ty
     IonNote,
     Button,
     OrganizationChart,
-    PrimeTemplate,
   ],
   templateUrl: './venue-competition-page.component.html',
   styleUrl: './venue-competition-page.component.css',

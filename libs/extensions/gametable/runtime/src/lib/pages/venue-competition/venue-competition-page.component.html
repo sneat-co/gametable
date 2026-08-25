@@ -51,7 +51,7 @@
     </ion-card-header>
     <ion-card-content class="bracket-scroll">
       <p-organizationchart [value]="bracketRoots" selectionMode="single">
-        <ng-template let-node pTemplate="default">
+        <ng-template #node let-node>
           <div class="match-node" [class.match-node--in-progress]="!node.data.match.isComplete">
             <div class="match-node__round">{{ node.data.roundName }}</div>
             <div
