@@ -13,7 +13,7 @@ import {
   IonNote,
   IonTitle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { Button } from 'primeng/button';
 import { OrganizationChart } from 'primeng/organizationchart';
 import { PrimeTemplate } from 'primeng/api';

@@ -13,7 +13,6 @@
     "lib": ["es2022", "dom"],
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
-    "baseUrl": ".",
     "paths": {
       "@sneat/extension-gametable": [
         "./libs/extensions/gametable/runtime/src/index.ts"
