@@ -54,8 +54,7 @@
     "nx": "23.1.1",
     "prettier": "^3.9.5",
     "typescript": "6.0.3",
-    "typescript-eslint": "^8.63.0",
-    "zone.js": "0.16.2"
+    "typescript-eslint": "^8.63.0"
   },
   "nx": {
     "includedScripts": []

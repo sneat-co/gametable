@@ -181,9 +181,6 @@ importers:
       typescript-eslint:
         specifier: ^8.63.0
         version: 8.67.0(eslint@10.8.1(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
-      zone.js:
-        specifier: 0.16.2
-        version: 0.16.2
 
 packages:
 
@@ -15898,4 +15895,5 @@ snapshots:
 
   zod@4.4.3: {}
 
-  zone.js@0.16.2: {}
+  zone.js@0.16.2:
+    optional: true
