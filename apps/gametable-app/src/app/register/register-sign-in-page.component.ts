@@ -19,7 +19,7 @@ import {
   IonSpinner,
   IonTitle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import {
   loadRegistrationDraft,
   ManageableSpace,

@@ -15,13 +15,13 @@
     "deploy:dry-run": "npm run build:all && wrangler deploy --dry-run"
   },
   "devDependencies": {
-    "typescript": "^5.4.5",
+    "typescript": "6.0.3",
     "vite": "^5.2.11",
     "vitest": "^1.6.0",
     "wrangler": "^4.123.0"
   },
   "dependencies": {
-    "@ionic/core": "^8.8.18",
+    "@ionic/core": "9.0.0",
     "firebase": "^12.17.1"
   }
 }

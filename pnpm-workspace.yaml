@@ -1,9 +1,49 @@
-# Mirrors sneat-co/togethered's pnpm-workspace.yaml conventions. This workspace
-# has no @angular/fire dependency (no auth/backend wiring here), so the
-# @angular/compiler override that guards against a second @angular/core copy
-# is kept only as a defensive default should a future dependency pull it in.
+# Mirrors sneat-co/togethered's pnpm-workspace.yaml conventions: pin the whole
+# @angular/* family and the whole @sneat/* family to one version each, so a
+# transitive dependency (a future @sneat/* extension import, or @angular/fire
+# if auth/backend wiring is added later) can never resolve a second, mismatched
+# copy of @angular/core or of any @sneat/* package. This workspace does not
+# yet depend on @sneat/* directly — the pins are a defensive default kept in
+# sync with the versions actually installed here (see package.json), ready for
+# when a dependency pulls one in.
 overrides:
-  '@angular/compiler': '$@angular/core'
+  '@angular/router': 22.1.3
+  '@angular/platform-server': 22.1.3
+  '@angular/platform-browser-dynamic': 22.1.3
+  '@angular/platform-browser': 22.1.3
+  '@angular/forms': 22.1.3
+  '@angular/core': 22.1.3
+  '@angular/common': 22.1.3
+  '@angular/animations': 22.1.3
+  '@sneat/api-firebase-auth': 0.26.4
+  '@sneat/api-public': 0.26.4
+  '@sneat/api': 0.26.4
+  '@sneat/app-auth': 0.26.4
+  '@sneat/app-ionic': 0.26.4
+  '@sneat/app-public': 0.26.4
+  '@sneat/app': 0.26.4
+  '@sneat/auth-core': 0.26.4
+  '@sneat/auth-models': 0.26.4
+  '@sneat/auth-ui': 0.26.4
+  '@sneat/components': 0.26.4
+  '@sneat/core-public': 0.26.4
+  '@sneat/core': 0.26.4
+  '@sneat/data': 0.26.4
+  '@sneat/datagrid': 0.26.4
+  '@sneat/dto': 0.26.4
+  '@sneat/extension-calendarius-contract': 0.26.4
+  '@sneat/extension-calendarius-internal': 0.26.4
+  '@sneat/extension-calendarius-shared': 0.26.4
+  '@sneat/grid': 0.26.4
+  '@sneat/logging': 0.26.4
+  '@sneat/space-components': 0.26.4
+  '@sneat/space-models': 0.26.4
+  '@sneat/space-nav-ionic': 0.26.4
+  '@sneat/space-nav-router': 0.26.4
+  '@sneat/space-services': 0.26.4
+  '@sneat/ui': 0.26.4
+  '@sneat/wizard': 0.26.4
+  '@angular/compiler': 22.1.3
 # Bound workspace-member discovery to the real source packages (root + libs).
 # Without this, pnpm globs every package.json — including dist/ build copies —
 # so `pnpm install` after a build fails with ERR_PNPM_OUTDATED_LOCKFILE.
@@ -20,9 +60,6 @@ onlyBuiltDependencies:
   - lmdb
   - msgpackr-extract
   - nx
-minimumReleaseAgeExclude:
-  - '@ionic/angular@8.8.19'
-  - '@ionic/core@8.8.19'
 allowBuilds:
   # Browser bundle only — the postinstall is not needed to build; proven green
   # with both ignored (same call as sneat-club's landing).

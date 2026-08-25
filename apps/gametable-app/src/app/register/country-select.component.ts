@@ -6,7 +6,7 @@ import {
   IonLabel,
   IonList,
   IonNote,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 
 interface Country {
   id: string;
