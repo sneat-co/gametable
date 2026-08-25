@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -89,6 +90,10 @@ export class SneatRegistrationService {
     return signInWithEmailAndPassword(this.auth(), email, password);
   }
 
+  public signUpWithEmail(email: string, password: string): Promise<unknown> {
+    return createUserWithEmailAndPassword(this.auth(), email, password);
+  }
+
   public signOut(): Promise<void> {
     return signOut(this.auth());
   }
@@ -104,6 +109,44 @@ export class SneatRegistrationService {
     };
   }
 
+  private userRecordEnsured = false;
+
+  /**
+   * Creates the users/{uid} record if it does not exist yet.
+   *
+   * The full Sneat apps do this reactively after sign-in; this wizard's
+   * audience is precisely NEW accounts, whose first ever API call would
+   * otherwise be register_space — which requires the record and 500s without
+   * it. The endpoint is idempotent (create-if-missing).
+   */
+  public async ensureUserRecord(): Promise<void> {
+    if (this.userRecordEnsured) {
+      return;
+    }
+    const user = this.auth().currentUser;
+    if (!user) {
+      throw new Error('Sign in to register your venue.');
+    }
+    const request: Record<string, unknown> = {
+      email: user.email || undefined,
+      emailIsVerified: user.emailVerified,
+      authProvider: user.providerData[0]?.providerId || undefined,
+    };
+    if (user.displayName) {
+      request['names'] = { fullName: user.displayName };
+    }
+    const response = await fetch(`${SNEAT_API_BASE_URL}/v0/users/init_user_record`, {
+      method: 'POST',
+      headers: await this.headers(),
+      body: JSON.stringify(request),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => response.statusText);
+      throw new Error(`Could not prepare your account: ${response.status} ${detail}`);
+    }
+    this.userRecordEnsured = true;
+  }
+
   /**
    * Registers a venue. One call creates the Space (type `company` — staff are
    * members, players are customers — taken from GameTable's registration
@@ -111,6 +154,8 @@ export class SneatRegistrationService {
    * stores the country and claims the public slug.
    */
   public async registerVenue(request: RegisterVenueRequest): Promise<RegisteredVenue> {
+    // A brand-new account's users/{uid} record must exist first.
+    await this.ensureUserRecord();
     const response = await fetch(`${SNEAT_API_BASE_URL}/v0/spaces/register_space`, {
       method: 'POST',
       headers: await this.headers(),
@@ -143,26 +188,70 @@ export class SneatRegistrationService {
   }
 }
 
-const REQUEST_ID_KEY = 'gametable_app_registration_request_id';
-
 /**
- * The id that makes one registration attempt idempotent. Minted when the form
- * is opened and kept in sessionStorage, so a retry after a network error — or
- * a reload — resends the same id and replays the original request instead of
- * registering a second venue.
+ * The registration draft: what the visitor typed BEFORE being asked to sign
+ * in. Sign-in happens at the commit point, with the draft still on screen.
+ * Kept in sessionStorage so the draft — and its requestID, which makes a
+ * retried create replay instead of registering a second venue — survives the
+ * sign-in round trip and a reload.
  */
-export function registrationRequestId(): string {
-  const existing = sessionStorage.getItem(REQUEST_ID_KEY);
-  if (existing) {
-    return existing;
-  }
-  const requestId = `gt-venue-${globalThis.crypto.randomUUID()}`;
-  sessionStorage.setItem(REQUEST_ID_KEY, requestId);
-  return requestId;
+export interface RegistrationDraft {
+  title: string;
+  slug: string;
+  countryID: string;
+  requestID: string;
 }
 
-export function clearRegistrationRequestId(): void {
-  sessionStorage.removeItem(REQUEST_ID_KEY);
+/** What the wizard remembers once the venue exists — feeds plan/welcome. */
+export interface RegisteredResult {
+  spaceID: string;
+  title: string;
+  publicSlug?: string;
+}
+
+const DRAFT_KEY = 'gametable_registration_draft';
+const RESULT_KEY = 'gametable_registration_result';
+
+export function loadRegistrationDraft(): RegistrationDraft | undefined {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as RegistrationDraft) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveRegistrationDraft(draft: RegistrationDraft): void {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Storage disabled: the wizard still works within one navigation.
+  }
+}
+
+export function newDraftRequestID(): string {
+  return `gt-venue-${globalThis.crypto.randomUUID()}`;
+}
+
+export function clearRegistrationDraft(): void {
+  sessionStorage.removeItem(DRAFT_KEY);
+}
+
+export function loadRegisteredResult(): RegisteredResult | undefined {
+  try {
+    const raw = sessionStorage.getItem(RESULT_KEY);
+    return raw ? (JSON.parse(raw) as RegisteredResult) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveRegisteredResult(result: RegisteredResult): void {
+  try {
+    sessionStorage.setItem(RESULT_KEY, JSON.stringify(result));
+  } catch {
+    // See saveRegistrationDraft.
+  }
 }
 
 /** Turns a venue name into a candidate public slug. */
