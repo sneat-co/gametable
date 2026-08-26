@@ -1,13 +1,11 @@
 module github.com/sneat-co/gametable/backend
 
-go 1.26.0
-
-toolchain go1.27.0
+go 1.27.0
 
 require (
-	github.com/sneat-co/calendarius/backend v0.5.0
-	github.com/sneat-co/sneat-core-modules v0.65.0
-	github.com/sneat-co/sneat-go-core v0.66.0
+	github.com/sneat-co/calendarius/backend v0.6.2
+	github.com/sneat-co/sneat-core-modules v0.65.13
+	github.com/sneat-co/sneat-go-core v0.66.3
 	github.com/stretchr/testify v1.12.1
 	github.com/strongo/logus v0.4.1
 	github.com/strongo/validation v0.0.10
@@ -21,8 +19,8 @@ require (
 	github.com/dal-go/dalgo v0.66.0 // indirect
 	github.com/dal-go/record v0.1.3 // indirect
 	github.com/mschoch/smat v0.2.0 // indirect
-	github.com/sneat-co/ext-calendarius/backend v0.0.5 // indirect
-	github.com/sneat-co/ext-contactus/backend v0.1.7 // indirect
+	github.com/sneat-co/sneat-ext-contracts/calendarius v0.27.3 // indirect
+	github.com/sneat-co/sneat-ext-contracts/contactus v0.12.3 // indirect
 	github.com/strongo/analytics v0.2.5 // indirect
 	github.com/strongo/decimal v0.1.2 // indirect
 	github.com/strongo/delaying v0.2.3 // indirect
