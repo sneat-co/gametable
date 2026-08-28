@@ -4,7 +4,7 @@ import {
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { provideIonicAngular } from '@ionic/angular';
+import { provideIonicAngular } from '@ionic/angular/provide';
 import { BrandPreset, provideGametable } from '@sneat/extension-gametable';
 import { providePrimeNG } from 'primeng/config';
 

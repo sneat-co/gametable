@@ -131,6 +131,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Lint the Angular app
+        run: pnpm exec nx lint gametable-app
       - name: Build the Angular app
         run: pnpm exec nx build gametable-app --base-href=/app/
 
