@@ -90,6 +90,13 @@ func initSharedServices() {
 			// bookings rather than announcing themselves. Refusing to start is
 			// the only honest response: a host that booted anyway would hand
 			// out double bookings that nothing downstream could detect.
+			//
+			// PANIC IS ONLY SAFE WHILE THE VENUE SPEC IS COMPILED IN. The moment
+			// venue grids become data — an operator editing their hours, a venue
+			// registered at runtime — one bad row must not take down the whole
+			// sneat-go host and every other product in it. That version has to
+			// construct the adapter PER VENUE and fail soft: refuse bookings for
+			// that venue, log loudly, serve everyone else.
 			panic(fmt.Sprintf("gametable: cannot build the table booking adapter: %v", err))
 		}
 		sharedVenueBotSvc = botapp.NewFacadeVenueBotService(
