@@ -75,14 +75,23 @@ func initSharedServices() {
 		// task-8): a double booking is refused inside a Bookius transaction,
 		// not by a GameTable-local map. Favourites are GameTable's own data and
 		// stay in its preference store.
-		tableBookings = facade4gametable.NewBookiusTableBookings(
+		var err error
+		if tableBookings, err = facade4gametable.NewBookiusTableBookings(
 			facade.GetSneatDB,
 			dal4gametable.NewTableBookingTypeStoreWithProvider(facade.GetSneatDB),
 			dal4gametable.NewCustomerPreferenceRepositoryWithProvider(facade.GetSneatDB),
 			spec.Venue,
 			spec.Tables,
 			spec.Happenings,
-		)
+		); err != nil {
+			// The venue spec is compiled in, so this is a programming error,
+			// not bad user input — and the two things it catches (a slot grid
+			// that overlaps itself, a missing timezone) both silently corrupt
+			// bookings rather than announcing themselves. Refusing to start is
+			// the only honest response: a host that booted anyway would hand
+			// out double bookings that nothing downstream could detect.
+			panic(fmt.Sprintf("gametable: cannot build the table booking adapter: %v", err))
+		}
 		sharedVenueBotSvc = botapp.NewFacadeVenueBotService(
 			spec.Venue,
 			spec.Tables,

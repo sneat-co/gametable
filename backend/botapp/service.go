@@ -16,7 +16,6 @@ type VenueBotService interface {
 	GetTableAvailability(ctx context.Context, spaceID coretypes.SpaceID, tableID string, date string) (*models4gametable.TableAvailabilityView, error)
 	FindAvailableTables(ctx context.Context, spaceID coretypes.SpaceID, userID string, date string, partySize int, startTime, endTime string) ([]models4gametable.TableAssetSpec, error)
 	CreateReservation(ctx context.Context, spaceID coretypes.SpaceID, req models4gametable.CreateBookingRequest) (*models4gametable.TableBookingRecord, error)
-	GetBooking(ctx context.Context, spaceID coretypes.SpaceID, bookingID string) (*models4gametable.TableBookingRecord, error)
 	CancelReservation(ctx context.Context, spaceID coretypes.SpaceID, bookingID string, actorUserID string) error
 	GetCustomerReservations(ctx context.Context, spaceID coretypes.SpaceID, userID string) ([]models4gametable.TableBookingRecord, error)
 	GetCustomerFavourites(ctx context.Context, spaceID coretypes.SpaceID, userID string) ([]string, error)
@@ -82,15 +81,6 @@ func (s *FacadeVenueBotService) FindAvailableTables(ctx context.Context, spaceID
 
 func (s *FacadeVenueBotService) CreateReservation(ctx context.Context, spaceID coretypes.SpaceID, req models4gametable.CreateBookingRequest) (*models4gametable.TableBookingRecord, error) {
 	return s.bookings.CreateReservation(ctx, spaceID, req)
-}
-
-// GetBooking is deliberately unimplemented. It has had no caller since the
-// contract was written, and answering it honestly needs a space-scoped
-// single-booking read the adapter does not expose yet. Returning (nil, nil)
-// keeps the shape a future caller expects without inventing an authorization
-// story for a read nobody performs.
-func (s *FacadeVenueBotService) GetBooking(_ context.Context, _ coretypes.SpaceID, _ string) (*models4gametable.TableBookingRecord, error) {
-	return nil, nil
 }
 
 func (s *FacadeVenueBotService) CancelReservation(ctx context.Context, spaceID coretypes.SpaceID, bookingID string, actorUserID string) error {

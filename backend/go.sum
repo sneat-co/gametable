@@ -18,6 +18,8 @@ github.com/sneat-co/bookius/backend v0.6.1 h1:O21Sj1WTBHEShEZca7iU50fBLt3oZTxSDq
 github.com/sneat-co/bookius/backend v0.6.1/go.mod h1:BKIOYfhMgyXCPqBXX0nznMtOTrAS0NsaKlhnafzA8AM=
 github.com/sneat-co/bookius/backend v0.7.0 h1:S1p7l3Bb6Sq4/IFZoKeja84XTsdgZmDl9cwqJkfcnxo=
 github.com/sneat-co/bookius/backend v0.7.0/go.mod h1:BKIOYfhMgyXCPqBXX0nznMtOTrAS0NsaKlhnafzA8AM=
+github.com/sneat-co/bookius/backend v0.8.0 h1:gCsb4qJRVJlV0jGusjXBElrz19ODA5gKczt3/K9ZCg8=
+github.com/sneat-co/bookius/backend v0.8.0/go.mod h1:BKIOYfhMgyXCPqBXX0nznMtOTrAS0NsaKlhnafzA8AM=
 github.com/sneat-co/calendarius/backend v0.6.2 h1:MrdIDmWnkywGJYkACtuGA4AqRJPNU2XH97C22plnEyw=
 github.com/sneat-co/calendarius/backend v0.6.2/go.mod h1:nvuYFB+HHh7qy6kXM2U0aPk5cd0KWvn0fk/cj4oq+yY=
 github.com/sneat-co/sneat-core-modules v0.65.13 h1:vWRVd2pDQoyq3G2jpFCYLl+OMQlF84OacuXNLaMijPI=
