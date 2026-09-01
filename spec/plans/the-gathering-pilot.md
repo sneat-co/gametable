@@ -128,12 +128,28 @@ delivery layer depends only on it plus the `models4gametable` DTOs. That seam
 already exists, so the booking *implementation* can be replaced underneath the
 bot without the bot lane seeing it.
 
-**Therefore `botapp.VenueBotService` and the `models4gametable` DTO types are
-frozen for the fortnight.** Task 8 may delete `booking_engine.go` and
+**Therefore `botapp.VenueBotService` and the `models4gametable` DTO types were
+frozen for the fortnight.** Task 8 could delete `booking_engine.go` and
 `TableBookingRepository` and re-point `FacadeVenueBotService` at Bookius, but
-must preserve that interface and those types. Any change to either requires both
-lane owners to agree first. Without this freeze, task 8 breaks nine call sites
-in `sneat-bots/extensions/gametable` and the two lanes serialise.
+had to preserve that interface and those types. Without the freeze, task 8
+breaks nine call sites in `sneat-bots/extensions/gametable` and the two lanes
+serialise.
+
+**Freeze lifted 2026-09-01 by
+[decision 0005](../decisions/0005-venue-rsvp-and-booking-ownership.md) §7**,
+which rules that attendance is Eventius' and is deleted here rather than moved.
+Task 8 therefore removed `RSVPToReservation` and `GetBookingByInviteToken` from
+the interface, changed `NewFacadeVenueBotService`'s signature, and dropped
+`RSVPs`, `InvitationToken`, `RSVPEntry` and `RSVPStatus` from the DTOs. This is
+an exported API break, and it is safe only because `sneat-bots` pins
+`gametable/backend v0.1.0` and keeps compiling against the old tag — the break
+lands when someone bumps that pin, which is the moment those nine call sites
+must be fixed (deferred, and a founder checkpoint).
+
+> **Founder check:** decision 0005 describes this freeze as already lapsed,
+> but the fortnight it was declared for runs to **2026-09-02**. The freeze was
+> lifted one day early on the strength of 0005. Nothing broke — no consumer
+> tracks this branch — but the discrepancy is recorded rather than papered over.
 
 ### Convergence
 
