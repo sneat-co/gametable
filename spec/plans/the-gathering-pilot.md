@@ -29,8 +29,11 @@ Founder decisions this plan encodes (taken 2026-08-19):
    entity** (Entries, fixtures, progression, standings, audit) per its Approved
    *External Competition Coordination* feature. No redirect to competios.com
    during the operator flow.
-3. RSVP is ToGethered's shared game night link. GameTable does not build a
-   second RSVP.
+3. ~~RSVP is ToGethered's shared game night link.~~ **Amended 2026-09-01 by
+   [decision 0005](../decisions/0005-venue-rsvp-and-booking-ownership.md):
+   RSVP is *Eventius'*, against the Calendarius happening. ToGethered decides
+   *where and when* to go (`CastVote`, `AdvancePhase`); it does not record who
+   is coming.** GameTable still does not build a second RSVP.
 4. The booking write path is **built properly in Bookius**, not kept as a
    GameTable-owned duplicate store. This is the most expensive decision in the
    plan and it is deliberate.
@@ -258,18 +261,25 @@ Yu-Gi-Oh Thu, MTG Thu+Sun, 40k/AoS Sat, Pokémon Sat) as Calendarius recurring
 happenings through the existing `happening_create` path, and render the
 occurrences on the public portal.
 
-### Task 6: ToGethered night link minted, displayed and pasteable
+### Task 6: Eventius night link minted, displayed and pasteable
 
 **Id:** task-6
-**Repository:** sneat-co/gametable, sneat-co/togethered
+**Repository:** sneat-co/gametable, sneat-co/eventius
 **Verifies:** gaming-events-and-nights#ac:anonymous-rsvp-updates-count
 **Depends-On:** 5
 **Status:** in_progress
 
-Mint the ToGethered spot-day link for a venue occurrence and surface it on both
-the operator console (copy-to-clipboard) and the public portal. A cold visitor
-on an unrelated device must be able to draft an intent, sign in at submit, and
+**Re-pointed 2026-09-01 from ToGethered to Eventius** by
+[decision 0005](../decisions/0005-venue-rsvp-and-booking-ownership.md).
+Eventius is the RSVP engine (`RecordAttendanceRequest` against the happening),
+it works in production, and WP-1 fixed its share-link host on 2026-08-13 for
+exactly this use. ToGethered is a decision engine, not an attendance store.
+
+Mint the Eventius RSVP link for a venue occurrence and surface it on both the
+operator console (copy-to-clipboard) and the public portal. A cold visitor on
+an unrelated device must be able to answer yes/no/maybe, sign in at submit, and
 move the public aggregate — with the operator seeing the change.
+`web/src/togethered-link.ts` is replaced.
 
 ### Task 7: Booking write path in Bookius
 
@@ -292,14 +302,30 @@ silently narrow it back to a GameTable-local store.**
 **Repository:** sneat-co/gametable
 **Verifies:** table-space-management#ac:table-configuration-persists
 **Depends-On:** 7
-**Status:** blocked
+**Status:** planning
 
 Point GameTable's table reservation flow at Bookius and delete
 `backend/facade4gametable/booking_engine.go` and `TableBookingRepository`,
 resolving the contradiction with `AGENTS.md`. The Telegram bot's booking
 callbacks move to the same path.
 
-**Blocked 2026-09-01.** Bookius' generic booking surface is exactly four
+**Resolved 2026-09-01 by
+[decision 0005](../decisions/0005-venue-rsvp-and-booking-ownership.md);
+status returns to `planning` with a defined scope.** The blocker below stands
+as the record of why the original scope could not land.
+
+**Revised scope.** In Bookius: add list (by booking type + slot range, and by
+user), add cancel that releases slot capacity, and add an optional `UserID` to
+`BookingDbo`. Model each physical table as one `BookingType` with capacity 1
+per slot, so Bookius authoritatively answers "is table 3 free at 19:00". In
+GameTable: provision one BookingType per table, re-point the reservation flow,
+and delete `booking_engine.go` and `TableBookingRepository`. Attendance and
+invite tokens are **deleted, not moved** — `TableBookingRecord.RSVPs`,
+`InvitationToken`, `RSVPToReservation` and `GetBookingByInviteToken` go, and
+`botapp.VenueBotService` is unfrozen (7 non-test call sites, 3 files, all in
+`sneat-bots/extensions/gametable`).
+
+**Original blocker.** Bookius' generic booking surface is exactly four
 methods — `CreateBookingType`, `GetBookingType`, `CreateBooking`, `GetBooking`.
 Task 7 met its scope floor (capacity authority) honestly, but the frozen
 `botapp.VenueBotService` needs seven booking behaviours and Bookius has no
