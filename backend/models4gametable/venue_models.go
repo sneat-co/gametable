@@ -162,6 +162,25 @@ type VenueSpaceSpec struct {
 	OperatorUserID string   `json:"operatorUserId"`
 	OpeningHours   string   `json:"openingHours,omitempty"`
 	ActiveModules  []string `json:"activeModules"`
+	// OperatingSlots is the venue's bookable grid. Empty means the published
+	// default (DefaultOperatingSlots) — see VenueSpaceSpec.BookableSlots.
+	//
+	// It lives on the venue rather than as a package-level constant because the
+	// grid is what makes table capacity safe: Bookius keys a hold on the exact
+	// window, so only a non-overlapping grid makes "overlaps" and "contends"
+	// the same thing. A venue with different hours needs its own grid, and it
+	// must be validated (ValidateOperatingSlots) before any hold is taken
+	// against it.
+	OperatingSlots []OperatingSlot `json:"operatingSlots,omitempty"`
+}
+
+// BookableSlots returns the venue's operating grid, falling back to the
+// published default when the venue declares none.
+func (s *VenueSpaceSpec) BookableSlots() []OperatingSlot {
+	if len(s.OperatingSlots) == 0 {
+		return DefaultOperatingSlots
+	}
+	return s.OperatingSlots
 }
 
 func (s *VenueSpaceSpec) Validate() error {

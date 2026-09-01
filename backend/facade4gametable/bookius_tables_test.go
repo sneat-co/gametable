@@ -41,14 +41,18 @@ func newBookiusTablesWithDB(t *testing.T) (*BookiusTableBookings, dal.DB) {
 	db := sneatcoretesting.NewMemoryDB()
 	provider := func(context.Context) (dal.DB, error) { return db, nil }
 	spec := models4gametable.GetTheGatheringPilotSpec()
-	return NewBookiusTableBookings(
+	svc, err := NewBookiusTableBookings(
 		provider,
 		dal4gametable.NewTableBookingTypeStoreWithProvider(provider),
 		dal4gametable.NewCustomerPreferenceRepositoryWithProvider(provider),
 		spec.Venue,
 		spec.Tables,
 		spec.Happenings,
-	), db
+	)
+	if err != nil {
+		t.Fatalf("NewBookiusTableBookings: %v", err)
+	}
+	return svc, db
 }
 
 func gridRequest(tableID, date, userID, name string) models4gametable.CreateBookingRequest {
@@ -229,22 +233,24 @@ func TestCreateReservation_PartySizeSurvivesTheRoundTrip(t *testing.T) {
 	svc := newBookiusTables(t)
 	table := firstTableID(t)
 
-	req := gridRequest(table, "2026-09-08", "user-ada", "Ada")
-	req.PartySize = 6
+	// 3 rather than the helper's default 4, so a dropped field cannot pass by
+	// coincidence — and within t1's capacity, which CreateReservation enforces.
+	req := gridRequest(table, testBookableDate, "user-ada", "Ada")
+	req.PartySize = 3
 	created, err := svc.CreateReservation(ctx, testVenueSpace, req)
 	if err != nil {
 		t.Fatalf("CreateReservation: %v", err)
 	}
-	if created.PartySize != 6 {
-		t.Errorf("created.PartySize = %d, want 6", created.PartySize)
+	if created.PartySize != 3 {
+		t.Errorf("created.PartySize = %d, want 3", created.PartySize)
 	}
 
 	read, err := svc.GetCustomerReservations(ctx, testVenueSpace, "user-ada")
 	if err != nil {
 		t.Fatalf("GetCustomerReservations: %v", err)
 	}
-	if len(read) != 1 || read[0].PartySize != 6 {
-		t.Errorf("read back %+v, want one booking with PartySize 6 — the party size did not survive Bookius", read)
+	if len(read) != 1 || read[0].PartySize != 3 {
+		t.Errorf("read back %+v, want one booking with PartySize 3 — the party size did not survive Bookius", read)
 	}
 }
 

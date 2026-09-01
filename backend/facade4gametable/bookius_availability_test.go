@@ -115,7 +115,7 @@ func TestGetTableAvailability_HappeningAllocationBeatsABooking(t *testing.T) {
 
 	// Written directly through Bookius: CreateReservation would now refuse this
 	// window, and the point is precisely what happens when a hold exists anyway.
-	slotWindow, err := venueSlot(models4gametable.GetTheGatheringPilotSpec().Venue.Timezone, monday, "18:00", "21:00")
+	slotWindow, err := venueSlot(svc.location, monday, "18:00", "21:00")
 	if err != nil {
 		t.Fatalf("venueSlot: %v", err)
 	}

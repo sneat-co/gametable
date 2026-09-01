@@ -10,14 +10,16 @@ import (
 // Every operating slot the venue publishes must itself be on the grid,
 // otherwise the adapter would refuse the venue's own advertised windows.
 func TestIsOperatingSlot_AcceptsEveryPublishedSlot(t *testing.T) {
+	svc := newBookiusTables(t)
 	for _, s := range models4gametable.DefaultOperatingSlots {
-		if !isOperatingSlot(s.Start, s.End) {
+		if !svc.isOperatingSlot(s.Start, s.End) {
 			t.Errorf("published operating slot %s-%s is not recognised", s.Start, s.End)
 		}
 	}
 }
 
 func TestIsOperatingSlot_RejectsAnythingElse(t *testing.T) {
+	svc := newBookiusTables(t)
 	for _, tc := range [][2]string{
 		{"19:00", "22:00"},
 		{"18:00", "20:00"},
@@ -26,7 +28,7 @@ func TestIsOperatingSlot_RejectsAnythingElse(t *testing.T) {
 		{"18:00", "18:00"},
 		{"21:00", "18:00"},
 	} {
-		if isOperatingSlot(tc[0], tc[1]) {
+		if svc.isOperatingSlot(tc[0], tc[1]) {
 			t.Errorf("%s-%s is not an operating slot but was accepted", tc[0], tc[1])
 		}
 	}
@@ -35,27 +37,27 @@ func TestIsOperatingSlot_RejectsAnythingElse(t *testing.T) {
 // No published slot may overlap another. This is what makes exact-window
 // capacity keying in Bookius safe: if two grid slots overlapped, two holds on
 // different grid slots could still seat two parties at one table.
-func TestDefaultOperatingSlots_DoNotOverlapEachOther(t *testing.T) {
-	slots := models4gametable.DefaultOperatingSlots
-	for i := range slots {
-		for j := i + 1; j < len(slots); j++ {
-			if timesOverlap(slots[i].Start, slots[i].End, slots[j].Start, slots[j].End) {
-				t.Errorf("operating slots %s-%s and %s-%s overlap; exact-window capacity keying is unsafe",
-					slots[i].Start, slots[i].End, slots[j].Start, slots[j].End)
-			}
-		}
+func TestDefaultOperatingSlots_SatisfyTheCapacityInvariants(t *testing.T) {
+	// The same validator the adapter constructor runs, so the published grid is
+	// held to exactly the rule a runtime-registered venue is held to.
+	if err := models4gametable.ValidateOperatingSlots(models4gametable.DefaultOperatingSlots); err != nil {
+		t.Errorf("the published grid violates the capacity invariants: %v", err)
 	}
 }
 
-// A slot that ended after midnight would be invisible to the day-range read
-// (see the ListBookingsForSlotRange trap recorded in slot_grid.go), so the grid
-// must stay inside one calendar day.
-func TestDefaultOperatingSlots_DoNotCrossMidnight(t *testing.T) {
+// The grid is deliberately irregular — the closing slot is 150 minutes because
+// the venue shuts at 23:30 — so nothing may assume a uniform session length.
+func TestDefaultOperatingSlots_AreIrregularByDesign(t *testing.T) {
+	lengths := map[int]bool{}
 	for _, s := range models4gametable.DefaultOperatingSlots {
-		if s.Start >= s.End {
-			t.Errorf("operating slot %s-%s crosses midnight; the day-range availability read would not see it",
-				s.Start, s.End)
+		d := s.DurationMinutes()
+		if d <= 0 {
+			t.Fatalf("slot %s-%s has no duration", s.Start, s.End)
 		}
+		lengths[d] = true
+	}
+	if len(lengths) < 2 {
+		t.Error("the grid is uniform; a fixed-duration rule would now be expressible and this test is stale")
 	}
 }
 

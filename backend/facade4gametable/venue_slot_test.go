@@ -11,7 +11,7 @@ import (
 // year.
 func TestVenueSlot_MapsWallClockToTheVenuesInstant(t *testing.T) {
 	// Ireland is on IST (UTC+1) in September...
-	summer, err := venueSlot("Europe/Dublin", "2026-09-07", "19:00", "22:00")
+	summer, err := venueSlot(mustLoadDublin(t), "2026-09-07", "19:00", "22:00")
 	if err != nil {
 		t.Fatalf("venueSlot (summer): %v", err)
 	}
@@ -24,7 +24,7 @@ func TestVenueSlot_MapsWallClockToTheVenuesInstant(t *testing.T) {
 
 	// ...and on GMT (UTC+0) in December. A naive UTC implementation passes the
 	// first case and fails this one.
-	winter, err := venueSlot("Europe/Dublin", "2026-12-07", "19:00", "22:00")
+	winter, err := venueSlot(mustLoadDublin(t), "2026-12-07", "19:00", "22:00")
 	if err != nil {
 		t.Fatalf("venueSlot (winter): %v", err)
 	}
@@ -35,7 +35,7 @@ func TestVenueSlot_MapsWallClockToTheVenuesInstant(t *testing.T) {
 
 // A booking that runs past midnight must not end before it starts.
 func TestVenueSlot_EndPastMidnightRollsToTheNextDay(t *testing.T) {
-	s, err := venueSlot("Europe/Dublin", "2026-09-07", "22:00", "01:00")
+	s, err := venueSlot(mustLoadDublin(t), "2026-09-07", "22:00", "01:00")
 	if err != nil {
 		t.Fatalf("venueSlot: %v", err)
 	}
@@ -48,33 +48,45 @@ func TestVenueSlot_EndPastMidnightRollsToTheNextDay(t *testing.T) {
 }
 
 func TestVenueSlot_RejectsBadInput(t *testing.T) {
+	loc := mustLoadDublin(t)
 	cases := []struct {
-		name               string
-		tz, date, from, to string
+		name           string
+		date, from, to string
 	}{
-		{"unknown timezone", "Mars/Olympus", "2026-09-07", "19:00", "22:00"},
-		{"bad date", "Europe/Dublin", "07-09-2026", "19:00", "22:00"},
-		{"bad start time", "Europe/Dublin", "2026-09-07", "7pm", "22:00"},
-		{"bad end time", "Europe/Dublin", "2026-09-07", "19:00", ""},
+		{"bad date", "07-09-2026", "19:00", "22:00"},
+		{"bad start time", "2026-09-07", "7pm", "22:00"},
+		{"bad end time", "2026-09-07", "19:00", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if _, err := venueSlot(c.tz, c.date, c.from, c.to); err == nil {
-				t.Errorf("venueSlot(%q,%q,%q,%q) accepted invalid input", c.tz, c.date, c.from, c.to)
+			if _, err := venueSlot(loc, c.date, c.from, c.to); err == nil {
+				t.Errorf("venueSlot(%q,%q,%q) accepted invalid input", c.date, c.from, c.to)
 			}
 		})
 	}
+	// An unresolved location is a programming error, not a reason to guess UTC.
+	if _, err := venueSlot(nil, "2026-09-07", "19:00", "22:00"); err == nil {
+		t.Error("venueSlot accepted a nil location")
+	}
 }
 
-// An empty timezone falls back to UTC rather than failing: a venue registered
-// before the field existed should still be bookable, just without local-time
-// correctness.
-func TestVenueSlot_EmptyTimezoneFallsBackToUTC(t *testing.T) {
-	s, err := venueSlot("", "2026-09-07", "19:00", "22:00")
+func mustLoadDublin(t *testing.T) *time.Location {
+	t.Helper()
+	loc, err := loadVenueLocation("Europe/Dublin")
 	if err != nil {
-		t.Fatalf("venueSlot: %v", err)
+		t.Fatalf("loadVenueLocation: %v", err)
 	}
-	if got, want := s.Start.UTC(), time.Date(2026, 9, 7, 19, 0, 0, 0, time.UTC); !got.Equal(want) {
-		t.Errorf("start = %v, want %v", got, want)
+	return loc
+}
+
+// A venue with no timezone must fail loudly. The old code fell back to UTC,
+// which booked every table an hour out for the half of the year Ireland spends
+// on IST — a bug that looks like anything except a missing config field.
+func TestLoadVenueLocation_RefusesAMissingOrUnknownTimezone(t *testing.T) {
+	if _, err := loadVenueLocation(""); err == nil {
+		t.Error("an empty timezone was accepted")
+	}
+	if _, err := loadVenueLocation("Mars/Olympus_Mons"); err == nil {
+		t.Error("an unknown timezone was accepted")
 	}
 }

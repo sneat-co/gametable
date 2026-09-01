@@ -4,28 +4,47 @@ import (
 	"fmt"
 	"time"
 
+	// The booking surface hard-depends on real IANA zone data: every hold is a
+	// wall-clock window in the venue's timezone, and Europe/Dublin's DST swing
+	// is the difference between a table held at 19:00 and one held at 18:00.
+	// Distroless and scratch images ship no zoneinfo, and time.LoadLocation
+	// there fails at runtime rather than at build time — embedding the database
+	// makes correctness independent of what the base image happens to carry.
+	_ "time/tzdata"
+
 	"github.com/sneat-co/bookius/backend/models4bookius"
 )
+
+// loadVenueLocation resolves a venue's IANA timezone.
+//
+// An empty or unparseable timezone is an error, never a quiet fall back to
+// UTC. The old fallback meant a venue registered without a timezone booked
+// every table an hour out for the half of the year Ireland spends on IST, and
+// the symptom — bookings drifting by exactly one hour, but only in summer —
+// looks like anything except a missing config field. Failing at construction
+// turns that into one loud message at start-up.
+func loadVenueLocation(timezone string) (*time.Location, error) {
+	if timezone == "" {
+		return nil, fmt.Errorf("venue has no timezone: a table hold is a wall-clock window and cannot be placed without one")
+	}
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return nil, fmt.Errorf("venue timezone %q: %w", timezone, err)
+	}
+	return loc, nil
+}
 
 // venueSlot converts a venue's local date and wall-clock times into the
 // absolute instants Bookius reserves against.
 //
-// The venue's IANA timezone is what bridges the two representations. Using UTC
+// The venue's location is what bridges the two representations. Using UTC
 // instead would book tables an hour out for the half of the year Ireland spends
 // on IST, and the error would look like a mysterious off-by-one rather than a
 // timezone bug.
-//
-// An empty timezone falls back to UTC so a venue registered before the field
-// existed stays bookable, just without local-time correctness.
-func venueSlot(timezone, date, startTime, endTime string) (models4bookius.BookingSlot, error) {
-	loc := time.UTC
-	if timezone != "" {
-		var err error
-		if loc, err = time.LoadLocation(timezone); err != nil {
-			return models4bookius.BookingSlot{}, fmt.Errorf("venue timezone %q: %w", timezone, err)
-		}
+func venueSlot(loc *time.Location, date, startTime, endTime string) (models4bookius.BookingSlot, error) {
+	if loc == nil {
+		return models4bookius.BookingSlot{}, fmt.Errorf("venue location is not resolved")
 	}
-
 	start, err := time.ParseInLocation("2006-01-02 15:04", date+" "+startTime, loc)
 	if err != nil {
 		return models4bookius.BookingSlot{}, fmt.Errorf("slot start %q %q: %w", date, startTime, err)
@@ -39,17 +58,5 @@ func venueSlot(timezone, date, startTime, endTime string) (models4bookius.Bookin
 		end = end.AddDate(0, 0, 1)
 	}
 
-	return models4bookius.BookingSlot{Start: start, End: end, Timezone: timezone}, nil
-}
-
-// venueLocation resolves the venue's timezone, falling back to UTC.
-func (s *BookiusTableBookings) venueLocation() *time.Location {
-	if s.venue.Timezone == "" {
-		return time.UTC
-	}
-	loc, err := time.LoadLocation(s.venue.Timezone)
-	if err != nil {
-		return time.UTC
-	}
-	return loc
+	return models4bookius.BookingSlot{Start: start, End: end, Timezone: loc.String()}, nil
 }
