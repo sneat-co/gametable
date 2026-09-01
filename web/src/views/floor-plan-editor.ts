@@ -19,6 +19,7 @@ import { getVenueBySlug } from '../venue-registry.ts';
 import { resolveVenueSpaceId, type VenueSpaceResolution } from '../venue-space.ts';
 import {
   FloorPlanConflictError,
+  FloorPlanUnreadableError,
   VENUE_PLAN_HEIGHT,
   VENUE_PLAN_WIDTH,
   fetchVenueFloorPlan,
@@ -80,6 +81,10 @@ export function attachFloorPlanEditorEvents(venueSlug: string): void {
 
   let spaceId: string | null = null;
   let loadedUpdatedAt = '';
+  // False whenever what is on screen is not a faithful copy of what is stored.
+  // Save is gated on it as well as on the disabled button, because a token that
+  // matches a plan the operator never saw is how a stored layout gets erased.
+  let writable = false;
 
   const editor: PlanEditorHandle = mountPlanEditor(mount, {
     plan: emptyPlan(VENUE_PLAN_WIDTH, VENUE_PLAN_HEIGHT),
@@ -92,7 +97,7 @@ export function attachFloorPlanEditorEvents(venueSlug: string): void {
       statusOptions: TABLE_STATUS_OPTIONS,
     },
     onSave: (plan) => {
-      if (!spaceId) return;
+      if (!spaceId || !writable) return;
       editor.setSaving(true);
       void saveVenueFloorPlan(spaceId, plan, loadedUpdatedAt)
         .then((saved) => {
@@ -107,13 +112,19 @@ export function attachFloorPlanEditorEvents(venueSlug: string): void {
             editor.setConflict(true);
             return;
           }
+          if (err instanceof FloorPlanUnreadableError) {
+            writable = false;
+            editor.setAvailability(unreadable(err));
+            return;
+          }
           editor.setAvailability(unavailable(err));
         });
     },
     onReload: () => {
       if (!spaceId) return;
-      void loadInto(editor, spaceId, (updatedAt) => {
+      void loadInto(editor, spaceId, (updatedAt, canWrite) => {
         loadedUpdatedAt = updatedAt;
+        writable = canWrite;
       });
     },
   });
@@ -123,8 +134,9 @@ export function attachFloorPlanEditorEvents(venueSlug: string): void {
       const resolved = applyResolution(editor, resolution);
       if (!resolved) return undefined;
       spaceId = resolved;
-      return loadInto(editor, resolved, (updatedAt) => {
+      return loadInto(editor, resolved, (updatedAt, canWrite) => {
         loadedUpdatedAt = updatedAt;
+        writable = canWrite;
       });
     })
     .catch((err: unknown) => {
@@ -150,17 +162,47 @@ export function applyResolution(editor: PlanEditorHandle, resolution: VenueSpace
   }
 }
 
-function loadInto(editor: PlanEditorHandle, spaceId: string, remember: (updatedAt: string) => void): Promise<void> {
+function loadInto(
+  editor: PlanEditorHandle,
+  spaceId: string,
+  remember: (updatedAt: string, writable: boolean) => void,
+): Promise<void> {
   editor.setAvailability({ kind: 'loading' });
   return fetchVenueFloorPlan(spaceId)
     .then((loaded) => {
-      remember(loaded.updatedAt);
+      remember(loaded.updatedAt, true);
       editor.setPlan(loaded.plan);
       editor.setAvailability({ kind: 'ready' });
     })
     .catch((err: unknown) => {
+      // Note the empty token on BOTH failure paths. A concurrency token is only
+      // meaningful next to the plan it was read with; keeping one alongside a
+      // plan we could not read is what would let a Save overwrite a stored
+      // layout the operator was never shown.
+      remember('', false);
+      if (err instanceof FloorPlanUnreadableError) {
+        editor.setPlan(emptyPlan(VENUE_PLAN_WIDTH, VENUE_PLAN_HEIGHT));
+        editor.setAvailability(unreadable(err));
+        return;
+      }
       editor.setAvailability(unavailable(err));
     });
+}
+
+/**
+ * The venue has a stored plan and this build cannot read it.
+ *
+ * Read-only, and it says which record is involved, because the recovery is a
+ * deploy — not a retry and certainly not a Save.
+ */
+export function unreadable(err: unknown): EditorAvailability {
+  const detail = err instanceof FloorPlanUnreadableError ? err.detail : String(err);
+  return {
+    kind: 'readonly',
+    message:
+      'This venue has a stored floor plan that was written by a build this one cannot read, ' +
+      `so it is shown empty and cannot be saved over. (${detail})`,
+  };
 }
 
 /**

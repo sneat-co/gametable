@@ -11,6 +11,7 @@ import {
   parsePlan,
   serializePlan,
   toPlanJson,
+  totalTurning,
   validateConvexPolygon,
   validatePlan,
   type Plan,
@@ -83,6 +84,31 @@ describe('validateConvexPolygon', () => {
     if (!result.ok) expect(result.reason).toContain('convex');
   });
 
+  // A pentagram turns the SAME way at every vertex, so a pure sign-of-cross
+  // test calls it convex. It is self-intersecting. This is the case the
+  // turning check exists for.
+  it('rejects self-intersecting star polygons that wind the same way throughout', () => {
+    const star = (points: number, step: number): Point[] =>
+      Array.from({ length: points }, (_, i) => {
+        const angle = (2 * Math.PI * ((i * step) % points)) / points;
+        return { x: 100 * Math.cos(angle), y: 100 * Math.sin(angle) };
+      });
+
+    const pentagram = star(5, 2);
+    const result = validateConvexPolygon(pentagram);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toContain('crosses itself');
+    // The property that gives it away: it goes round twice.
+    expect(Math.abs(totalTurning(pentagram))).toBeCloseTo(4 * Math.PI, 6);
+
+    expect(isConvexPolygon(star(7, 2))).toBe(false);
+    expect(isConvexPolygon(star(7, 3))).toBe(false);
+
+    // The convex pentagon from the same points still passes.
+    expect(isConvexPolygon(star(5, 1))).toBe(true);
+    expect(Math.abs(totalTurning(star(5, 1)))).toBeCloseTo(2 * Math.PI, 6);
+  });
+
   it('rejects fewer than three points, a degenerate line, and non-finite points', () => {
     expect(validateConvexPolygon(square.slice(0, 2)).ok).toBe(false);
     expect(
@@ -151,7 +177,7 @@ describe('serialize / parse round trip', () => {
     const original = plan({
       rooms: [{ id: 'main', name: 'Main Hall' }],
       items: [
-        item({ category: 'square_4x4', status: 'available' }),
+        item({ category: 'square_4x4', status: 'available', roomId: 'main' }),
         item({
           id: 'tbl-2',
           label: 'Booth',
@@ -202,6 +228,13 @@ describe('serialize / parse round trip', () => {
     expect(parsePlan({ items: [{ id: 'a', shape: { kind: 'blob' } }] }).ok).toBe(false);
     expect(parsePlan({ items: [{ id: 'a', shape: { kind: 'rect' } }] }).ok).toBe(false);
     expect(parsePlan({ items: ['nope'] }).ok).toBe(false);
+  });
+
+  it('round-trips the zone an item stands in', () => {
+    const withRoom = plan({ rooms: [{ id: 'mezz', name: 'Mezzanine' }], items: [item({ roomId: 'mezz' })] });
+    const parsed = parsePlan(serializePlan(withRoom));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.plan.items[0].roomId).toBe('mezz');
   });
 
   it('refuses a concave outline arriving from the wire', () => {

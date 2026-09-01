@@ -15,6 +15,7 @@ import {
   tableTypeToBackend,
 } from './floor-plan-api.ts';
 import { createItemFromPreset, emptyPlan, type Plan } from '../plan-editor/index.ts';
+import { FloorPlanUnreadableError } from './floor-plan-api.ts';
 import type { Table } from '../data.ts';
 
 function venuePlan(): Plan {
@@ -54,7 +55,24 @@ describe('table-type drift', () => {
 describe('plan <-> wire', () => {
   it('round-trips a venue plan through the wire shape', () => {
     const plan = venuePlan();
-    expect(planFromWire({ ...planToWire(plan), updatedAt: 'x' })).toEqual(plan);
+    const back = planFromWire({ ...planToWire(plan), updatedAt: 'x' });
+    expect(back.ok).toBe(true);
+    if (back.ok) expect(back.plan).toEqual(plan);
+  });
+
+  it('round-trips the room a table stands in', () => {
+    const plan: Plan = {
+      ...emptyPlan(VENUE_PLAN_WIDTH, VENUE_PLAN_HEIGHT),
+      rooms: [{ id: 'mezz', name: 'Mezzanine' }],
+      items: [
+        createItemFromPreset('tbl-1', 'square', { x: 100, y: 100 }, {}, { label: 'T1' }),
+      ].map((i) => ({ ...i, roomId: 'mezz' })),
+    };
+    const wire = planToWire(plan);
+    expect(wire.placements?.[0].roomId).toBe('mezz');
+    const back = planFromWire(wire);
+    expect(back.ok).toBe(true);
+    if (back.ok) expect(back.plan.items[0].roomId).toBe('mezz');
   });
 
   it('renames items to placements, keyed by the table id that joins to assetus', () => {
@@ -96,25 +114,64 @@ describe('plan <-> wire', () => {
         },
       ],
     };
-    expect(planFromWire(planToWire(plan))).toEqual(plan);
+    const back = planFromWire(planToWire(plan));
+    expect(back.ok).toBe(true);
+    if (back.ok) expect(back.plan).toEqual(plan);
   });
 
-  it('gives an empty plan for a missing or unusable payload — never a guess', () => {
-    const blank = emptyPlan(VENUE_PLAN_WIDTH, VENUE_PLAN_HEIGHT);
-    expect(planFromWire(null)).toEqual(blank);
-    expect(planFromWire(undefined)).toEqual(blank);
-    expect(planFromWire({ schemaVersion: 1 })).toEqual(blank);
-    // A placement with no id cannot be parsed; the whole plan comes back empty
-    // rather than partly applied.
-    expect(planFromWire({ schemaVersion: 1, placements: [{ x: 0, y: 0, rotationDeg: 0, shape: { kind: 'rect' } } as never] })).toEqual(
-      blank,
-    );
+  // The silent-substitution trap. Returning an empty plan here would show the
+  // operator an empty room as though it were their layout, while the loader
+  // still held the record's REAL updatedAt — so the first Save would carry a
+  // matching token, the 409 could not fire, and a stored plan nobody saw would
+  // be destroyed. Refusing is the whole point.
+  it('REFUSES an unreadable payload rather than substituting an empty plan', () => {
+    expect(planFromWire(null).ok).toBe(false);
+    expect(planFromWire(undefined).ok).toBe(false);
+    // A placement with no id cannot be parsed.
+    expect(
+      planFromWire({
+        schemaVersion: 1,
+        placements: [{ x: 0, y: 0, rotationDeg: 0, shape: { kind: 'rect', width: 10, height: 10 } } as never],
+      }).ok,
+    ).toBe(false);
+  });
+
+  it('refuses an outline kind it does not recognise instead of rewriting it', () => {
+    const result = planFromWire({
+      schemaVersion: 1,
+      placements: [{ tableId: 'tbl-1', x: 0, y: 0, rotationDeg: 0, shape: { kind: 'hexagon' } as never }],
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toContain('hexagon');
+  });
+
+  it('refuses a rect or circle whose dimensions are missing', () => {
+    const bad = (shape: unknown) =>
+      planFromWire({ schemaVersion: 1, placements: [{ tableId: 't', x: 0, y: 0, rotationDeg: 0, shape } as never] });
+    expect(bad({ kind: 'rect' }).ok).toBe(false);
+    expect(bad({ kind: 'circle' }).ok).toBe(false);
+    expect(bad(undefined).ok).toBe(false);
+  });
+
+  // A version this build does not know is exactly the case above: refuse.
+  it('passes the STORED schema version through rather than assuming its own', () => {
+    const result = planFromWire({ schemaVersion: 99, placements: [] });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toContain('99');
+  });
+
+  it('reads an empty stored plan as an empty room', () => {
+    const result = planFromWire({ schemaVersion: 1, placements: [] });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.plan.items).toEqual([]);
   });
 
   it('fills in the venue floor extent when the record does not carry one', () => {
-    const plan = planFromWire({ schemaVersion: 1, placements: [] });
-    expect(plan.width).toBe(VENUE_PLAN_WIDTH);
-    expect(plan.height).toBe(VENUE_PLAN_HEIGHT);
+    const result = planFromWire({ schemaVersion: 1, placements: [] });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan.width).toBe(VENUE_PLAN_WIDTH);
+    expect(result.plan.height).toBe(VENUE_PLAN_HEIGHT);
   });
 });
 
@@ -198,6 +255,34 @@ describe('fetchVenueFloorPlan', () => {
     stubFetch(async () => new Response('<html>gateway</html>', { status: 200 }));
     await expect(fetchVenueFloorPlan('real-space-1')).rejects.toBeInstanceOf(FloorPlanUnavailableError);
   });
+
+  // Distinct from "unavailable" on purpose: the backend answered fine and there
+  // IS stored layout data. Retrying will not help and saving must not happen.
+  it('raises a DISTINCT error when the stored plan cannot be read', async () => {
+    stubFetch(async () =>
+      jsonResponse(200, {
+        schemaVersion: 99,
+        placements: [],
+        updatedAt: '2026-09-01T10:00:00Z',
+      }),
+    );
+    const failure = await fetchVenueFloorPlan('real-space-1').catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(FloorPlanUnreadableError);
+    expect(failure).not.toBeInstanceOf(FloorPlanUnavailableError);
+  });
+
+  it('never hands back a substituted plan paired with a live token', async () => {
+    stubFetch(async () =>
+      jsonResponse(200, {
+        schemaVersion: 1,
+        updatedAt: '2026-09-01T10:00:00Z',
+        placements: [{ tableId: 'tbl-1', x: 0, y: 0, rotationDeg: 0, shape: { kind: 'hexagon' } }],
+      }),
+    );
+    // The only way to get a token is a successful read, so an unreadable record
+    // cannot produce one at all.
+    await expect(fetchVenueFloorPlan('real-space-1')).rejects.toBeInstanceOf(FloorPlanUnreadableError);
+  });
 });
 
 describe('saveVenueFloorPlan', () => {
@@ -230,6 +315,13 @@ describe('saveVenueFloorPlan', () => {
     stubFetch(async () => jsonResponse(409, { error: { code: 'floor_plan_conflict' } }));
     await expect(saveVenueFloorPlan('real-space-1', venuePlan(), 'stale')).rejects.toBeInstanceOf(
       FloorPlanConflictError,
+    );
+  });
+
+  it('reports an unreadable save response without claiming success', async () => {
+    stubFetch(async () => new Response('<html>gateway</html>', { status: 200 }));
+    await expect(saveVenueFloorPlan('real-space-1', venuePlan(), '')).rejects.toBeInstanceOf(
+      FloorPlanUnavailableError,
     );
   });
 

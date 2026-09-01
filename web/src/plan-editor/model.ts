@@ -58,6 +58,8 @@ export interface PlanItem {
   /** Rotation about the item origin, degrees clockwise. */
   rotationDeg: number;
   seats: Seat[];
+  /** The zone this item stands in, if the plan names zones. Opaque here. */
+  roomId?: string;
   /** Host-defined classification, e.g. a table type or a room role. Opaque here. */
   category?: string;
   /** Host-defined status token used for styling, e.g. 'available'. Opaque here. */
@@ -190,9 +192,42 @@ function validateShape(shape: ShapeSpec, path: string): ValidationIssue[] {
 export type ConvexityResult = { ok: true } | { ok: false; reason: string };
 
 /**
- * Convexity by cross-product sign: walking the outline, every turn must bend
- * the same way. Collinear points (cross === 0) are tolerated; a single turn
- * the other way is rejected with a message the editor can show verbatim.
+ * Total signed turning as the outline is walked once, in radians. A simple
+ * closed polygon turns through exactly ±2π; one that winds around itself more
+ * than once turns through a multiple of that.
+ */
+export function totalTurning(vertices: Point[]): number {
+  const n = vertices.length;
+  let total = 0;
+  for (let i = 0; i < n; i += 1) {
+    const a = vertices[i];
+    const b = vertices[(i + 1) % n];
+    const c = vertices[(i + 2) % n];
+    const inX = b.x - a.x;
+    const inY = b.y - a.y;
+    const outX = c.x - b.x;
+    const outY = c.y - b.y;
+    if ((inX === 0 && inY === 0) || (outX === 0 && outY === 0)) continue;
+    total += Math.atan2(inX * outY - inY * outX, inX * outX + inY * outY);
+  }
+  return total;
+}
+
+const TURNING_TOLERANCE = 1e-6;
+
+/**
+ * Convexity in two parts, because the obvious half is not sufficient.
+ *
+ * The first part is the familiar one: walking the outline, every turn must bend
+ * the same way. Collinear points (cross === 0) are tolerated.
+ *
+ * The second part is the one a sign check alone misses. A pentagram — the
+ * five-pointed star drawn as {5/2}, every second vertex of a pentagon — turns
+ * the SAME way at every vertex, so it passes a pure sign test while being
+ * self-intersecting and emphatically not convex. It gives itself away by
+ * turning through 4π instead of 2π: it goes round twice. Requiring the total
+ * turning to be one full revolution rejects it, and every other star polygon
+ * with it.
  *
  * Convex-only is a deliberate v1 constraint, not an oversight: on a convex
  * outline the outward normal of every edge is unambiguous, which is what makes
@@ -208,6 +243,11 @@ export function validateConvexPolygon(vertices: Point[]): ConvexityResult {
     }
   }
 
+  const bendsBack: ConvexityResult = {
+    ok: false,
+    reason: 'this outline bends back on itself — v1 supports convex outlines only, so remove the last point and try again',
+  };
+
   let sign = 0;
   const n = vertices.length;
   for (let i = 0; i < n; i += 1) {
@@ -220,14 +260,18 @@ export function validateConvexPolygon(vertices: Point[]): ConvexityResult {
     if (sign === 0) {
       sign = current;
     } else if (current !== sign) {
-      return {
-        ok: false,
-        reason: 'this outline bends back on itself — v1 supports convex outlines only, so remove the last point and try again',
-      };
+      return bendsBack;
     }
   }
   if (sign === 0) {
     return { ok: false, reason: 'these points are all on one line and do not enclose an area' };
+  }
+
+  if (Math.abs(Math.abs(totalTurning(vertices)) - Math.PI * 2) > TURNING_TOLERANCE) {
+    return {
+      ok: false,
+      reason: 'this outline crosses itself — v1 supports simple convex outlines only, so remove the last point and try again',
+    };
   }
   return { ok: true };
 }
@@ -242,12 +286,20 @@ export function isConvexPolygon(vertices: Point[]): boolean {
 
 export type ParseResult = { ok: true; plan: Plan } | { ok: false; reason: string };
 
-/** Canonical JSON for the wire. Stable key order keeps diffs readable. */
+/**
+ * Canonical JSON for a plan. Stable key order keeps diffs readable.
+ *
+ * This is the NEUTRAL CORE's own serialisation, not any host's storage format.
+ * The core has no persisted schema of its own yet and no backend reads this
+ * shape: GameTable's records are `placements` keyed by `tableId`, translated in
+ * `api/floor-plan-api.ts`. Its uses are round-tripping in memory, tests, and
+ * giving a host a starting point if it wants one.
+ */
 export function serializePlan(plan: Plan): string {
   return JSON.stringify(toPlanJson(plan));
 }
 
-/** The plain object a plan serialises to — the exact backend wire shape. */
+/** The plain object `serializePlan` produces. See its note on scope. */
 export function toPlanJson(plan: Plan): Record<string, unknown> {
   return {
     schemaVersion: plan.schemaVersion,
@@ -261,6 +313,7 @@ export function toPlanJson(plan: Plan): Record<string, unknown> {
       x: item.x,
       y: item.y,
       rotationDeg: item.rotationDeg,
+      ...(item.roomId ? { roomId: item.roomId } : {}),
       ...(item.category ? { category: item.category } : {}),
       ...(item.status ? { status: item.status } : {}),
       seats: item.seats.map((seat) => ({
@@ -381,6 +434,7 @@ function parseItem(raw: unknown, index: number): ItemParse {
     y: isFiniteNumber(obj.y) ? obj.y : 0,
     rotationDeg: isFiniteNumber(obj.rotationDeg) ? obj.rotationDeg : 0,
     seats,
+    ...(typeof obj.roomId === 'string' && obj.roomId ? { roomId: obj.roomId } : {}),
     ...(typeof obj.category === 'string' && obj.category ? { category: obj.category } : {}),
     ...(typeof obj.status === 'string' && obj.status ? { status: obj.status } : {}),
   };

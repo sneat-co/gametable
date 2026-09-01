@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/dal-go/dalgo/dal"
 	"github.com/sneat-co/gametable/backend/const4gametable"
+	"github.com/sneat-co/gametable/backend/facade4gametable"
 	"github.com/sneat-co/gametable/backend/models4gametable"
 	"github.com/sneat-co/sneat-core-modules/spaceus/dbo4spaceus"
 	"github.com/sneat-co/sneat-go-core/apicore"
@@ -232,4 +235,42 @@ func TestHandleGetVenueFloorPlan_MissingSpaceIDIsBadRequest(t *testing.T) {
 	w := httptest.NewRecorder()
 	handleGetVenueFloorPlan(w, httptest.NewRequest(http.MethodGet, "/v0/gametable/floor_plan", nil))
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+}
+
+// A space that does not exist is a fact about the URL, not a bad body and not a
+// membership problem.
+func TestHandleGetVenueFloorPlan_UnknownSpaceIsNotFound(t *testing.T) {
+	ctx := newFloorPlanRouteSpace(t, floorPlanMember)
+	stubVerification(t, facade.NewContextWithUserID(ctx, floorPlanMember))
+
+	w := httptest.NewRecorder()
+	handleGetVenueFloorPlan(w, httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/no_such_venue/floor_plan", nil))
+
+	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "not_found")
+}
+
+// A 500 is the one branch whose error text has not been shaped for an audience:
+// it can carry dalgo record keys and wrapped driver messages. It is logged, not
+// returned.
+func TestFloorPlanErrors_DoNotLeakInternalDetailOnA500(t *testing.T) {
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, floorPlanURL, nil)
+
+	returnFloorPlanError(w, r, errors.New("dalgo: key /spaces/x/ext/gametable exploded at internal/driver.go:412"))
+
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	body := w.Body.String()
+	assert.Contains(t, body, "internal_error")
+	assert.NotContains(t, body, "driver.go")
+	assert.NotContains(t, body, "/spaces/x/ext/gametable")
+}
+
+// The classified branches ARE deliberate messages, and the editor needs them.
+func TestFloorPlanErrors_ExplainTheClassifiedCases(t *testing.T) {
+	w := httptest.NewRecorder()
+	returnFloorPlanError(w, httptest.NewRequest(http.MethodGet, floorPlanURL, nil),
+		fmt.Errorf("%w: stored at X, editor started from Y", facade4gametable.ErrFloorPlanConflict))
+	assert.Equal(t, http.StatusConflict, w.Code)
+	assert.Contains(t, w.Body.String(), "editor started from Y")
 }

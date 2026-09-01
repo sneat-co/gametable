@@ -1,6 +1,8 @@
 package models4gametable
 
 import (
+	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -191,4 +193,139 @@ func itoa(i int) string {
 		i /= 10
 	}
 	return digits
+}
+
+// A pentagram — every second vertex of a pentagon — turns the SAME way at every
+// vertex, so a pure sign-of-cross-product test calls it convex. It is
+// self-intersecting. This is the case that made the turning check necessary.
+func TestIsConvexOutline_RejectsSelfIntersectingStarPolygons(t *testing.T) {
+	star := func(points, step int) []PlanPoint {
+		vertices := make([]PlanPoint, 0, points)
+		for i := 0; i < points; i++ {
+			angle := 2 * math.Pi * float64((i*step)%points) / float64(points)
+			vertices = append(vertices, PlanPoint{X: 100 * math.Cos(angle), Y: 100 * math.Sin(angle)})
+		}
+		return vertices
+	}
+
+	pentagram := star(5, 2)
+	assert.False(t, IsConvexOutline(pentagram), "a {5/2} pentagram is not a convex outline")
+	// And the property that gives it away: it goes round twice.
+	assert.InDelta(t, 4*math.Pi, math.Abs(TotalTurning(pentagram)), 1e-6)
+
+	assert.False(t, IsConvexOutline(star(7, 2)), "a {7/2} star is not convex")
+	assert.False(t, IsConvexOutline(star(7, 3)), "a {7/3} star is not convex")
+
+	// The convex pentagon built from the same points still passes.
+	pentagon := star(5, 1)
+	assert.True(t, IsConvexOutline(pentagon))
+	assert.InDelta(t, 2*math.Pi, math.Abs(TotalTurning(pentagon)), 1e-6)
+}
+
+func TestPlacementShape_Validate_RejectsPentagram(t *testing.T) {
+	vertices := make([]PlanPoint, 0, 5)
+	for i := 0; i < 5; i++ {
+		angle := 2 * math.Pi * float64((i*2)%5) / 5
+		vertices = append(vertices, PlanPoint{X: 100 * math.Cos(angle), Y: 100 * math.Sin(angle)})
+	}
+	err := PlacementShape{Kind: PlacementShapePolygon, Vertices: vertices}.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "convex")
+}
+
+// A plan is drawn in a room. A coordinate of 1e300 is a malformed payload, and
+// storing it would break every renderer that later reads the record.
+func TestVenueFloorPlanDbo_Validate_RejectsOutOfRangeGeometry(t *testing.T) {
+	tests := []struct {
+		name  string
+		apply func(p *VenueFloorPlanDbo)
+	}{
+		{"placement x", func(p *VenueFloorPlanDbo) { p.Placements[0].X = 1e300 }},
+		{"placement y", func(p *VenueFloorPlanDbo) { p.Placements[0].Y = -1e300 }},
+		{"rotation", func(p *VenueFloorPlanDbo) { p.Placements[0].RotationDeg = math.Inf(1) }},
+		{"rect width", func(p *VenueFloorPlanDbo) { p.Placements[0].Shape.Width = 1e300 }},
+		{"floor extent", func(p *VenueFloorPlanDbo) { p.Width = 1e300 }},
+		{"seat position", func(p *VenueFloorPlanDbo) {
+			p.Placements[0].Seats = []SeatSpec{{ID: "s1", Kind: SeatKindChair, X: 1e300}}
+		}},
+		{"polygon vertex", func(p *VenueFloorPlanDbo) {
+			p.Placements[0].Shape = PlacementShape{Kind: PlacementShapePolygon, Vertices: []PlanPoint{
+				{X: 0, Y: 0}, {X: 1e300, Y: 0}, {X: 0, Y: 10},
+			}}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			plan := validPlan()
+			tt.apply(plan)
+			require.Error(t, plan.Validate())
+		})
+	}
+}
+
+func TestVenueFloorPlanDbo_Validate_CapsStringLengths(t *testing.T) {
+	long := strings.Repeat("x", MaxPlanLabelLength+1)
+	longID := strings.Repeat("x", MaxPlanIDLength+1)
+
+	tests := []struct {
+		name  string
+		apply func(p *VenueFloorPlanDbo)
+	}{
+		{"label", func(p *VenueFloorPlanDbo) { p.Placements[0].Label = long }},
+		{"tableId", func(p *VenueFloorPlanDbo) { p.Placements[0].TableID = longID }},
+		{"category", func(p *VenueFloorPlanDbo) { p.Placements[0].Category = longID }},
+		{"status", func(p *VenueFloorPlanDbo) { p.Placements[0].Status = longID }},
+		{"roomId", func(p *VenueFloorPlanDbo) { p.Placements[0].RoomID = longID }},
+		{"seat id", func(p *VenueFloorPlanDbo) {
+			p.Placements[0].Seats = []SeatSpec{{ID: longID, Kind: SeatKindChair}}
+		}},
+		{"room name", func(p *VenueFloorPlanDbo) { p.Rooms = []FloorPlanRoom{{ID: "main", Name: long}} }},
+		{"room id", func(p *VenueFloorPlanDbo) { p.Rooms = []FloorPlanRoom{{ID: longID, Name: "Main"}} }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			plan := validPlan()
+			tt.apply(plan)
+			require.Error(t, plan.Validate())
+		})
+	}
+}
+
+func TestVenueFloorPlanDbo_Validate_RejectsDuplicateSeatAndRoomIDs(t *testing.T) {
+	plan := validPlan()
+	plan.Placements[0].Seats = []SeatSpec{
+		{ID: "s1", Kind: SeatKindChair},
+		{ID: "s1", Kind: SeatKindChair},
+	}
+	err := plan.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "more than one seat")
+
+	plan = validPlan()
+	plan.Rooms = []FloorPlanRoom{{ID: "main", Name: "Main"}, {ID: "main", Name: "Also Main"}}
+	err = plan.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "duplicate room id")
+}
+
+// -45 and 315 are the same table. Two records that disagree only in how the
+// angle was spelled would otherwise compare as different plans.
+func TestNormalizeRotation(t *testing.T) {
+	assert.Equal(t, float64(315), NormalizeRotation(-45))
+	assert.Equal(t, float64(0), NormalizeRotation(360))
+	assert.Equal(t, float64(90), NormalizeRotation(450))
+	assert.Equal(t, float64(45), NormalizeRotation(45))
+	assert.Equal(t, float64(0), NormalizeRotation(math.NaN()))
+	assert.Equal(t, float64(0), NormalizeRotation(math.Inf(-1)))
+}
+
+func TestSaveFloorPlanRequest_ToDbo_NormalizesRotation(t *testing.T) {
+	request := SaveFloorPlanRequest{
+		SchemaVersion: FloorPlanSchemaVersion,
+		Placements:    []TablePlacement{{TableID: "tbl-1", Shape: rectShape(), RotationDeg: -45}},
+	}
+	dbo := request.ToDbo("u1", "t")
+	assert.Equal(t, float64(315), dbo.Placements[0].RotationDeg)
+	// The caller's own slice is left alone.
+	assert.Equal(t, float64(-45), request.Placements[0].RotationDeg)
 }

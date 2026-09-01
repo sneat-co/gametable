@@ -5,6 +5,7 @@ import {
   clampToPlan,
   directionDegrees,
   distance,
+  allocateSeatsToEdges,
   layoutBenchesPerEdge,
   layoutSeats,
   normalizeDegrees,
@@ -44,10 +45,14 @@ describe('outlinePoints', () => {
     points.forEach((p) => near(Math.hypot(p.x, p.y), 50, 1e-9));
   });
 
-  it('starts a circle at the top, so a single seat lands at 12 o’clock', () => {
-    const [first] = outlinePoints({ kind: 'circle', diameter: 100 }, 8);
-    near(first.x, 0, 1e-9);
-    near(first.y, -50, 1e-9);
+  it('centres the first EDGE at 12 o’clock, which is where a lone seat goes', () => {
+    // Seats sit at edge midpoints, so putting a VERTEX at 12 o'clock would
+    // leave a one-seater half a segment off centre. The first edge straddles
+    // the top instead.
+    const points = outlinePoints({ kind: 'circle', diameter: 100 }, 8);
+    const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
+    near(midpoint.x, 0, 1e-9);
+    expect(midpoint.y).toBeLessThan(0);
   });
 
   it('passes a custom polygon through unchanged', () => {
@@ -182,6 +187,47 @@ describe('layoutSeats', () => {
     expect(seats.map((s) => s.id)).toEqual(['t1-seat-1', 't1-seat-2', 't1-seat-3', 't1-seat-4']);
   });
 
+  // The regression that motivated allocating seats to EDGES rather than walking
+  // one ruler around the perimeter. The old rule put ((i+0.5)/n)*P at 0.5*P for
+  // a one-seater — exactly a corner of a square — and at 0.25*P and 0.75*P for
+  // a two-seater, which is a chair on each of two opposite CORNERS.
+  it('seats a one-seater square on an edge, never on a corner', () => {
+    const outline = outlinePoints({ kind: 'rect', width: 100, height: 100 });
+    const [seat] = layoutSeats(outline, 1, 'chair', { offset: 0 });
+    const corners = outline.map((c) => Math.hypot(seat.x - c.x, seat.y - c.y));
+    expect(Math.min(...corners)).toBeGreaterThan(1);
+    // It lands on an edge midpoint: one coordinate centred, the other on a side.
+    expect(Math.min(Math.abs(seat.x), Math.abs(seat.y))).toBeCloseTo(0, 9);
+    expect(Math.max(Math.abs(seat.x), Math.abs(seat.y))).toBeCloseTo(50, 9);
+  });
+
+  it('seats a two-seater square on OPPOSITE edges, not opposite corners', () => {
+    const outline = outlinePoints({ kind: 'rect', width: 100, height: 100 });
+    const seats = layoutSeats(outline, 2, 'chair', { offset: 0 });
+    expect(seats).toHaveLength(2);
+    seats.forEach((seat) => {
+      const corners = outline.map((c) => Math.hypot(seat.x - c.x, seat.y - c.y));
+      expect(Math.min(...corners)).toBeGreaterThan(1);
+    });
+    // Opposite: the two anchors are a full table apart, and their normals face
+    // in opposite directions.
+    near(Math.hypot(seats[0].x - seats[1].x, seats[0].y - seats[1].y), 100, 1e-9);
+    expect(Math.abs(seats[0].facingDeg - seats[1].facingDeg)).toBe(180);
+  });
+
+  it('seats a three-seater square on three different edges', () => {
+    const seats = layoutSeats(outlinePoints({ kind: 'rect', width: 100, height: 100 }), 3, 'chair', { offset: 0 });
+    expect(new Set(seats.map((s) => s.facingDeg)).size).toBe(3);
+  });
+
+  it('seats a one-seater round table at 12 o’clock', () => {
+    const outline = outlinePoints({ kind: 'circle', diameter: 100 });
+    const [seat] = layoutSeats(outline, 1, 'chair', { offset: 10 });
+    near(seat.x, 0, 1e-9);
+    expect(seat.y).toBeLessThan(-50);
+    expect(seat.facingDeg).toBe(270);
+  });
+
   it('gives long sides more seats than short ones, by arc length', () => {
     const outline = outlinePoints({ kind: 'rect', width: 200, height: 100 });
     const seats = layoutSeats(outline, 6, 'chair', { offset: 0 });
@@ -313,5 +359,58 @@ describe('clampToPlan', () => {
   it('keeps a point inside the floor', () => {
     expect(clampToPlan({ x: -10, y: 900 }, 1200, 800)).toEqual({ x: 0, y: 800 });
     expect(clampToPlan({ x: 600, y: 400 }, 1200, 800)).toEqual({ x: 600, y: 400 });
+  });
+});
+
+describe('allocateSeatsToEdges', () => {
+  const square = () => outlineEdges(outlinePoints({ kind: 'rect', width: 100, height: 100 }));
+  const wideRect = () => outlineEdges(outlinePoints({ kind: 'rect', width: 200, height: 100 }));
+
+  it('gives each edge its proportional share when it divides evenly', () => {
+    expect(allocateSeatsToEdges(square(), 4)).toEqual([1, 1, 1, 1]);
+    expect(allocateSeatsToEdges(wideRect(), 6)).toEqual([2, 1, 2, 1]);
+    expect(allocateSeatsToEdges(square(), 8)).toEqual([2, 2, 2, 2]);
+  });
+
+  // Taking the first N of a tie would cluster two chairs on adjacent sides of a
+  // square; spreading them through the tied group puts them opposite.
+  it('spreads a tie around the outline instead of clustering it', () => {
+    expect(allocateSeatsToEdges(square(), 1)).toEqual([1, 0, 0, 0]);
+    expect(allocateSeatsToEdges(square(), 2)).toEqual([1, 0, 1, 0]);
+    expect(allocateSeatsToEdges(square(), 3)).toEqual([1, 1, 1, 0]);
+  });
+
+  it('hands leftovers out by largest remainder', () => {
+    // 200/100/200/100 and five seats: exact shares are 1.67/0.83/1.67/0.83, so
+    // the long sides take a whole seat each and the three left over go to the
+    // biggest fractions — which are the SHORT sides' 0.83, ahead of the long
+    // sides' 0.67. Every side ends up seated.
+    expect(allocateSeatsToEdges(wideRect(), 5)).toEqual([2, 1, 1, 1]);
+  });
+
+  it('always allocates exactly the number of seats asked for', () => {
+    for (let n = 0; n <= 40; n += 1) {
+      const total = allocateSeatsToEdges(wideRect(), n).reduce((a, b) => a + b, 0);
+      expect(total).toBe(n);
+    }
+  });
+
+  it('never allocates a seat to a zero-length edge', () => {
+    const degenerate = outlineEdges([
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 50, y: 80 },
+    ]);
+    const counts = allocateSeatsToEdges(degenerate, 6);
+    degenerate.forEach((edge, i) => {
+      if (edge.length === 0) expect(counts[i]).toBe(0);
+    });
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(6);
+  });
+
+  it('handles a degenerate request', () => {
+    expect(allocateSeatsToEdges(square(), 0)).toEqual([0, 0, 0, 0]);
+    expect(allocateSeatsToEdges([], 4)).toEqual([]);
   });
 });

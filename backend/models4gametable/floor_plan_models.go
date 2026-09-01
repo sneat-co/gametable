@@ -2,6 +2,7 @@ package models4gametable
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -34,12 +35,48 @@ const (
 	MaxFloorPlanRooms      = 64
 )
 
+// MaxPlanCoordinate bounds every stored coordinate and dimension.
+//
+// A plan is drawn in a room, so a coordinate of 1e300 is not a big venue, it is
+// a malformed or hostile payload. Without a bound it would be stored happily
+// and then break every renderer that later reads the record — an SVG viewBox
+// cannot survive it, and neither can the numbers derived from it.
+const MaxPlanCoordinate = 1e6
+
+// String caps. Long enough for any real label, short enough that a stored plan
+// cannot be used as free-form blob storage on the venue's Space record.
+const (
+	MaxPlanIDLength    = 64
+	MaxPlanLabelLength = 100
+)
+
 // PlanPoint is a point in plan units. Placement outlines are expressed in
 // ITEM-LOCAL coordinates around the placement origin, so the stored geometry
 // never has a rotation baked into it.
 type PlanPoint struct {
 	X float64 `json:"x" firestore:"x"`
 	Y float64 `json:"y" firestore:"y"`
+}
+
+// Validate checks the point is a real, in-range coordinate.
+func (v PlanPoint) Validate() error {
+	if !isPlanCoordinate(v.X) || !isPlanCoordinate(v.Y) {
+		return validation.NewErrBadRequestFieldValue("vertices",
+			fmt.Sprintf("every coordinate must be a finite number within +/-%g", MaxPlanCoordinate))
+	}
+	return nil
+}
+
+func isPlanCoordinate(value float64) bool {
+	return !math.IsNaN(value) && !math.IsInf(value, 0) && math.Abs(value) <= MaxPlanCoordinate
+}
+
+func checkLength(field, value string, max int) error {
+	if len(value) > max {
+		return validation.NewErrBadRequestFieldValue(field,
+			fmt.Sprintf("must be at most %d characters, got %d", max, len(value)))
+	}
+	return nil
 }
 
 // PlacementShapeKind enumerates the outline forms a placement may take.
@@ -75,9 +112,17 @@ func (v PlacementShape) Validate() error {
 		if v.Width <= 0 || v.Height <= 0 {
 			return validation.NewErrBadRequestFieldValue("shape", "rect requires positive width and height")
 		}
+		if !isPlanCoordinate(v.Width) || !isPlanCoordinate(v.Height) {
+			return validation.NewErrBadRequestFieldValue("shape",
+				fmt.Sprintf("rect width and height must be within +/-%g", MaxPlanCoordinate))
+		}
 	case PlacementShapeCircle:
 		if v.Diameter <= 0 {
 			return validation.NewErrBadRequestFieldValue("shape", "circle requires a positive diameter")
+		}
+		if !isPlanCoordinate(v.Diameter) {
+			return validation.NewErrBadRequestFieldValue("shape",
+				fmt.Sprintf("circle diameter must be within +/-%g", MaxPlanCoordinate))
 		}
 	case PlacementShapePolygon:
 		if len(v.Vertices) < 3 {
@@ -87,8 +132,14 @@ func (v PlacementShape) Validate() error {
 			return validation.NewErrBadRequestFieldValue("shape",
 				fmt.Sprintf("a custom outline may hold at most %d vertices, got %d", MaxOutlineVertices, len(v.Vertices)))
 		}
+		for _, vertex := range v.Vertices {
+			if err := vertex.Validate(); err != nil {
+				return err
+			}
+		}
 		if !IsConvexOutline(v.Vertices) {
-			return validation.NewErrBadRequestFieldValue("shape", "a custom outline must be convex")
+			return validation.NewErrBadRequestFieldValue("shape",
+				"a custom outline must be convex and must not cross itself")
 		}
 	case "":
 		return validation.NewErrRequestIsMissingRequiredField("shape.kind")
@@ -98,9 +149,46 @@ func (v PlacementShape) Validate() error {
 	return nil
 }
 
-// IsConvexOutline reports whether the vertices wind consistently — every turn
-// bending the same way. Collinear points are tolerated; one turn the other way
-// is not.
+// TotalTurning is the total signed turning, in radians, of one walk around the
+// outline. A simple closed polygon turns through exactly +/-2*Pi; one that winds
+// around itself turns through a multiple of that.
+func TotalTurning(vertices []PlanPoint) float64 {
+	n := len(vertices)
+	total := 0.0
+	for i := 0; i < n; i++ {
+		a := vertices[i]
+		b := vertices[(i+1)%n]
+		c := vertices[(i+2)%n]
+		inX, inY := b.X-a.X, b.Y-a.Y
+		outX, outY := c.X-b.X, c.Y-b.Y
+		if (inX == 0 && inY == 0) || (outX == 0 && outY == 0) {
+			continue
+		}
+		total += math.Atan2(inX*outY-inY*outX, inX*outX+inY*outY)
+	}
+	return total
+}
+
+// turningTolerance separates one revolution from two. The gap it discriminates
+// is 2*Pi wide, so the exact value only has to absorb floating-point drift.
+const turningTolerance = 1e-6
+
+// IsConvexOutline reports whether the vertices form a simple convex outline.
+//
+// Two checks, because the obvious one is not sufficient. The first is the
+// familiar consistent-winding test: every turn must bend the same way, with
+// collinear points tolerated.
+//
+// The second catches what winding alone cannot. A pentagram — the five-pointed
+// star drawn as {5/2}, every second vertex of a pentagon — turns the SAME way
+// at every vertex, so it passes a pure sign test while being self-intersecting
+// and about as far from convex as a closed path gets. It gives itself away by
+// turning through 4*Pi rather than 2*Pi: it goes round twice. Requiring one
+// full revolution rejects it and every other star polygon with it.
+//
+// This matters on the server specifically because the outline arrives in a
+// client-supplied request body, so the browser's identical check is a courtesy
+// and this one is the guarantee.
 func IsConvexOutline(vertices []PlanPoint) bool {
 	n := len(vertices)
 	if n < 3 {
@@ -125,7 +213,10 @@ func IsConvexOutline(vertices []PlanPoint) bool {
 			return false
 		}
 	}
-	return sign != 0
+	if sign == 0 {
+		return false
+	}
+	return math.Abs(math.Abs(TotalTurning(vertices))-2*math.Pi) <= turningTolerance
 }
 
 // SeatKind is a chair (one person) or a bench (several sharing a run of edge).
@@ -155,6 +246,13 @@ type SeatSpec struct {
 func (v SeatSpec) Validate() error {
 	if strings.TrimSpace(v.ID) == "" {
 		return validation.NewErrRequestIsMissingRequiredField("seats[].id")
+	}
+	if err := checkLength("seats[].id", v.ID, MaxPlanIDLength); err != nil {
+		return err
+	}
+	if !isPlanCoordinate(v.X) || !isPlanCoordinate(v.Y) || !isPlanCoordinate(v.FacingDeg) || !isPlanCoordinate(v.Length) {
+		return validation.NewErrBadRequestFieldValue("seats[]",
+			fmt.Sprintf("seat geometry must be finite and within +/-%g", MaxPlanCoordinate))
 	}
 	switch v.Kind {
 	case SeatKindChair, SeatKindBench:
@@ -190,6 +288,29 @@ func (v TablePlacement) Validate() error {
 	if strings.TrimSpace(v.TableID) == "" {
 		return validation.NewErrRequestIsMissingRequiredField("placements[].tableId")
 	}
+	if err := checkLength("placements[].tableId", v.TableID, MaxPlanIDLength); err != nil {
+		return err
+	}
+	if err := checkLength("placements[].label", v.Label, MaxPlanLabelLength); err != nil {
+		return err
+	}
+	if err := checkLength("placements[].category", v.Category, MaxPlanIDLength); err != nil {
+		return err
+	}
+	if err := checkLength("placements[].status", v.Status, MaxPlanIDLength); err != nil {
+		return err
+	}
+	if err := checkLength("placements[].roomId", v.RoomID, MaxPlanIDLength); err != nil {
+		return err
+	}
+	if !isPlanCoordinate(v.X) || !isPlanCoordinate(v.Y) {
+		return validation.NewErrBadRequestFieldValue("placements[]",
+			fmt.Sprintf("placement %s must sit within +/-%g", v.TableID, MaxPlanCoordinate))
+	}
+	if !isPlanCoordinate(v.RotationDeg) {
+		return validation.NewErrBadRequestFieldValue("placements[].rotationDeg",
+			fmt.Sprintf("placement %s has a rotation that is not a finite number", v.TableID))
+	}
 	if err := v.Shape.Validate(); err != nil {
 		return fmt.Errorf("placement %s: %w", v.TableID, err)
 	}
@@ -197,12 +318,32 @@ func (v TablePlacement) Validate() error {
 		return validation.NewErrBadRequestFieldValue("placements[].seats",
 			fmt.Sprintf("a placement may hold at most %d seats, got %d", MaxSeatsPerPlacement, len(v.Seats)))
 	}
+	seenSeats := make(map[string]bool, len(v.Seats))
 	for _, seat := range v.Seats {
 		if err := seat.Validate(); err != nil {
 			return fmt.Errorf("placement %s: %w", v.TableID, err)
 		}
+		if seenSeats[seat.ID] {
+			return validation.NewErrBadRequestFieldValue("placements[].seats",
+				fmt.Sprintf("placement %s has more than one seat with id %s", v.TableID, seat.ID))
+		}
+		seenSeats[seat.ID] = true
 	}
 	return nil
+}
+
+// NormalizeRotation folds a rotation into [0, 360) so the stored value is
+// canonical: -45 and 315 are the same table, and two records that disagree only
+// in how the angle was spelled would compare as different plans.
+func NormalizeRotation(deg float64) float64 {
+	if math.IsNaN(deg) || math.IsInf(deg, 0) {
+		return 0
+	}
+	wrapped := math.Mod(deg, 360)
+	if wrapped < 0 {
+		wrapped += 360
+	}
+	return wrapped
 }
 
 // FloorPlanRoom is a named zone of the venue — "Main Hall", "The Dungeon".
@@ -217,7 +358,10 @@ func (v FloorPlanRoom) Validate() error {
 	if strings.TrimSpace(v.ID) == "" {
 		return validation.NewErrRequestIsMissingRequiredField("rooms[].id")
 	}
-	return nil
+	if err := checkLength("rooms[].id", v.ID, MaxPlanIDLength); err != nil {
+		return err
+	}
+	return checkLength("rooms[].name", v.Name, MaxPlanLabelLength)
 }
 
 // VenueFloorPlanDbo is the GameTable space-module record, stored at
@@ -247,6 +391,10 @@ func (v *VenueFloorPlanDbo) Validate() error {
 		return validation.NewErrBadRequestFieldValue("schemaVersion",
 			fmt.Sprintf("unsupported floor plan schemaVersion %d, this build stores %d", v.SchemaVersion, FloorPlanSchemaVersion))
 	}
+	if !isPlanCoordinate(v.Width) || !isPlanCoordinate(v.Height) {
+		return validation.NewErrBadRequestFieldValue("width/height",
+			fmt.Sprintf("the floor extent must be finite and within +/-%g", MaxPlanCoordinate))
+	}
 	if len(v.Placements) > MaxFloorPlanPlacements {
 		return validation.NewErrBadRequestFieldValue("placements",
 			fmt.Sprintf("a floor plan may hold at most %d placements, got %d", MaxFloorPlanPlacements, len(v.Placements)))
@@ -266,10 +414,16 @@ func (v *VenueFloorPlanDbo) Validate() error {
 		}
 		seen[placement.TableID] = true
 	}
+	seenRooms := make(map[string]bool, len(v.Rooms))
 	for _, room := range v.Rooms {
 		if err := room.Validate(); err != nil {
 			return err
 		}
+		if seenRooms[room.ID] {
+			return validation.NewErrBadRequestFieldValue("rooms",
+				fmt.Sprintf("duplicate room id %s", room.ID))
+		}
+		seenRooms[room.ID] = true
 	}
 	return nil
 }
@@ -302,12 +456,17 @@ func (r *SaveFloorPlanRequest) Validate() error {
 // when. The caller supplies both — nothing in the request body is trusted to
 // say who the operator is.
 func (r *SaveFloorPlanRequest) ToDbo(userID string, updatedAt string) *VenueFloorPlanDbo {
+	placements := make([]TablePlacement, len(r.Placements))
+	copy(placements, r.Placements)
+	for i := range placements {
+		placements[i].RotationDeg = NormalizeRotation(placements[i].RotationDeg)
+	}
 	return &VenueFloorPlanDbo{
 		SchemaVersion: r.SchemaVersion,
 		Width:         r.Width,
 		Height:        r.Height,
 		Rooms:         r.Rooms,
-		Placements:    r.Placements,
+		Placements:    placements,
 		UpdatedAt:     updatedAt,
 		UpdatedBy:     userID,
 	}

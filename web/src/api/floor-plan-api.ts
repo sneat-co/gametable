@@ -18,7 +18,6 @@ import { getSneatIdToken } from '../auth.ts';
 import type { Table } from '../data.ts';
 import {
   PLAN_SCHEMA_VERSION,
-  emptyPlan,
   parsePlan,
   type Plan,
   type PlanItem,
@@ -136,6 +135,7 @@ export function planToWire(plan: Plan): Omit<WireFloorPlan, 'updatedAt' | 'updat
       x: item.x,
       y: item.y,
       rotationDeg: item.rotationDeg,
+      ...(item.roomId ? { roomId: item.roomId } : {}),
       shape: shapeToWire(item.shape),
       seats: item.seats.map((seat) => ({
         id: seat.id,
@@ -151,31 +151,56 @@ export function planToWire(plan: Plan): Omit<WireFloorPlan, 'updatedAt' | 'updat
   };
 }
 
+export type PlanFromWireResult = { ok: true; plan: Plan } | { ok: false; reason: string };
+
 /**
- * Wire → plan. Anything the payload cannot support comes back as an EMPTY
- * plan, which renders an empty room — never a guess and never a fallback to
- * some other venue's tables.
+ * Wire → plan, and it REFUSES rather than substitutes.
+ *
+ * Returning an empty plan for an unreadable record would be the worst possible
+ * failure mode here, and it is not obvious why until you follow it through: the
+ * operator would be shown an empty room as though it were their layout, while
+ * the loader still held the record's real `updatedAt`. The first Save would
+ * then carry a MATCHING concurrency token, so the 409 could not fire, and an
+ * empty plan would destructively overwrite a stored one nobody could see.
+ * Silent data loss, on the honest-looking path.
+ *
+ * So an unreadable payload is an error, the caller renders a non-writable
+ * state, and no substituted plan is ever paired with a live token.
  */
-export function planFromWire(wire: WireFloorPlan | null | undefined): Plan {
-  if (!wire) return emptyPlan(VENUE_PLAN_WIDTH, VENUE_PLAN_HEIGHT);
-  const parsed = parsePlan({
-    schemaVersion: PLAN_SCHEMA_VERSION,
-    width: wire.width || VENUE_PLAN_WIDTH,
-    height: wire.height || VENUE_PLAN_HEIGHT,
-    ...(wire.rooms ? { rooms: wire.rooms } : {}),
-    items: (wire.placements ?? []).map((placement) => ({
+export function planFromWire(wire: WireFloorPlan | null | undefined): PlanFromWireResult {
+  if (!wire) return { ok: false, reason: 'the response carried no floor plan' };
+
+  const items = [];
+  for (const placement of wire.placements ?? []) {
+    const shape = shapeFromWire(placement.shape);
+    if (!shape.ok) {
+      return { ok: false, reason: `placement ${placement.tableId || '(unnamed)'}: ${shape.reason}` };
+    }
+    items.push({
       id: placement.tableId,
       label: placement.label || placement.tableId,
-      shape: shapeFromWire(placement.shape),
+      shape: shape.shape,
       x: placement.x,
       y: placement.y,
       rotationDeg: placement.rotationDeg,
       seats: placement.seats ?? [],
+      ...(placement.roomId ? { roomId: placement.roomId } : {}),
       ...(placement.category ? { category: placement.category } : {}),
       ...(placement.status ? { status: placement.status } : {}),
-    })),
+    });
+  }
+
+  // The stored version is passed through rather than assumed: parsePlan is what
+  // decides whether this build can read it, and it can then say so precisely.
+  const parsed = parsePlan({
+    schemaVersion: wire.schemaVersion ?? PLAN_SCHEMA_VERSION,
+    width: wire.width || VENUE_PLAN_WIDTH,
+    height: wire.height || VENUE_PLAN_HEIGHT,
+    ...(wire.rooms ? { rooms: wire.rooms } : {}),
+    items,
   });
-  return parsed.ok ? parsed.plan : emptyPlan(VENUE_PLAN_WIDTH, VENUE_PLAN_HEIGHT);
+  if (!parsed.ok) return { ok: false, reason: parsed.reason };
+  return { ok: true, plan: parsed.plan };
 }
 
 function shapeToWire(shape: ShapeSpec): WireShape {
@@ -189,16 +214,37 @@ function shapeToWire(shape: ShapeSpec): WireShape {
   }
 }
 
-function shapeFromWire(shape: WireShape | undefined): ShapeSpec {
-  if (!shape) return { kind: 'rect', width: 120, height: 120 };
+type ShapeFromWireResult = { ok: true; shape: ShapeSpec } | { ok: false; reason: string };
+
+/**
+ * Wire → outline, refusing anything it does not recognise.
+ *
+ * The tempting `default:` branch that turns an unknown shape into a 120x120
+ * rectangle is a silent rewrite of somebody's saved furniture. If a later build
+ * adds an outline kind this one has never heard of, the honest answer is "this
+ * build cannot read that plan", not a room full of substituted squares.
+ */
+function shapeFromWire(shape: WireShape | undefined): ShapeFromWireResult {
+  if (!shape) return { ok: false, reason: 'the placement has no shape' };
   switch (shape.kind) {
+    case 'rect':
+      if (!isPositive(shape.width) || !isPositive(shape.height)) {
+        return { ok: false, reason: 'a rect outline needs a positive width and height' };
+      }
+      return { ok: true, shape: { kind: 'rect', width: shape.width, height: shape.height } };
     case 'circle':
-      return { kind: 'circle', diameter: shape.diameter ?? 130 };
+      if (!isPositive(shape.diameter)) return { ok: false, reason: 'a circle outline needs a positive diameter' };
+      return { ok: true, shape: { kind: 'circle', diameter: shape.diameter } };
     case 'polygon':
-      return { kind: 'polygon', vertices: shape.vertices ?? [] };
+      if (!Array.isArray(shape.vertices)) return { ok: false, reason: 'a custom outline needs its vertices' };
+      return { ok: true, shape: { kind: 'polygon', vertices: shape.vertices } };
     default:
-      return { kind: 'rect', width: shape.width ?? 120, height: shape.height ?? 120 };
+      return { ok: false, reason: `unknown outline kind "${String(shape.kind)}"` };
   }
+}
+
+function isPositive(value: number | undefined): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
 /**
@@ -269,6 +315,22 @@ export class FloorPlanConflictError extends Error {
   }
 }
 
+/**
+ * The venue HAS a stored plan and this build cannot read it.
+ *
+ * Deliberately NOT a FloorPlanUnavailableError. "Unreachable" invites a retry
+ * and lets the editor stay writable; this is the opposite situation — the
+ * backend answered perfectly well, there is real layout data in the record, and
+ * writing over it with whatever this build managed to salvage is exactly the
+ * thing that must not happen. The caller renders a non-writable state.
+ */
+export class FloorPlanUnreadableError extends Error {
+  constructor(readonly detail: string) {
+    super('The stored floor plan was written by a build this one cannot read');
+    this.name = 'FloorPlanUnreadableError';
+  }
+}
+
 function floorPlanUrl(spaceId: string): string {
   return `${getSneatApiBaseUrl()}/v0/gametable/spaces/${encodeURIComponent(spaceId)}/floor_plan`;
 }
@@ -297,8 +359,10 @@ export async function fetchVenueFloorPlan(spaceId: string): Promise<LoadedFloorP
   } catch (err) {
     throw new FloorPlanUnavailableError(err instanceof Error ? err.message : String(err));
   }
+  const parsed = planFromWire(wire);
+  if (!parsed.ok) throw new FloorPlanUnreadableError(parsed.reason);
   return {
-    plan: planFromWire(wire),
+    plan: parsed.plan,
     updatedAt: wire.updatedAt ?? '',
     updatedBy: wire.updatedBy ?? '',
   };
@@ -322,6 +386,13 @@ export async function saveVenueFloorPlan(
   }
   if (response.status === 409) throw new FloorPlanConflictError();
   if (!response.ok) throw new FloorPlanUnavailableError(`HTTP ${response.status}`);
-  const wire = (await response.json()) as WireFloorPlan;
-  return { plan: planFromWire(wire), updatedAt: wire.updatedAt ?? '', updatedBy: wire.updatedBy ?? '' };
+  let wire: WireFloorPlan;
+  try {
+    wire = (await response.json()) as WireFloorPlan;
+  } catch (err) {
+    throw new FloorPlanUnavailableError(err instanceof Error ? err.message : String(err));
+  }
+  const parsed = planFromWire(wire);
+  if (!parsed.ok) throw new FloorPlanUnreadableError(parsed.reason);
+  return { plan: parsed.plan, updatedAt: wire.updatedAt ?? '', updatedBy: wire.updatedBy ?? '' };
 }
