@@ -24,22 +24,14 @@ type GameAssetWriter interface {
 	WriteGameAsset(ctx context.Context, spaceID coretypes.SpaceID, game models4gametable.GameAssetSpec) error
 }
 
-// TableBookingRepository defines persistence for venue table bookings and customer preferences.
-type TableBookingRepository interface {
-	CreateBooking(ctx context.Context, booking models4gametable.TableBookingRecord) error
-	GetBooking(ctx context.Context, spaceID coretypes.SpaceID, bookingID string) (*models4gametable.TableBookingRecord, error)
-	GetBookingByInviteToken(ctx context.Context, token string) (*models4gametable.TableBookingRecord, error)
-	ListBookingsForDate(ctx context.Context, spaceID coretypes.SpaceID, date string) ([]models4gametable.TableBookingRecord, error)
-	ListBookingsForTableAndDate(ctx context.Context, spaceID coretypes.SpaceID, tableID string, date string) ([]models4gametable.TableBookingRecord, error)
-	ListCustomerBookings(ctx context.Context, spaceID coretypes.SpaceID, userID string) ([]models4gametable.TableBookingRecord, error)
-	UpdateBookingStatus(ctx context.Context, spaceID coretypes.SpaceID, bookingID string, status models4gametable.BookingStatus) error
-	SaveRSVP(ctx context.Context, spaceID coretypes.SpaceID, bookingID string, rsvp models4gametable.RSVPEntry) error
-}
-
 // CustomerPreferenceRepository defines persistence for a player's per-venue
-// preferences. Split out of TableBookingRepository because favourites are
-// GameTable's own data and stay here, whereas bookings belong to Bookius as
-// the capacity authority.
+// preferences.
+//
+// Favourites are GameTable's own data and are stored here. Bookings are not:
+// they belong to Bookius as the capacity authority, which is why there is no
+// booking repository port beside this one. A GameTable-local booking store
+// could not refuse a double booking, so reintroducing one would reopen exactly
+// the hole decision 0005 closed.
 type CustomerPreferenceRepository interface {
 	GetCustomerPreferences(ctx context.Context, spaceID coretypes.SpaceID, userID string) (*models4gametable.CustomerPreferenceRecord, error)
 	ToggleFavouriteTable(ctx context.Context, spaceID coretypes.SpaceID, userID string, tableID string) (isFavourite bool, err error)

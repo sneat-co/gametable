@@ -3,11 +3,14 @@ package facade4gametable
 import (
 	"context"
 	"fmt"
+	"sort"
+	"time"
 
 	"github.com/sneat-co/bookius/backend/facade4bookius"
 	"github.com/sneat-co/bookius/backend/models4bookius"
 	"github.com/sneat-co/gametable/backend/dal4gametable"
 	"github.com/sneat-co/gametable/backend/models4gametable"
+	"github.com/sneat-co/gametable/backend/ports4gametable"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/strongo/validation"
 )
@@ -24,21 +27,51 @@ const defaultTableSessionMinutes = 180
 // rather than by the browser or by a GameTable-local map. A table booking
 // carries no attendance: who is coming to a game night is an Eventius RSVP
 // against the happening, not a property of a furniture reservation.
+//
+// Two things Bookius cannot know stay on this side of the seam:
+//   - the operating-slot grid every hold must align to (see slot_grid.go for
+//     why exact-window capacity keying depends on it);
+//   - which tables the venue has committed to a games night, which comes from
+//     the happening specs and outranks a customer hold on the floor view.
 type BookiusTableBookings struct {
-	bookius *facade4bookius.Facade
-	types   *dal4gametable.TableBookingTypeStore
-	venue   models4gametable.VenueSpaceSpec
-	tables  []models4gametable.TableAssetSpec
+	// db resolves the database per request. The extension is constructed at
+	// process init, before the host initialises its database, so a dal.DB
+	// captured here would be nil forever — that is why this is a provider and
+	// the Bookius facade is built per call, never stored.
+	db         dal4gametable.DBProvider
+	types      *dal4gametable.TableBookingTypeStore
+	prefs      ports4gametable.CustomerPreferenceRepository
+	venue      models4gametable.VenueSpaceSpec
+	tables     []models4gametable.TableAssetSpec
+	happenings []models4gametable.GamingHappeningSpec
 }
 
 // NewBookiusTableBookings constructs the adapter.
 func NewBookiusTableBookings(
-	bookius *facade4bookius.Facade,
+	db dal4gametable.DBProvider,
 	types *dal4gametable.TableBookingTypeStore,
+	prefs ports4gametable.CustomerPreferenceRepository,
 	venue models4gametable.VenueSpaceSpec,
 	tables []models4gametable.TableAssetSpec,
+	happenings []models4gametable.GamingHappeningSpec,
 ) *BookiusTableBookings {
-	return &BookiusTableBookings{bookius: bookius, types: types, venue: venue, tables: tables}
+	return &BookiusTableBookings{
+		db:         db,
+		types:      types,
+		prefs:      prefs,
+		venue:      venue,
+		tables:     tables,
+		happenings: happenings,
+	}
+}
+
+// bookius builds the Bookius facade for one request.
+func (s *BookiusTableBookings) bookius(ctx context.Context) (*facade4bookius.Facade, error) {
+	db, err := s.db(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("resolve database: %w", err)
+	}
+	return facade4bookius.NewFacade(db, facade4bookius.Options{}), nil
 }
 
 // EnsureTableBookingTypes provisions one Bookius BookingType per physical
@@ -47,6 +80,10 @@ func NewBookiusTableBookings(
 // Repeatable by design: an operator adding a table, or a redeploy, must not
 // fail on tables that are already provisioned.
 func (s *BookiusTableBookings) EnsureTableBookingTypes(ctx context.Context, spaceID coretypes.SpaceID) error {
+	bookius, err := s.bookius(ctx)
+	if err != nil {
+		return err
+	}
 	for _, table := range s.tables {
 		existing, err := s.types.GetBookingTypeID(ctx, spaceID, table.ID)
 		if err != nil {
@@ -55,7 +92,7 @@ func (s *BookiusTableBookings) EnsureTableBookingTypes(ctx context.Context, spac
 		if existing != "" {
 			continue
 		}
-		bt, err := s.bookius.CreateBookingType(ctx, facade4bookius.CreateBookingTypeRequest{
+		bt, err := bookius.CreateBookingType(ctx, facade4bookius.CreateBookingTypeRequest{
 			SpaceID:    string(spaceID),
 			Title:      table.Name,
 			Slug:       "table-" + table.ID,
@@ -78,7 +115,40 @@ func (s *BookiusTableBookings) EnsureTableBookingTypes(ctx context.Context, spac
 	return nil
 }
 
+// bookingTypeID resolves a table's Bookius BookingType, provisioning the
+// venue's tables on first use.
+//
+// The lazy ensure exists because nothing else provisions a venue: GameTable has
+// no backend venue-creation route (venues register client-side through
+// create_space), so a first reservation that demanded pre-provisioning would
+// simply always fail. The TableBookingTypeStore lookup is the cache — once a
+// space is provisioned this costs one read and never writes again.
+func (s *BookiusTableBookings) bookingTypeID(
+	ctx context.Context, spaceID coretypes.SpaceID, tableID string,
+) (string, error) {
+	bookingTypeID, err := s.types.GetBookingTypeID(ctx, spaceID, tableID)
+	if err != nil {
+		return "", fmt.Errorf("lookup booking type for table %s: %w", tableID, err)
+	}
+	if bookingTypeID != "" {
+		return bookingTypeID, nil
+	}
+	if err = s.EnsureTableBookingTypes(ctx, spaceID); err != nil {
+		return "", err
+	}
+	// Still empty means the table is not one of the venue's, not that
+	// provisioning failed — EnsureTableBookingTypes only knows s.tables.
+	if bookingTypeID, err = s.types.GetBookingTypeID(ctx, spaceID, tableID); err != nil {
+		return "", fmt.Errorf("lookup booking type for table %s: %w", tableID, err)
+	}
+	return bookingTypeID, nil
+}
+
 // CreateReservation holds a table in Bookius for the requested window.
+//
+// The requested window must align exactly to one of the venue's operating
+// slots. That is not a UX nicety — it is what makes Bookius' exact-window
+// capacity keying safe for a physical table; see slot_grid.go.
 //
 // Bookius refuses a clashing hold with ErrBookingSlotFull, which the caller
 // surfaces as a 409 — the refusal comes from the capacity authority, not from
@@ -86,9 +156,25 @@ func (s *BookiusTableBookings) EnsureTableBookingTypes(ctx context.Context, spac
 func (s *BookiusTableBookings) CreateReservation(
 	ctx context.Context, spaceID coretypes.SpaceID, req models4gametable.CreateBookingRequest,
 ) (*models4gametable.TableBookingRecord, error) {
-	bookingTypeID, err := s.types.GetBookingTypeID(ctx, spaceID, req.TableID)
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+	if !isOperatingSlot(req.StartTime, req.EndTime) {
+		return nil, validation.NewErrBadRequestFieldValue("startTime",
+			fmt.Sprintf("%s-%s is not one of the venue's operating slots", req.StartTime, req.EndTime))
+	}
+	// A table the venue has committed to a happening is not available to a
+	// customer, and this refusal cannot move to Bookius: Bookius holds capacity
+	// and knows nothing about games nights. Without it a player could hold
+	// table 1 for Monday 18:00 while the venue believes Board Games Night is
+	// running there.
+	if h := s.happeningAllocating(req.TableID, req.Date, req.StartTime, req.EndTime); h != nil {
+		return nil, validation.NewErrBadRequestFieldValue("startTime",
+			fmt.Sprintf("the venue has allocated this table to %q", h.Title))
+	}
+	bookingTypeID, err := s.bookingTypeID(ctx, spaceID, req.TableID)
 	if err != nil {
-		return nil, fmt.Errorf("lookup booking type for table %s: %w", req.TableID, err)
+		return nil, err
 	}
 	if bookingTypeID == "" {
 		return nil, validation.NewErrBadRequestFieldValue("tableId",
@@ -98,12 +184,17 @@ func (s *BookiusTableBookings) CreateReservation(
 	if err != nil {
 		return nil, err
 	}
+	bookius, err := s.bookius(ctx)
+	if err != nil {
+		return nil, err
+	}
 
-	booking, err := s.bookius.CreateBooking(ctx, facade4bookius.CreateBookingRequest{
+	booking, err := bookius.CreateBooking(ctx, facade4bookius.CreateBookingRequest{
 		SpaceID:       string(spaceID),
 		BookingTypeID: bookingTypeID,
 		RequestedSlot: slot,
 		UserID:        req.OrganizerUserID,
+		PartySize:     req.PartySize,
 		// No visitor email: the organiser is a signed-in Sneat user, and
 		// Bookius identifies them by UserID.
 		VisitorName: req.OrganizerName,
@@ -117,17 +208,48 @@ func (s *BookiusTableBookings) CreateReservation(
 }
 
 // CancelReservation releases the table back to Bookius' capacity authority.
+//
+// Authorization is this adapter's job, not Bookius': facade4bookius.CancelBooking
+// cancels whatever id it is handed, because a generic booking store has no
+// opinion about who owns a table. Two checks stand between a booking id and a
+// cancellation — the actor must be the organiser, and the booking must belong
+// to this space — so neither a stranger who learned an id nor a caller pointing
+// at another venue's booking can empty a venue's Friday night.
 func (s *BookiusTableBookings) CancelReservation(
-	ctx context.Context, spaceID coretypes.SpaceID, bookingID string, _ string,
+	ctx context.Context, spaceID coretypes.SpaceID, bookingID string, actorUserID string,
 ) error {
-	return s.bookius.CancelBooking(ctx, bookingID)
+	bookius, err := s.bookius(ctx)
+	if err != nil {
+		return err
+	}
+	booking, err := bookius.GetBooking(ctx, bookingID)
+	if err != nil {
+		return err
+	}
+	if booking.UserID == "" || booking.UserID != actorUserID {
+		return validation.NewErrBadRequestFieldValue("bookingId",
+			"only the organiser can cancel this booking")
+	}
+	byBookingType, err := s.tableIDsByBookingType(ctx, spaceID)
+	if err != nil {
+		return err
+	}
+	if _, ours := byBookingType[booking.BookingTypeID]; !ours {
+		return validation.NewErrBadRequestFieldValue("bookingId",
+			"booking does not belong to this space")
+	}
+	return bookius.CancelBooking(ctx, bookingID)
 }
 
 // GetCustomerReservations returns a player's live table bookings at this venue.
 func (s *BookiusTableBookings) GetCustomerReservations(
 	ctx context.Context, spaceID coretypes.SpaceID, userID string,
 ) ([]models4gametable.TableBookingRecord, error) {
-	bookings, err := s.bookius.ListBookingsByUser(ctx, userID)
+	bookius, err := s.bookius(ctx)
+	if err != nil {
+		return nil, err
+	}
+	bookings, err := bookius.ListBookingsByUser(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -156,13 +278,20 @@ func (s *BookiusTableBookings) GetTableBookingsForWindow(
 		return nil, err
 	}
 	if bookingTypeID == "" {
+		// Nothing provisioned means nothing booked. Reading availability must
+		// not provision a venue as a side effect — only a write does that.
 		return nil, nil
 	}
 	dayStart, err := venueSlot(s.venue.Timezone, date, "00:00", "23:59")
 	if err != nil {
 		return nil, err
 	}
-	bookings, err := s.bookius.ListBookingsForSlotRange(ctx, bookingTypeID, dayStart.Start, dayStart.End)
+	bookius, err := s.bookius(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// Start-only filter: see the ListBookingsForSlotRange trap in slot_grid.go.
+	bookings, err := bookius.ListBookingsForSlotRange(ctx, bookingTypeID, dayStart.Start, dayStart.End)
 	if err != nil {
 		return nil, err
 	}
@@ -171,6 +300,190 @@ func (s *BookiusTableBookings) GetTableBookingsForWindow(
 		out = append(out, *s.toTableBooking(b, spaceID, tableID))
 	}
 	return out, nil
+}
+
+// GetTableAvailability returns the venue's operating slots for one table on one
+// date, marked with what stands in the way of booking each.
+//
+// Two sources feed it, and their order is the point. A slot the venue has
+// committed to a happening (Monday Board Games Night allocates t1-t3, t7-t8) is
+// event-allocated even when no customer has booked it — that allocation lives
+// in GameTable's happening specs and Bookius knows nothing about it. Only a
+// slot no happening claims is then checked against Bookius' live holds.
+func (s *BookiusTableBookings) GetTableAvailability(
+	ctx context.Context, spaceID coretypes.SpaceID, tableID, date string,
+) (*models4gametable.TableAvailabilityView, error) {
+	table := s.findTable(tableID)
+	if table == nil {
+		return nil, validation.NewErrBadRequestFieldValue("tableId", "table not found: "+tableID)
+	}
+
+	bookings, err := s.GetTableBookingsForWindow(ctx, spaceID, tableID, date)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list bookings: %w", err)
+	}
+
+	slots := make([]models4gametable.TableAvailabilitySlot, 0, len(models4gametable.DefaultOperatingSlots))
+	for _, defaultSlot := range models4gametable.DefaultOperatingSlots {
+		slot := models4gametable.TableAvailabilitySlot{
+			StartTime: defaultSlot.Start,
+			EndTime:   defaultSlot.End,
+			Status:    models4gametable.SlotAvailable,
+		}
+
+		// The venue's own commitments come first.
+		if h := s.happeningAllocating(tableID, date, slot.StartTime, slot.EndTime); h != nil {
+			slot.Status = models4gametable.SlotEventAllocated
+			slot.Reason = fmt.Sprintf("Event: %s", h.Title)
+			slot.HappeningID = h.ID
+		}
+
+		// Only then a customer's hold in Bookius.
+		if slot.Status == models4gametable.SlotAvailable {
+			for _, b := range bookings {
+				if timesOverlap(b.StartTime, b.EndTime, slot.StartTime, slot.EndTime) {
+					slot.Status = models4gametable.SlotBooked
+					slot.Reason = fmt.Sprintf("Reserved for %s", b.OrganizerName)
+					slot.BookingID = b.ID
+					break
+				}
+			}
+		}
+
+		slots = append(slots, slot)
+	}
+
+	return &models4gametable.TableAvailabilityView{
+		TableID:   table.ID,
+		TableName: table.Name,
+		Capacity:  table.Capacity,
+		Date:      date,
+		Slots:     slots,
+	}, nil
+}
+
+// FindAvailableTables returns the tables that seat the party and are free for
+// the requested window, the player's favourites first and then the smallest
+// table that still fits — a party of two should not be handed the eight-seater
+// while a two-seater stands empty.
+func (s *BookiusTableBookings) FindAvailableTables(
+	ctx context.Context,
+	spaceID coretypes.SpaceID,
+	userID string,
+	date string,
+	partySize int,
+	startTime string,
+	endTime string,
+) ([]models4gametable.TableAssetSpec, error) {
+	favMap := map[string]bool{}
+	if prefs, err := s.prefs.GetCustomerPreferences(ctx, spaceID, userID); err == nil && prefs != nil {
+		for _, fid := range prefs.FavouriteTableIDs {
+			favMap[fid] = true
+		}
+	}
+
+	var suitable []models4gametable.TableAssetSpec
+	for _, t := range s.tables {
+		if t.Capacity < partySize {
+			continue
+		}
+		avail, err := s.GetTableAvailability(ctx, spaceID, t.ID, date)
+		if err != nil {
+			continue
+		}
+		isSlotFree := true
+		for _, sl := range avail.Slots {
+			if timesOverlap(sl.StartTime, sl.EndTime, startTime, endTime) && sl.Status != models4gametable.SlotAvailable {
+				isSlotFree = false
+				break
+			}
+		}
+		if isSlotFree {
+			suitable = append(suitable, t)
+		}
+	}
+
+	sort.Slice(suitable, func(i, j int) bool {
+		favI, favJ := favMap[suitable[i].ID], favMap[suitable[j].ID]
+		if favI != favJ {
+			return favI // favourites first
+		}
+		return suitable[i].Capacity < suitable[j].Capacity
+	})
+
+	return suitable, nil
+}
+
+// ToggleFavouriteTable flips a player's favourite mark on a table.
+//
+// Favourites are GameTable's own data, so they go to GameTable's preference
+// store — Bookius owns capacity and nothing else.
+func (s *BookiusTableBookings) ToggleFavouriteTable(
+	ctx context.Context, spaceID coretypes.SpaceID, userID string, tableID string,
+) (bool, error) {
+	return s.prefs.ToggleFavouriteTable(ctx, spaceID, userID, tableID)
+}
+
+// GetCustomerFavourites returns a player's favourite table IDs at this venue.
+func (s *BookiusTableBookings) GetCustomerFavourites(
+	ctx context.Context, spaceID coretypes.SpaceID, userID string,
+) ([]string, error) {
+	p, err := s.prefs.GetCustomerPreferences(ctx, spaceID, userID)
+	if err != nil || p == nil {
+		return []string{}, nil
+	}
+	return p.FavouriteTableIDs, nil
+}
+
+func (s *BookiusTableBookings) findTable(tableID string) *models4gametable.TableAssetSpec {
+	for i := range s.tables {
+		if s.tables[i].ID == tableID {
+			return &s.tables[i]
+		}
+	}
+	return nil
+}
+
+// happeningAllocating returns the happening that has committed this table over
+// the given window on the given date, or nil when the table is the customer's
+// to book.
+//
+// One helper serves both the floor view and the write path on purpose: if
+// availability said "event allocated" and CreateReservation disagreed, the
+// venue would be shown one thing and sold another.
+func (s *BookiusTableBookings) happeningAllocating(
+	tableID, date, startTime, endTime string,
+) *models4gametable.GamingHappeningSpec {
+	weekdayCode := ""
+	if parsedDate, err := time.Parse("2006-01-02", date); err == nil {
+		weekdayCode = getWeekdayCode(parsedDate.Weekday())
+	}
+	for i := range s.happenings {
+		h := &s.happenings[i]
+		if !allocatesTable(h, tableID) || !happeningRunsOn(h, date, weekdayCode) {
+			continue
+		}
+		if timesOverlap(h.StartTime, h.EndTime, startTime, endTime) {
+			return h
+		}
+	}
+	return nil
+}
+
+func allocatesTable(h *models4gametable.GamingHappeningSpec, tableID string) bool {
+	for _, tid := range h.AllocatedTableIDs {
+		if tid == tableID {
+			return true
+		}
+	}
+	return false
+}
+
+func happeningRunsOn(h *models4gametable.GamingHappeningSpec, date, weekdayCode string) bool {
+	if h.IsRecurring {
+		return weekdayCode != "" && h.WeekdayCode == weekdayCode
+	}
+	return h.SingleDate == date
 }
 
 func (s *BookiusTableBookings) tableIDsByBookingType(ctx context.Context, spaceID coretypes.SpaceID) (map[string]string, error) {
@@ -201,6 +514,7 @@ func (s *BookiusTableBookings) toTableBooking(
 		Date:            start.Format("2006-01-02"),
 		StartTime:       start.Format("15:04"),
 		EndTime:         end.Format("15:04"),
+		PartySize:       b.PartySize,
 		OrganizerUserID: b.UserID,
 		OrganizerName:   b.VisitorName,
 		Notes:           b.Message,

@@ -11,6 +11,7 @@ import (
 	"github.com/sneat-co/gametable/backend/dal4gametable"
 	"github.com/sneat-co/gametable/backend/models4gametable"
 	"github.com/sneat-co/sneat-go-core/coretypes"
+	"github.com/sneat-co/sneat-go-core/sneatcoretesting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -34,7 +35,7 @@ func (m *mockHTTPClient) Do(req *http.Request) (*http.Response, error) {
 
 func TestTelegramIntegrationService_ConnectAndStatus(t *testing.T) {
 	ctx := context.Background()
-	botRepo := dal4gametable.NewInMemoryRepository()
+	botRepo := dal4gametable.NewTelegramBotRepository(sneatcoretesting.NewMemoryDB())
 	spaceID := coretypes.SpaceID("space-gathering-limerick")
 
 	token := "123456789:ABCdefGHIjklMNOpqrSTUvwxYZ"

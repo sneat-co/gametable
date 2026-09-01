@@ -43,9 +43,8 @@ var SpaceRegistrationProfile = extension.SpaceRegistrationProfile{
 
 var (
 	repoOnce          sync.Once
-	inMemoryRepo      *dal4gametable.InMemoryRepository
 	telegramService   *facade4gametable.TelegramIntegrationService
-	bookingService    *facade4gametable.TableBookingService
+	tableBookings     *facade4gametable.BookiusTableBookings
 	sharedVenueBotSvc botapp.VenueBotService
 )
 
@@ -63,21 +62,24 @@ func GetSharedTelegramService() *facade4gametable.TelegramIntegrationService {
 
 func initSharedServices() {
 	repoOnce.Do(func() {
-		inMemoryRepo = dal4gametable.NewInMemoryRepository()
 		spec := models4gametable.GetTheGatheringPilotSpec()
 
-		// Venue bot connections are persisted in Firestore via dalgo. The
-		// database is resolved per request (facade.GetSneatDB is not
-		// initialised yet at extension-construction time), which is what makes
-		// a connection outlive the Cloud Run instance that accepted it.
+		// Nothing here may capture a dal.DB: this runs at extension
+		// construction, before the host has initialised its database, so
+		// facade.GetSneatDB is passed as a provider and resolved per request.
+		// That is what makes a venue's state outlive the Cloud Run instance
+		// that accepted it.
 		telegramService = facade4gametable.NewTelegramIntegrationService(
 			dal4gametable.NewTelegramBotRepositoryWithProvider(facade.GetSneatDB), nil)
-		// Favourites are persisted; bookings are still in-memory pending the
-		// move onto Bookius (task-8), which needs a booking lifecycle Bookius
-		// does not expose yet — see spec/plans/the-gathering-pilot.md.
-		bookingService = facade4gametable.NewTableBookingService(
-			inMemoryRepo,
+		// Table holds live in Bookius, the capacity authority (decision 0005,
+		// task-8): a double booking is refused inside a Bookius transaction,
+		// not by a GameTable-local map. Favourites are GameTable's own data and
+		// stay in its preference store.
+		tableBookings = facade4gametable.NewBookiusTableBookings(
+			facade.GetSneatDB,
+			dal4gametable.NewTableBookingTypeStoreWithProvider(facade.GetSneatDB),
 			dal4gametable.NewCustomerPreferenceRepositoryWithProvider(facade.GetSneatDB),
+			spec.Venue,
 			spec.Tables,
 			spec.Happenings,
 		)
@@ -86,7 +88,7 @@ func initSharedServices() {
 			spec.Tables,
 			spec.Games,
 			spec.Happenings,
-			bookingService,
+			tableBookings,
 		)
 	})
 }

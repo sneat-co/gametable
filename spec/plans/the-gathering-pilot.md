@@ -158,6 +158,10 @@ memory of what was intended. Where a task is only *coded*, it is
 `in_progress`, not `complete`: the plan's own rule is that a journey stage may
 not be claimed on unit tests alone.
 
+**Nothing in CI checks this table.** This repository runs no spec lint, so a
+status here is only as honest as the last person to touch it made it. Update a
+row in the same pull request as the work it describes, or it will drift again.
+
 | Task | Status | Evidence |
 |---|---|---|
 | 1 Release chain | complete | No `replace` blocks in `backend/go.mod`; `backend/v0.3.0` tagged; sneat-go pins it. |
@@ -167,10 +171,10 @@ not be claimed on unit tests alone.
 | 5 Calendarius happening | in_progress | Published via `happening_create` in the same module; same verification gap. |
 | 6 ToGethered link | in_progress | `web/src/togethered-link.ts`; same verification gap. |
 | 7 Bookius write path | complete | `booking_types_create` / `bookings_create` live on `api.sneat.cloud`; capacity refusal is server-side (`facade4bookius.ErrBookingSlotFull` → 409). |
-| 8 Consume Bookius | **blocked** | Bookius cannot serve the frozen bot contract yet — see the task. |
+| 8 Consume Bookius | in_progress | GameTable backend side landed: `facade4gametable.BookiusTableBookings` is the whole booking surface, `booking_engine.go` + `ports4gametable.TableBookingRepository` are deleted, `botapp.VenueBotService` is unfrozen, and `gametableext` wires the adapter over `facade.GetSneatDB`. The blocker is gone — bookius `backend/v0.7.0` adds the last missing piece (`PartySize`) on top of the v0.6.x list/cancel/UserID work. **Remaining:** the `sneat-bots/extensions/gametable` call sites still pin `gametable/backend v0.1.0` and are unchanged, and the bot is not wired into sneat-go at all, so no user reaches this path yet. |
 | 9 Assetus assets | planning | The only `GameAssetWriter` implementation is `InMemoryTestRig` in `facade4gametable/adapters.go` — a test double in a production package. No real Assetus adapter exists. |
 | 10-13 | planning | `/v1/public/events` returns `[]`: nothing is bootstrapped. Needs a signed-in Firebase ID token (project `sneat-eur3-1`) — founder-keyed. |
-| 14 Delete InMemoryRepository | complete | PR #45 (`e4ff415`), scoped as this plan directed. Bookings deliberately excluded — they are task 8's to move. |
+| 14 Delete InMemoryRepository | complete | PR #45 (`e4ff415`) moved bot settings and favourites onto dalgo. Task 8 finished the job: with bookings in Bookius the type had no production role left, so `dal4gametable/in_memory_repository.go` is deleted outright and no test double remains in a production package. |
 | 15 WhatsApp | planning | Critical path is Meta template review, founder-owned. |
 | 16 Telegram polish | planning | Off the critical path by design. |
 
@@ -302,7 +306,7 @@ silently narrow it back to a GameTable-local store.**
 **Repository:** sneat-co/gametable
 **Verifies:** table-space-management#ac:table-configuration-persists
 **Depends-On:** 7
-**Status:** planning
+**Status:** in_progress
 
 Point GameTable's table reservation flow at Bookius and delete
 `backend/facade4gametable/booking_engine.go` and `TableBookingRepository`,
@@ -310,9 +314,40 @@ resolving the contradiction with `AGENTS.md`. The Telegram bot's booking
 callbacks move to the same path.
 
 **Resolved 2026-09-01 by
-[decision 0005](../decisions/0005-venue-rsvp-and-booking-ownership.md);
-status returns to `planning` with a defined scope.** The blocker below stands
-as the record of why the original scope could not land.
+[decision 0005](../decisions/0005-venue-rsvp-and-booking-ownership.md).** The
+blocker below stands as the record of why the original scope could not land.
+
+**GameTable backend landed 2026-09-01.** `facade4gametable.BookiusTableBookings`
+is now the whole booking surface — create, cancel, customer reservations,
+per-table availability, table search and favourites — constructed per request
+over a `DBProvider` so it never captures a `dal.DB` the host has not built yet.
+`booking_engine.go`, `ports4gametable.TableBookingRepository` and
+`dal4gametable.InMemoryRepository` are deleted; `TableBookingRecord` lost its
+`RSVPs` and `InvitationToken`; `botapp.VenueBotService` is unfrozen (RSVP and
+invite-token reads removed).
+
+Two invariants Bookius cannot enforce for us are enforced here and covered by
+tests:
+
+- **Slot grid.** Bookius keys capacity on `(bookingTypeID, EXACT start, EXACT
+  end)`, so overlapping-but-different windows do not contend. Every hold is
+  therefore forced onto `DefaultOperatingSlots`, whose slots provably never
+  overlap each other — see `backend/facade4gametable/slot_grid.go`, which also
+  records the `ListBookingsForSlotRange` start-only filter trap.
+- **Happening allocation.** A table the venue committed to a games night is
+  refused to customers and shown as `event_allocated` ahead of any hold; Bookius
+  knows nothing about happenings, so this could not move with the bookings.
+
+Table booking types are provisioned lazily on first reservation per space
+(cached in `TableBookingTypeStore`), because no backend venue-provisioning path
+exists — venues register client-side through `create_space`.
+
+**Remaining before this is `complete`:** the `sneat-bots/extensions/gametable`
+call sites (7 non-test, 3 files) still pin `gametable/backend v0.1.0` and are
+untouched, and nothing constructs `gametablebot.Dependencies` in sneat-go — the
+bot is not wired into the host, so no user reaches this path yet. Wiring the bot
+into sneat-go is the step that makes all of this live. Cutting a gametable tag
+and bumping the consumer pins is a founder checkpoint.
 
 **Revised scope.** In Bookius: add list (by booking type + slot range, and by
 user), add cancel that releases slot capacity, and add an optional `UserID` to
