@@ -6,6 +6,7 @@
 
 import { Table, GameItem, GamingEvent, CompetitionItem } from '../data.ts';
 import { exportToTRF } from '../contracts/competios.ts';
+import { renderLocalFloorPlanPreviewHtml } from './floor-plan-preview.ts';
 import { formatWhatsAppShareText, formatDiscordShareMarkdown } from '../contracts/dispatch.ts';
 import {
   getAllVenues,
@@ -362,6 +363,9 @@ export function renderOperatorConsoleView(venueSlugOrSpaceId?: string, tabId?: s
               <button id="btn-show-add-table" class="btn btn-primary btn-sm" style="font-size: 0.8rem; padding: 0.4rem 0.8rem; white-space: nowrap;">
                 + Add Gaming Table
               </button>
+              <a href="/manage/venue/${activeSpace.slug}/floor-plan" class="btn btn-secondary btn-sm" style="font-size: 0.8rem; padding: 0.4rem 0.8rem; white-space: nowrap;">
+                📐 Floor Plan Editor
+              </a>
               <a href="/venue/${activeSpace.slug}/print-tables" class="btn btn-secondary btn-sm" style="font-size: 0.8rem; padding: 0.4rem 0.8rem; white-space: nowrap;">
                 🖨️ Print QR Table Stands
               </a>
@@ -558,6 +562,11 @@ export function renderOperatorConsoleView(venueSlugOrSpaceId?: string, tabId?: s
               <button id="save-new-table-btn" class="btn btn-primary btn-sm">Save Table to Space Assets</button>
             </div>
           </div>
+
+          <!-- Floor plan: drawn from this browser's table list, labelled as such.
+               The editor behind the button is the only thing that writes a
+               layout to the venue's backend record. -->
+          ${renderLocalFloorPlanPreviewHtml(tables, activeSpace.slug)}
 
           <!-- Active Table Assets Grid -->
           <div id="table-assets-grid" style="margin-bottom: 2.5rem;">
