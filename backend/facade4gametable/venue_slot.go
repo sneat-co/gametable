@@ -41,6 +41,17 @@ func loadVenueLocation(timezone string) (*time.Location, error) {
 // instead would book tables an hour out for the half of the year Ireland spends
 // on IST, and the error would look like a mysterious off-by-one rather than a
 // timezone bug.
+//
+// KNOWN EDGE, not handled: on the two DST transition days a wall-clock time is
+// ambiguous or non-existent, and ParseInLocation resolves it silently rather
+// than reporting it. On the autumn fall-back a 01:30 slot happens twice and
+// this picks one; on the spring forward it never happens and this returns the
+// shifted instant. Ireland's transitions land at 01:00/02:00 local, outside
+// every published operating slot (earliest 12:00), so no bookable window is
+// affected today. A venue that later publishes an overnight grid must resolve
+// the ambiguity explicitly — and note that grid would also need the
+// midnight-crossing rule relaxed, which ValidateOperatingSlots currently
+// forbids for the availability-read reason recorded in slot_grid.go.
 func venueSlot(loc *time.Location, date, startTime, endTime string) (models4bookius.BookingSlot, error) {
 	if loc == nil {
 		return models4bookius.BookingSlot{}, fmt.Errorf("venue location is not resolved")

@@ -120,6 +120,10 @@ func TestEnsureTableBookingTypes_RecoversFromAHalfProvisionedTable(t *testing.T)
 		TargetKind:      models4bookius.BookingTargetKind("table"),
 		DurationMinutes: 180,
 		Capacity:        1,
+		// Shaped exactly as this adapter creates them. A booking type WITHOUT
+		// the overlap guard is deliberately NOT adoptable — see
+		// TestEnsureTableBookingTypes_RefusesToAdoptAMismatchedBookingType.
+		EnforceNoOverlap: true,
 	})
 	if err != nil {
 		t.Fatalf("seeding the orphaned booking type: %v", err)
@@ -297,5 +301,123 @@ func TestFindAvailableTables_AgreesWithPerTableAvailability(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// seedForeignBookingType claims a table's slug in Bookius with a booking type
+// the caller shapes, simulating whatever got there first.
+func seedForeignBookingType(
+	t *testing.T, db dal.DB, spaceID coretypes.SpaceID, tableID string,
+	shape func(*facade4bookius.CreateBookingTypeRequest),
+) {
+	t.Helper()
+	req := facade4bookius.CreateBookingTypeRequest{
+		SpaceID:          string(spaceID),
+		Title:            "Table " + tableID,
+		Slug:             "table-" + tableID,
+		TargetKind:       models4bookius.BookingTargetKind("table"),
+		DurationMinutes:  180,
+		Capacity:         1,
+		EnforceNoOverlap: true,
+	}
+	shape(&req)
+	if _, err := facade4bookius.NewFacade(db, facade4bookius.Options{}).CreateBookingType(context.Background(), req); err != nil {
+		t.Fatalf("seeding the pre-existing booking type: %v", err)
+	}
+}
+
+// Adoption recovers a half-provisioned table, which means whatever already
+// holds the slug becomes the capacity authority for a physical table. That is a
+// trust decision: a type made under another space, or one that books something
+// else, or one that would happily seat four parties at once, must be refused
+// rather than silently adopted and double-booked.
+func TestEnsureTableBookingTypes_RefusesToAdoptAMismatchedBookingType(t *testing.T) {
+	table := firstTableID(t)
+	cases := map[string]func(*facade4bookius.CreateBookingTypeRequest){
+		"books something other than a table": func(r *facade4bookius.CreateBookingTypeRequest) {
+			r.TargetKind = models4bookius.BookingTargetKind("workshop")
+		},
+		"seats more than one party": func(r *facade4bookius.CreateBookingTypeRequest) {
+			r.Capacity = 4
+			r.EnforceNoOverlap = false // capacity>1 and the guard are contradictory
+		},
+		"overlap guard is off": func(r *facade4bookius.CreateBookingTypeRequest) {
+			r.EnforceNoOverlap = false
+		},
+	}
+	for name, shape := range cases {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			svc, db := newBookiusTablesWithDB(t)
+			// Seeded in THIS venue's space, so the slug genuinely collides and
+			// the adapter takes its adoption path. (A booking type under another
+			// space cannot collide at all — Bookius scopes slug namespaces per
+			// space — which is why there is no subtest for it; see
+			// verifyAdoptableTableBookingType on why the check still exists.)
+			seedForeignBookingType(t, db, testVenueSpace, table, shape)
+
+			err := svc.EnsureTableBookingTypes(ctx, testVenueSpace)
+			if err == nil {
+				t.Fatal("adopted a booking type that is not a genuine table for this venue")
+			}
+			// And the table must be left unprovisioned rather than wired to it.
+			got, lookupErr := dal4gametable.NewTableBookingTypeStore(db).GetBookingTypeID(ctx, testVenueSpace, table)
+			if lookupErr != nil {
+				t.Fatal(lookupErr)
+			}
+			if got != "" {
+				t.Errorf("the refused booking type %q was recorded anyway", got)
+			}
+		})
+	}
+}
+
+// The legitimate adoption — a booking type this adapter itself created, whose
+// local reference was lost — must still be adopted.
+func TestEnsureTableBookingTypes_AdoptsAGenuineTableBookingType(t *testing.T) {
+	ctx := context.Background()
+	svc, db := newBookiusTablesWithDB(t)
+	table := firstTableID(t)
+	seedForeignBookingType(t, db, testVenueSpace, table, func(r *facade4bookius.CreateBookingTypeRequest) {
+		r.DurationMinutes = svc.nominalSessionMinutes()
+	})
+
+	if err := svc.EnsureTableBookingTypes(ctx, testVenueSpace); err != nil {
+		t.Fatalf("refused to adopt a genuine table booking type: %v", err)
+	}
+	if _, err := svc.CreateReservation(ctx, testVenueSpace, gridRequest(table, testBookableDate, "user-ada", "Ada")); err != nil {
+		t.Errorf("the adopted table is not bookable: %v", err)
+	}
+}
+
+// Favourites degrade to "none" when the store cannot be read, and that is
+// deliberate — unlike FindAvailableTables, which now fails loudly.
+//
+// The difference is what the caller does with the answer. An availability
+// search that silently returns nothing reads as "the venue is full" and turns
+// an outage into lost business. Favourites only re-order a list that is already
+// correct, so losing them degrades ranking, never truth. Stated as a test so
+// the asymmetry is a decision rather than an oversight.
+func TestGetCustomerFavourites_DegradesToEmptyWhenThePreferenceStoreFails(t *testing.T) {
+	db := sneatcoretesting.NewMemoryDB()
+	provider := func(context.Context) (dal.DB, error) { return db, nil }
+	spec := models4gametable.GetTheGatheringPilotSpec()
+	svc, err := NewBookiusTableBookings(
+		provider,
+		dal4gametable.NewTableBookingTypeStoreWithProvider(provider),
+		failingPreferences{},
+		spec.Venue,
+		spec.Tables,
+		spec.Happenings,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	favs, err := svc.GetCustomerFavourites(context.Background(), testVenueSpace, "user-ada")
+	if err != nil {
+		t.Fatalf("GetCustomerFavourites surfaced an error instead of degrading: %v", err)
+	}
+	if len(favs) != 0 {
+		t.Errorf("got %v, want an empty list", favs)
 	}
 }

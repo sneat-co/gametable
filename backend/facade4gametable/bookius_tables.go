@@ -16,6 +16,11 @@ import (
 	"github.com/strongo/validation"
 )
 
+// tableBookingTargetKind is what a table booking type books. It is both written
+// on create and asserted before adopting an existing type, so the two can never
+// drift apart.
+const tableBookingTargetKind = models4bookius.BookingTargetKind("table")
+
 // BookiusTableBookings holds a venue's tables in Bookius, which is the capacity
 // authority for them.
 //
@@ -117,7 +122,7 @@ func (s *BookiusTableBookings) EnsureTableBookingTypes(ctx context.Context, spac
 			SpaceID:    string(spaceID),
 			Title:      table.Name,
 			Slug:       slug,
-			TargetKind: models4bookius.BookingTargetKind("table"),
+			TargetKind: tableBookingTargetKind,
 			// Nominal session length for the booking page, derived from the
 			// venue's own grid. It does not constrain a hold — the grid is
 			// irregular, so no single duration describes every window — which
@@ -148,12 +153,79 @@ func (s *BookiusTableBookings) EnsureTableBookingTypes(ctx context.Context, spac
 			if bookingTypeID, err = bookius.ResolveBookingTypeIDBySlug(ctx, string(spaceID), slug); err != nil {
 				return fmt.Errorf("resolve existing booking type for table %s: %w", table.ID, err)
 			}
+			// Adoption is a trust decision, not a lookup. Whatever already
+			// holds this slug is about to become the capacity authority for a
+			// physical table, so it must be verified to actually be one before
+			// a single hold is taken against it. Adopting blindly would let
+			// anything that got the slug first — a booking type made under a
+			// different space, a 40-seat class, a type with the overlap guard
+			// off — silently become "table t3", and the venue would double-book
+			// it with nothing in the logs to explain why.
+			if err = s.verifyAdoptableTableBookingType(ctx, bookius, spaceID, table, bookingTypeID); err != nil {
+				return err
+			}
 		default:
 			return fmt.Errorf("create booking type for table %s: %w", table.ID, err)
 		}
 		if err = s.types.SaveBookingTypeID(ctx, spaceID, table.ID, bookingTypeID); err != nil {
 			return fmt.Errorf("record booking type for table %s: %w", table.ID, err)
 		}
+	}
+	return nil
+}
+
+// verifyAdoptableTableBookingType refuses to adopt an existing Bookius booking
+// type that is not a genuine capacity-1, overlap-guarded table in this space.
+//
+// Every check here is a way the venue could otherwise be quietly corrupted:
+//
+//   - wrong space: unreachable through Bookius' own API, which scopes slug
+//     namespaces per space, so a foreign booking type cannot collide with this
+//     slug in the first place. Asserted anyway because adoption is the one place
+//     that trusts a record it did not create, and corrupted or hand-edited data
+//     is exactly what would make the assumption false;
+//   - wrong target kind: the slug "table-t3" says nothing about what the type
+//     actually books;
+//   - capacity above 1: a table is one physical object, and a capacity-4 type
+//     would accept four parties at it;
+//   - overlap guard off: without it, overlapping-but-different windows do not
+//     contend at all (see facade4bookius), which is the exact double-booking
+//     this whole design exists to prevent.
+//
+// Refusing loudly leaves the table unprovisioned and the venue visibly broken,
+// which is far better than a venue that looks fine and sells the same table
+// twice.
+//
+// MIGRATION: a table booking type created before the overlap guard existed has
+// EnforceNoOverlap false and is therefore refused here. That is deliberate — it
+// genuinely is unsafe — and Bookius exposes no update path, so such a type must
+// be replaced rather than upgraded in place. No production venue is bootstrapped
+// today, so nothing is stranded; a venue provisioned before that point would
+// need its booking types recreated.
+func (s *BookiusTableBookings) verifyAdoptableTableBookingType(
+	ctx context.Context,
+	bookius *facade4bookius.Facade,
+	spaceID coretypes.SpaceID,
+	table models4gametable.TableAssetSpec,
+	bookingTypeID string,
+) error {
+	bt, err := bookius.GetBookingType(ctx, bookingTypeID)
+	if err != nil {
+		return fmt.Errorf("load existing booking type %s for table %s: %w", bookingTypeID, table.ID, err)
+	}
+	switch {
+	case bt.SpaceID != string(spaceID):
+		return fmt.Errorf("refusing to adopt booking type %s for table %s: it belongs to space %q, not %q",
+			bookingTypeID, table.ID, bt.SpaceID, spaceID)
+	case bt.TargetKind != tableBookingTargetKind:
+		return fmt.Errorf("refusing to adopt booking type %s for table %s: it books %q, not %q",
+			bookingTypeID, table.ID, bt.TargetKind, tableBookingTargetKind)
+	case bt.Capacity != 1:
+		return fmt.Errorf("refusing to adopt booking type %s for table %s: capacity is %d, and a table seats one party at a time",
+			bookingTypeID, table.ID, bt.Capacity)
+	case !bt.EnforceNoOverlap:
+		return fmt.Errorf("refusing to adopt booking type %s for table %s: the overlap guard is off, so overlapping holds would not contend",
+			bookingTypeID, table.ID)
 	}
 	return nil
 }
@@ -326,6 +398,15 @@ func (s *BookiusTableBookings) GetCustomerReservations(
 
 // GetTableBookingsForWindow returns the live holds on one table between two
 // instants — the availability read behind the operator's floor view.
+//
+// KNOWN EDGE, not handled: the day window is built as 00:00-23:59 local, which
+// is a 23h59m window, not the full day. A hold starting in that final minute
+// (23:59:00-23:59:59) would not be returned. No published operating slot starts
+// then — the latest begins at 21:00 — and ValidateOperatingSlots refuses a grid
+// crossing midnight, so nothing bookable falls in the gap today. Widening this
+// to an exclusive next-midnight bound is the correct fix whenever a venue
+// publishes a late-night grid; it is left alone tonight rather than changed
+// speculatively under a released capacity guard.
 func (s *BookiusTableBookings) GetTableBookingsForWindow(
 	ctx context.Context, spaceID coretypes.SpaceID, tableID, date string,
 ) ([]models4gametable.TableBookingRecord, error) {
