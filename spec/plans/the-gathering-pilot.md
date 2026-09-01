@@ -146,6 +146,40 @@ One merger lane per `(repository, main)` — five targets. Lane owners submit
 handoffs; they do not merge their own work into a target another lane is also
 landing into.
 
+## Status Audit — 2026-09-01
+
+This plan was written 2026-08-19 for a fortnight. On 2026-09-01 every task
+still read `planning` while several had shipped, so the board was actively
+misleading. Statuses below were re-derived from code and production, not from
+memory of what was intended. Where a task is only *coded*, it is
+`in_progress`, not `complete`: the plan's own rule is that a journey stage may
+not be claimed on unit tests alone.
+
+| Task | Status | Evidence |
+|---|---|---|
+| 1 Release chain | complete | No `replace` blocks in `backend/go.mod`; `backend/v0.3.0` tagged; sneat-go pins it. |
+| 2 Ecosystem docs | in_progress | backstage has `spec/features/gametable/` + `spec/ideas/gametable.md`. **`TOP-PRIORITIES.md` was never repointed** — it still lists SneatBot / GameBoard+CommittedMe / WhatsApp. |
+| 3 Honest copy | complete | Demo banner at `web/src/views/venue-portal.ts:183`. |
+| 4 Real Space | in_progress | `web/src/real-venue-state.ts` provisions via `create_space`. Not verified against production — no venue is bootstrapped yet. |
+| 5 Calendarius happening | in_progress | Published via `happening_create` in the same module; same verification gap. |
+| 6 ToGethered link | in_progress | `web/src/togethered-link.ts`; same verification gap. |
+| 7 Bookius write path | complete | `booking_types_create` / `bookings_create` live on `api.sneat.cloud`; capacity refusal is server-side (`facade4bookius.ErrBookingSlotFull` → 409). |
+| 8 Consume Bookius | **blocked** | Bookius cannot serve the frozen bot contract yet — see the task. |
+| 9 Assetus assets | planning | The only `GameAssetWriter` implementation is `InMemoryTestRig` in `facade4gametable/adapters.go` — a test double in a production package. No real Assetus adapter exists. |
+| 10-13 | planning | `/v1/public/events` returns `[]`: nothing is bootstrapped. Needs a signed-in Firebase ID token (project `sneat-eur3-1`) — founder-keyed. |
+| 14 Delete InMemoryRepository | complete | PR #45 (`e4ff415`), scoped as this plan directed. Bookings deliberately excluded — they are task 8's to move. |
+| 15 WhatsApp | planning | Critical path is Meta template review, founder-owned. |
+| 16 Telegram polish | planning | Off the critical path by design. |
+
+Also verified closed: both CORS prerequisites merged in the correct order
+(competios #79 before sneat-go #998) and confirmed live — `api.sneat.cloud`
+answers `gametable.space` with `Vary: Origin, ..., Accept` intact.
+
+**Merged is not live.** `.github/workflows/gametable-ci.yml` sets
+`disable-version-bumping: true` deliberately, so no `backend/vX.Y.Z` tag is
+cut on merge. A backend change reaches production only when someone tags it
+and bumps the pin in sneat-go.
+
 ## Tasks
 
 ### Task 1: Publish the three-repo release chain
@@ -154,7 +188,7 @@ landing into.
 **Repository:** sneat-co/gametable, sneat-co/sneat-bots, sneat-co/sneat-go
 **Verifies:** —
 **Depends-On:** —
-**Status:** planning
+**Status:** complete
 
 A provider-first release wave in strict order: **gametable/backend →
 sneat-bots → sneat-go.** Replace `gametable/backend`'s local `replace`
@@ -176,7 +210,7 @@ repos can build in CI while these `replace` blocks stand.
 **Repository:** sneat-co/backstage
 **Verifies:** —
 **Depends-On:** —
-**Status:** planning
+**Status:** in_progress
 
 Commit the staged GameTable umbrella, child features and Idea from backstage
 `main` via a worktree and PR. Repoint `TOP-PRIORITIES.md` to a single
@@ -189,7 +223,7 @@ as its two halves, naming what it displaces.
 **Repository:** sneat-co/gametable
 **Verifies:** landing-and-conversion#ac:honest-claims-enforced
 **Depends-On:** —
-**Status:** planning
+**Status:** complete
 
 Move FIDE/ICU TRF export, automated match pairing, zero-latency live brackets
 and unified rosters out of present-tense claims into an explicit forward-looking
@@ -204,7 +238,7 @@ reviews the copy diff before it redeploys.**
 **Repository:** sneat-co/gametable
 **Verifies:** gaming-venue-profile#ac:venue-profile-persists
 **Depends-On:** —
-**Status:** planning
+**Status:** in_progress
 
 Provision the venue through the existing `create_space` path so the profile
 lives in Spaceus rather than `localStorage`, and read it back on both the
@@ -217,7 +251,7 @@ must render the same record.
 **Repository:** sneat-co/gametable
 **Verifies:** gaming-events-and-nights#ac:happening-persists-in-calendarius
 **Depends-On:** 4
-**Status:** planning
+**Status:** in_progress
 
 Publish the venue's real recurring schedule (Board Games Mon, Kill Team Wed,
 Yu-Gi-Oh Thu, MTG Thu+Sun, 40k/AoS Sat, Pokémon Sat) as Calendarius recurring
@@ -230,7 +264,7 @@ occurrences on the public portal.
 **Repository:** sneat-co/gametable, sneat-co/togethered
 **Verifies:** gaming-events-and-nights#ac:anonymous-rsvp-updates-count
 **Depends-On:** 5
-**Status:** planning
+**Status:** in_progress
 
 Mint the ToGethered spot-day link for a venue occurrence and surface it on both
 the operator console (copy-to-clipboard) and the public portal. A cold visitor
@@ -243,7 +277,7 @@ move the public aggregate — with the operator seeing the change.
 **Repository:** sneat-co/bookius
 **Verifies:** —
 **Depends-On:** —
-**Status:** planning
+**Status:** complete
 
 Implement the minimum real booking lifecycle the audit found missing:
 `booking_types_create` and `bookings_create` with a durable write and
@@ -258,12 +292,36 @@ silently narrow it back to a GameTable-local store.**
 **Repository:** sneat-co/gametable
 **Verifies:** table-space-management#ac:table-configuration-persists
 **Depends-On:** 7
-**Status:** planning
+**Status:** blocked
 
 Point GameTable's table reservation flow at Bookius and delete
 `backend/facade4gametable/booking_engine.go` and `TableBookingRepository`,
 resolving the contradiction with `AGENTS.md`. The Telegram bot's booking
 callbacks move to the same path.
+
+**Blocked 2026-09-01.** Bookius' generic booking surface is exactly four
+methods — `CreateBookingType`, `GetBookingType`, `CreateBooking`, `GetBooking`.
+Task 7 met its scope floor (capacity authority) honestly, but the frozen
+`botapp.VenueBotService` needs seven booking behaviours and Bookius has no
+equivalent for five of them:
+
+| `VenueBotService` needs | Bookius |
+|---|---|
+| `CreateReservation`, `GetBooking` | yes |
+| `GetBookingByInviteToken` | no |
+| `CancelReservation` | no cancel or status update |
+| `GetCustomerReservations` | no list |
+| `GetTableAvailability` / `FindAvailableTables` | no list-by-table-and-date |
+| `RSVPToReservation` | no — and per founder decision 3 RSVP belongs to ToGethered, so it may not belong in Bookius at all |
+
+Bookius' rich `CompetitionEntry` aggregate (cancel, expire, waitlist, refunds)
+is the Competios entry-payment flow — a different aggregate, not this one.
+
+Deleting `booking_engine.go` now would mean reimplementing a booking lifecycle
+inside GameTable, which is exactly what this task exists to prevent. Per the
+task-7 instruction the trade-off is reported rather than absorbed. **Founder
+decision needed:** extend Bookius with the missing lifecycle, or keep bookings
+GameTable-local and record the exception.
 
 ### Task 9: Tables and game library as real Assetus assets
 
@@ -334,7 +392,7 @@ epilogue branches. Exit gate: no stage relies on seeded or browser-local data.
 **Repository:** sneat-co/gametable, sneat-co/sneat-go
 **Verifies:** —
 **Depends-On:** —
-**Status:** planning
+**Status:** complete
 
 `dal4gametable.InMemoryRepository` is the only implementation of the repository
 ports and `sneat-go` wires it into the **production** host, so venue bot
