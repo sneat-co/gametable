@@ -14,6 +14,12 @@ status: Draft
 
 The physical room, zone, and table management engine: table numbers, shapes, dimensions, seating capacity, live status (`available`, `reserved`, `in_play`, `maintenance`), and reservation scheduling.
 
+## Contents
+
+| Child | Description |
+|---|---|
+| [floor-plan-editor](floor-plan-editor/README.md) | The visual floor plan: where each table stands, which way it faces, and where its seats are — standard shapes and custom-drawn convex outlines, chairs and benches, stored on the venue's own Space record so the layout survives the browser it was drawn in. |
+
 ## Problem
 
 Gaming spaces have heterogeneous physical tables (standard 4-tops, 6x4 wargaming tables with terrain, private RPG rooms) and varied booking rules (per-hour, per-session, or table cover fee). Without visual table management, staff double-book tables or allocate 6x4 tables to 2-player card games while 40k players wait.

@@ -7,6 +7,7 @@ import { renderTableSettingsView, attachTableSettingsEvents } from './views/tabl
 import { renderVenuePortalView, attachVenuePortalEvents, isPortalTabSlug } from './views/venue-portal.ts';
 import { renderOperatorConsoleView, attachOperatorEvents } from './views/operator-console.ts';
 import { renderVenuesListView } from './views/venues-list.ts';
+import { renderFloorPlanEditorView, attachFloorPlanEditorEvents } from './views/floor-plan-editor.ts';
 import { renderVenueRegistrationView, attachVenueRegisterEvents } from './views/venue-register.ts';
 import { renderLandingPageView, attachLandingPageEvents } from './views/landing-page.ts';
 import { updateHeaderAuthState, initFirebaseAuthListener } from './auth.ts';
@@ -23,6 +24,7 @@ import { applyThemeForPath } from './theme.ts';
 import { applyPageMeta } from './page-meta.ts';
 import { getVenueBySlug } from './venue-registry.ts';
 import { attachThemeToggle, attachNavToggle } from './components/layout.ts';
+import { FLOOR_PLAN_ROUTE, MANAGE_VENUE_TAB_ROUTE } from './route-patterns.ts';
 
 export function handleRoute(): void {
   const path = window.location.pathname;
@@ -50,7 +52,20 @@ export function handleRoute(): void {
     return;
   }
 
-  // 1c. Match /manage/venue/:venueSlug/table/:tableId (and /tables/:tableId)
+  // 1c. Match /manage/venue/:venueSlug/floor-plan
+  //
+  // ORDERING IS CORRECTNESS HERE, not tidiness. The generic
+  // /manage/venue/:slug/:tab rule below matches 'floor-plan' — its character
+  // class includes the hyphen — so it would claim this URL and render the
+  // operator console with an unknown tab. This rule must stay above it.
+  const floorPlanMatch = path.match(FLOOR_PLAN_ROUTE);
+  if (floorPlanMatch) {
+    appRoot.innerHTML = renderFloorPlanEditorView(floorPlanMatch[1]);
+    attachFloorPlanEditorEvents(floorPlanMatch[1]);
+    return;
+  }
+
+  // 1d. Match /manage/venue/:venueSlug/table/:tableId (and /tables/:tableId)
   const tableSettingsMatch = path.match(/^\/manage\/venue\/([a-zA-Z0-9_-]+)\/(?:table|tables)\/([a-zA-Z0-9_-]+)(?:\/settings)?\/?$/);
   if (tableSettingsMatch) {
     appRoot.innerHTML = renderTableSettingsView(tableSettingsMatch[1], tableSettingsMatch[2]);
@@ -59,7 +74,7 @@ export function handleRoute(): void {
   }
 
   // 2. Match /manage/venue/:venueSlug/:tab?
-  const manageMatch = path.match(/^\/manage\/venue\/([a-zA-Z0-9_-]+)(?:\/([a-zA-Z0-9_-]+))?\/?$/);
+  const manageMatch = path.match(MANAGE_VENUE_TAB_ROUTE);
   if (manageMatch) {
     appRoot.innerHTML = renderOperatorConsoleView(manageMatch[1], manageMatch[2] || 'overview');
     attachOperatorEvents();

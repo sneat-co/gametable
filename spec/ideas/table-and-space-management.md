@@ -8,7 +8,7 @@ status: Specifying
 **Status:** Specifying
 **Date:** 2026-08-18
 **Owner:** alex
-**Promotes To:** table-space-management
+**Promotes To:** table-space-management, table-space-management/floor-plan-editor
 **Supersedes:** —
 **Related Ideas:** extends:gametable
 
@@ -38,6 +38,7 @@ Expose a visual table and room configuration system powered by `bookius` (`book-
 ## Not Doing (and Why)
 
 - Full 3D architectural CAD modeling — simple 2D grid/list layout is sufficient for MVP.
+- Free pointer dragging of tables and seats, and concave outlines, in the first floor plan editor. The line above is the authority for that cut: a form-driven 2D layout — shape presets, typed dimensions, 15-degree rotation steps, typed or clicked positions, click-to-place convex outlines — is what "simple 2D grid layout" means here, and it has the side benefit of being fully keyboard operable. Dragging and concave outlines are a later increment.
 
 ## Key Assumptions to Validate
 
@@ -47,7 +48,7 @@ Expose a visual table and room configuration system powered by `bookius` (`book-
 
 ## SpecScore Integration
 
-- **Promotes to:** `table-space-management`
+- **Promotes to:** `table-space-management`, `table-space-management/floor-plan-editor`
 - **Dependencies:** `bookius`
 
 ## Open Questions

@@ -1,0 +1,296 @@
+// The editor's state machine — pure, DOM-free, and the whole reason the
+// form-driven editor can be tested without a browser.
+//
+// Every operator gesture is one function here: pick a preset, retype a size,
+// choose a rotation, click a placement cell, click outline vertices, add or
+// remove a seat. Each returns a NEW state, and each carries its own message so
+// a rejection (a concave outline, a full plan) is something the view can show
+// rather than something the state silently swallows.
+
+import { snapRotation } from './geometry.ts';
+import { emptyPlan, type Plan, type PlanItem, type Point, type SeatKind, type ShapeSpec } from './model.ts';
+import {
+  addItem,
+  addSeat,
+  appendVertex,
+  createItemFromPreset,
+  findItem,
+  nextItemId,
+  polygonFromVertices,
+  relayoutSeats,
+  removeItem,
+  removeLastVertex,
+  removeSeat,
+  setItemPosition,
+  setItemRotation,
+  setItemShape,
+  setSeatKind,
+  updateItem,
+} from './operations.ts';
+import { shapeFromPreset, type PresetId, type PresetParams } from './presets.ts';
+
+export type EditorMessageKind = 'info' | 'error' | 'success';
+
+export interface EditorMessage {
+  kind: EditorMessageKind;
+  text: string;
+}
+
+export interface EditorState {
+  plan: Plan;
+  selectedItemId: string | null;
+  /** `drawing` collects clicked vertices for a custom convex outline. */
+  mode: 'idle' | 'drawing';
+  draftVertices: Point[];
+  message: EditorMessage | null;
+  /** True once the plan differs from what was last loaded or saved. */
+  dirty: boolean;
+  /** Prefix for generated item ids — hosts name their own things. */
+  idPrefix: string;
+}
+
+export interface EditorStateOptions {
+  plan?: Plan;
+  idPrefix?: string;
+}
+
+export function initialEditorState(options: EditorStateOptions = {}): EditorState {
+  return {
+    plan: options.plan ?? emptyPlan(),
+    selectedItemId: null,
+    mode: 'idle',
+    draftVertices: [],
+    message: null,
+    dirty: false,
+    idPrefix: options.idPrefix ?? 'item',
+  };
+}
+
+function withMessage(state: EditorState, kind: EditorMessageKind, text: string): EditorState {
+  return { ...state, message: { kind, text } };
+}
+
+export function clearMessage(state: EditorState): EditorState {
+  return { ...state, message: null };
+}
+
+/** Replaces the whole plan — a load from the backend, or a discard-and-reload. */
+export function loadPlan(state: EditorState, plan: Plan): EditorState {
+  return {
+    ...state,
+    plan,
+    selectedItemId: plan.items.some((i) => i.id === state.selectedItemId) ? state.selectedItemId : null,
+    mode: 'idle',
+    draftVertices: [],
+    dirty: false,
+    message: null,
+  };
+}
+
+/** Marks the current plan as the saved one without touching its contents. */
+export function markSaved(state: EditorState): EditorState {
+  return { ...state, dirty: false };
+}
+
+export function selectItem(state: EditorState, id: string | null): EditorState {
+  if (id !== null && !findItem(state.plan, id)) {
+    return withMessage(state, 'error', `No item "${id}" on this plan.`);
+  }
+  return { ...state, selectedItemId: id, message: null };
+}
+
+export function selectedItem(state: EditorState): PlanItem | null {
+  return state.selectedItemId ? (findItem(state.plan, state.selectedItemId) ?? null) : null;
+}
+
+// ---------------------------------------------------------------------------
+// Adding items
+// ---------------------------------------------------------------------------
+
+export interface AddPresetInput {
+  preset: PresetId;
+  params?: PresetParams;
+  position: Point;
+  label?: string;
+  category?: string;
+  status?: string;
+  seatCount?: number;
+  seatKind?: SeatKind;
+}
+
+export function addPresetItem(state: EditorState, input: AddPresetInput): EditorState {
+  const id = nextItemId(state.plan, state.idPrefix);
+  const item = createItemFromPreset(id, input.preset, input.position, input.params ?? {}, {
+    ...(input.label ? { label: input.label } : {}),
+    ...(input.category ? { category: input.category } : {}),
+    ...(input.status ? { status: input.status } : {}),
+    ...(input.seatCount === undefined ? {} : { seatCount: input.seatCount }),
+    ...(input.seatKind ? { seatKind: input.seatKind } : {}),
+  });
+  const result = addItem(state.plan, item);
+  if (!result.ok) return withMessage(state, 'error', result.reason);
+  return {
+    ...state,
+    plan: result.value,
+    selectedItemId: item.id,
+    dirty: true,
+    message: { kind: 'success', text: `Added ${item.label}.` },
+  };
+}
+
+export function deleteSelectedItem(state: EditorState): EditorState {
+  if (!state.selectedItemId) return withMessage(state, 'error', 'Select an item first.');
+  const result = removeItem(state.plan, state.selectedItemId);
+  if (!result.ok) return withMessage(state, 'error', result.reason);
+  return {
+    ...state,
+    plan: result.value,
+    selectedItemId: null,
+    dirty: true,
+    message: { kind: 'info', text: 'Item removed.' },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Editing the selected item
+// ---------------------------------------------------------------------------
+
+function mutateSelected(state: EditorState, update: (item: PlanItem) => PlanItem, note?: EditorMessage): EditorState {
+  if (!state.selectedItemId) return withMessage(state, 'error', 'Select an item first.');
+  const result = updateItem(state.plan, state.selectedItemId, update);
+  if (!result.ok) return withMessage(state, 'error', result.reason);
+  return { ...state, plan: result.value, dirty: true, message: note ?? null };
+}
+
+/** Rotation comes from a select of 15-degree steps; free angles are snapped. */
+export function setSelectedRotation(state: EditorState, deg: number): EditorState {
+  return mutateSelected(state, (item) => setItemRotation(item, snapRotation(deg)));
+}
+
+export function setSelectedPosition(state: EditorState, position: Point): EditorState {
+  return mutateSelected(state, (item) => setItemPosition(item, position, state.plan));
+}
+
+/** Click-a-cell placement: the keyboard-reachable stand-in for dragging. */
+export function placeSelectedAtCell(state: EditorState, cell: Point): EditorState {
+  return setSelectedPosition(state, cell);
+}
+
+export function renameSelected(state: EditorState, label: string): EditorState {
+  return mutateSelected(state, (item) => ({ ...item, label }));
+}
+
+export function setSelectedStatus(state: EditorState, status: string): EditorState {
+  return mutateSelected(state, (item) => ({ ...item, status }));
+}
+
+export function setSelectedPreset(state: EditorState, preset: PresetId, params: PresetParams = {}): EditorState {
+  return mutateSelected(state, (item) => setItemShape(item, shapeFromPreset(preset, params)));
+}
+
+export function setSelectedShape(state: EditorState, shape: ShapeSpec): EditorState {
+  return mutateSelected(state, (item) => setItemShape(item, shape));
+}
+
+export function setSelectedSeatCount(state: EditorState, count: number): EditorState {
+  return mutateSelected(state, (item) => relayoutSeats(item, count, item.seats[0]?.kind ?? 'chair'));
+}
+
+export function setSelectedSeatKind(state: EditorState, kind: SeatKind): EditorState {
+  return mutateSelected(state, (item) => setSeatKind(item, kind));
+}
+
+export function addSeatToSelected(state: EditorState, kind?: SeatKind): EditorState {
+  const item = selectedItem(state);
+  if (!item) return withMessage(state, 'error', 'Select an item first.');
+  const result = addSeat(item, kind);
+  if (!result.ok) return withMessage(state, 'error', result.reason);
+  const updated = result.value;
+  return mutateSelected(state, () => updated);
+}
+
+export function removeSeatFromSelected(state: EditorState, seatId: string): EditorState {
+  const item = selectedItem(state);
+  if (!item) return withMessage(state, 'error', 'Select an item first.');
+  const result = removeSeat(item, seatId);
+  if (!result.ok) return withMessage(state, 'error', result.reason);
+  const updated = result.value;
+  return mutateSelected(state, () => updated);
+}
+
+// ---------------------------------------------------------------------------
+// Custom outlines — click to place vertices, convex only
+// ---------------------------------------------------------------------------
+
+export function beginCustomDraw(state: EditorState): EditorState {
+  return {
+    ...state,
+    mode: 'drawing',
+    draftVertices: [],
+    message: { kind: 'info', text: 'Click the floor to place each corner. The outline must stay convex.' },
+  };
+}
+
+export function cancelCustomDraw(state: EditorState): EditorState {
+  return { ...state, mode: 'idle', draftVertices: [], message: null };
+}
+
+/**
+ * One clicked corner. A click that would bend the outline back on itself is
+ * REFUSED with the reason shown — the previous outline is kept untouched
+ * rather than being quietly repaired into something the operator did not draw.
+ */
+export function addDraftVertex(state: EditorState, point: Point): EditorState {
+  if (state.mode !== 'drawing') return withMessage(state, 'error', 'Start a custom outline first.');
+  const result = appendVertex(state.draftVertices, point);
+  if (!result.ok) return withMessage(state, 'error', result.reason);
+  return { ...state, draftVertices: result.value, message: null };
+}
+
+export function undoDraftVertex(state: EditorState): EditorState {
+  if (state.mode !== 'drawing') return state;
+  return { ...state, draftVertices: removeLastVertex(state.draftVertices), message: null };
+}
+
+export interface CommitDraftInput {
+  label?: string;
+  seatCount?: number;
+  seatKind?: SeatKind;
+  category?: string;
+  status?: string;
+}
+
+/** Turns the collected corners into a real item, centred on their centroid. */
+export function commitCustomDraw(state: EditorState, input: CommitDraftInput = {}): EditorState {
+  if (state.mode !== 'drawing') return withMessage(state, 'error', 'Start a custom outline first.');
+  const built = polygonFromVertices(state.draftVertices);
+  if (!built.ok) return withMessage(state, 'error', built.reason);
+
+  const id = nextItemId(state.plan, state.idPrefix);
+  const seatKind = input.seatKind ?? 'chair';
+  const seatCount = input.seatCount ?? state.draftVertices.length;
+  const base: PlanItem = {
+    id,
+    label: input.label ?? id,
+    shape: built.value.shape,
+    x: built.value.origin.x,
+    y: built.value.origin.y,
+    rotationDeg: 0,
+    seats: [],
+    ...(input.category ? { category: input.category } : {}),
+    ...(input.status ? { status: input.status } : {}),
+  };
+  const item = relayoutSeats(base, seatCount, seatKind);
+  const result = addItem(state.plan, item);
+  if (!result.ok) return withMessage(state, 'error', result.reason);
+
+  return {
+    ...state,
+    plan: result.value,
+    selectedItemId: id,
+    mode: 'idle',
+    draftVertices: [],
+    dirty: true,
+    message: { kind: 'success', text: `Added custom outline ${item.label}.` },
+  };
+}
