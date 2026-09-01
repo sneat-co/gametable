@@ -34,6 +34,13 @@ type TableBookingRepository interface {
 	ListCustomerBookings(ctx context.Context, spaceID coretypes.SpaceID, userID string) ([]models4gametable.TableBookingRecord, error)
 	UpdateBookingStatus(ctx context.Context, spaceID coretypes.SpaceID, bookingID string, status models4gametable.BookingStatus) error
 	SaveRSVP(ctx context.Context, spaceID coretypes.SpaceID, bookingID string, rsvp models4gametable.RSVPEntry) error
+}
+
+// CustomerPreferenceRepository defines persistence for a player's per-venue
+// preferences. Split out of TableBookingRepository because favourites are
+// GameTable's own data and stay here, whereas bookings belong to Bookius as
+// the capacity authority.
+type CustomerPreferenceRepository interface {
 	GetCustomerPreferences(ctx context.Context, spaceID coretypes.SpaceID, userID string) (*models4gametable.CustomerPreferenceRecord, error)
 	ToggleFavouriteTable(ctx context.Context, spaceID coretypes.SpaceID, userID string, tableID string) (isFavourite bool, err error)
 }

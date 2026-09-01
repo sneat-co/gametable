@@ -18,7 +18,7 @@ func TestTableBookingService_AvailabilityAndBooking(t *testing.T) {
 	spaceID := coretypes.SpaceID("space-gathering-limerick")
 
 	spec := models4gametable.GetTheGatheringPilotSpec()
-	bookingService := NewTableBookingService(repo, spec.Tables, spec.Happenings)
+	bookingService := NewTableBookingService(repo, repo, spec.Tables, spec.Happenings)
 
 	date := "2026-08-24" // Monday
 
@@ -113,7 +113,7 @@ func TestTableBookingService_ConcurrentRaceCondition(t *testing.T) {
 	spaceID := coretypes.SpaceID("space-gathering-limerick")
 
 	spec := models4gametable.GetTheGatheringPilotSpec()
-	bookingService := NewTableBookingService(repo, spec.Tables, spec.Happenings)
+	bookingService := NewTableBookingService(repo, repo, spec.Tables, spec.Happenings)
 
 	date := "2026-08-25" // Tuesday
 	numGoroutines := 10

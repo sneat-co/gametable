@@ -10,6 +10,8 @@ import (
 	"github.com/sneat-co/gametable/backend/models4gametable"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/extension"
+	"github.com/sneat-co/sneat-go-core/facade"
+	"github.com/sneat-co/sneat-go-core/sneatcoretesting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -52,10 +54,18 @@ func TestGetVenueSummary_Endpoint(t *testing.T) {
 func TestTelegramBot_StatusAndDisconnect(t *testing.T) {
 	_ = Extension()
 
+	// Bot settings are persisted through facade.GetSneatDB now, so the request
+	// context must carry a database. One shared db across the three steps, so
+	// they see each other's writes exactly as a real request sequence would.
+	db := sneatcoretesting.NewMemoryDB()
+	withDB := func(r *http.Request) *http.Request {
+		return r.WithContext(facade.WithSneatDB(r.Context(), db))
+	}
+
 	// 1. Initial status -> not configured
 	reqStatus := httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/space-gathering-limerick/telegram_bot/status", nil)
 	wStatus := httptest.NewRecorder()
-	handleGetTelegramBotStatus(wStatus, reqStatus)
+	handleGetTelegramBotStatus(wStatus, withDB(reqStatus))
 	assert.Equal(t, http.StatusOK, wStatus.Code)
 
 	var statusResp models4gametable.TelegramBotStatusResponse
@@ -69,13 +79,13 @@ func TestTelegramBot_StatusAndDisconnect(t *testing.T) {
 	})
 	reqConn := httptest.NewRequest(http.MethodPost, "/v0/gametable/spaces/space-gathering-limerick/telegram_bot/connect", bytes.NewReader(connectReqBody))
 	wConn := httptest.NewRecorder()
-	handleConnectTelegramBot(wConn, reqConn)
+	handleConnectTelegramBot(wConn, withDB(reqConn))
 	assert.Equal(t, http.StatusBadRequest, wConn.Code)
 
 	// 3. Disconnect
 	reqDis := httptest.NewRequest(http.MethodPost, "/v0/gametable/spaces/space-gathering-limerick/telegram_bot/disconnect", nil)
 	wDis := httptest.NewRecorder()
-	handleDisconnectTelegramBot(wDis, reqDis)
+	handleDisconnectTelegramBot(wDis, withDB(reqDis))
 	assert.Equal(t, http.StatusOK, wDis.Code)
 }
 

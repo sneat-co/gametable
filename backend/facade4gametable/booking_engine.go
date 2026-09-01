@@ -16,17 +16,20 @@ import (
 // TableBookingService provides the domain booking and availability logic.
 type TableBookingService struct {
 	bookingRepo ports4gametable.TableBookingRepository
+	prefRepo    ports4gametable.CustomerPreferenceRepository
 	tables      []models4gametable.TableAssetSpec
 	happenings  []models4gametable.GamingHappeningSpec
 }
 
 func NewTableBookingService(
 	bookingRepo ports4gametable.TableBookingRepository,
+	prefRepo ports4gametable.CustomerPreferenceRepository,
 	tables []models4gametable.TableAssetSpec,
 	happenings []models4gametable.GamingHappeningSpec,
 ) *TableBookingService {
 	return &TableBookingService{
 		bookingRepo: bookingRepo,
+		prefRepo:    prefRepo,
 		tables:      tables,
 		happenings:  happenings,
 	}
@@ -130,7 +133,7 @@ func (s *TableBookingService) FindAvailableTables(
 	startTime string,
 	endTime string,
 ) ([]models4gametable.TableAssetSpec, error) {
-	prefs, err := s.bookingRepo.GetCustomerPreferences(ctx, spaceID, userID)
+	prefs, err := s.prefRepo.GetCustomerPreferences(ctx, spaceID, userID)
 	if err != nil {
 		prefs = &models4gametable.CustomerPreferenceRecord{}
 	}
@@ -291,7 +294,7 @@ func (s *TableBookingService) ToggleFavouriteTable(
 	userID string,
 	tableID string,
 ) (bool, error) {
-	return s.bookingRepo.ToggleFavouriteTable(ctx, spaceID, userID, tableID)
+	return s.prefRepo.ToggleFavouriteTable(ctx, spaceID, userID, tableID)
 }
 
 // GetCustomerReservations lists upcoming bookings for a user.
@@ -309,7 +312,7 @@ func (s *TableBookingService) GetCustomerFavourites(
 	spaceID coretypes.SpaceID,
 	userID string,
 ) ([]string, error) {
-	p, err := s.bookingRepo.GetCustomerPreferences(ctx, spaceID, userID)
+	p, err := s.prefRepo.GetCustomerPreferences(ctx, spaceID, userID)
 	if err != nil {
 		return []string{}, nil
 	}
