@@ -18,6 +18,7 @@ import (
 	"github.com/sneat-co/sneat-go-core/apicore"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/extension"
+	"github.com/sneat-co/sneat-go-core/facade"
 	"github.com/strongo/logus"
 )
 
@@ -65,8 +66,21 @@ func initSharedServices() {
 		inMemoryRepo = dal4gametable.NewInMemoryRepository()
 		spec := models4gametable.GetTheGatheringPilotSpec()
 
-		telegramService = facade4gametable.NewTelegramIntegrationService(inMemoryRepo, nil)
-		bookingService = facade4gametable.NewTableBookingService(inMemoryRepo, spec.Tables, spec.Happenings)
+		// Venue bot connections are persisted in Firestore via dalgo. The
+		// database is resolved per request (facade.GetSneatDB is not
+		// initialised yet at extension-construction time), which is what makes
+		// a connection outlive the Cloud Run instance that accepted it.
+		telegramService = facade4gametable.NewTelegramIntegrationService(
+			dal4gametable.NewTelegramBotRepositoryWithProvider(facade.GetSneatDB), nil)
+		// Favourites are persisted; bookings are still in-memory pending the
+		// move onto Bookius (task-8), which needs a booking lifecycle Bookius
+		// does not expose yet — see spec/plans/the-gathering-pilot.md.
+		bookingService = facade4gametable.NewTableBookingService(
+			inMemoryRepo,
+			dal4gametable.NewCustomerPreferenceRepositoryWithProvider(facade.GetSneatDB),
+			spec.Tables,
+			spec.Happenings,
+		)
 		sharedVenueBotSvc = botapp.NewFacadeVenueBotService(
 			spec.Venue,
 			spec.Tables,
