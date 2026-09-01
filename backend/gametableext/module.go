@@ -113,6 +113,9 @@ func registerRoutes(handle extension.HTTPHandleFunc) {
 	handle(http.MethodGet, "/v0/gametable/spaces/:spaceId/telegram_bot/status", handleGetTelegramBotStatus)
 	handle(http.MethodPost, "/v0/gametable/spaces/:spaceId/telegram_bot/disconnect", handleDisconnectTelegramBot)
 	handle(http.MethodGet, "/v0/gametable/spaces/:spaceId/summary", handleGetVenueSummary)
+	// Floor plan routes live in floor_plan_routes.go — unlike the four above,
+	// they verify the request (authentication + CORS) before doing anything.
+	registerFloorPlanRoutes(handle)
 }
 
 func extractSpaceIDFromPath(path string) (coretypes.SpaceID, error) {
