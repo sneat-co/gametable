@@ -7,6 +7,7 @@ import {
   cancelCustomDraw,
   clearMessage,
   commitCustomDraw,
+  describeValidationIssues,
   deleteSelectedItem,
   initialEditorState,
   loadPlan,
@@ -24,6 +25,7 @@ import {
   setSelectedShape,
   setSelectedStatus,
   undoDraftVertex,
+  withValidationIssues,
   type EditorState,
 } from './editor-state.ts';
 import { MAX_SEATS_PER_ITEM, emptyPlan } from './model.ts';
@@ -252,5 +254,32 @@ describe('load, save and messages', () => {
 
   it('clears the message', () => {
     expect(clearMessage(withOneTable()).message).toBeNull();
+  });
+});
+
+describe('save-time validation', () => {
+  it('names the first few problems and counts the rest', () => {
+    const message = describeValidationIssues([
+      { path: 'items[0].shape', message: 'rect width and height must be positive numbers' },
+      { path: 'items[1].seats', message: 'too many seats' },
+      { path: 'items[2].id', message: 'item id is required' },
+      { path: 'items[3].id', message: 'duplicate item id' },
+    ]);
+    expect(message).toContain('items[0].shape: rect width');
+    expect(message).toContain('(and 1 more)');
+  });
+
+  it('says nothing when there is nothing wrong', () => {
+    expect(describeValidationIssues([])).toBe('');
+    const state = withOneTable();
+    expect(withValidationIssues(state, [])).toBe(state);
+  });
+
+  it('records the refusal without touching the plan', () => {
+    const state = withOneTable();
+    const refused = withValidationIssues(state, [{ path: 'items', message: 'too many items' }]);
+    expect(refused.message?.kind).toBe('error');
+    expect(refused.message?.text).toContain('too many items');
+    expect(refused.plan).toBe(state.plan);
   });
 });

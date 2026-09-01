@@ -51,6 +51,17 @@ for MVP" — is the authority. Convexity is not only a simplification: it is wha
 makes each edge's outward normal unambiguous, and therefore what makes automatic
 seat placement correct without hand-editing.
 
+**Code complete is not acceptance.** Tasks 1-4 are implementation and they are
+done and merged. The acceptance criterion they serve —
+`floor-plan-layout-persists-across-devices` — asserts that a colleague on
+another device sees the same plan, and that cannot be true of a backend that is
+not deployed. The floor plan routes reach production only through a backend tag
+and a consumer pin bump, which is a deliberate human checkpoint, so task 5
+exists to hold the AC open until it has actually been observed: tasks 1-4 name
+the AC because they build toward it, but the plan is not done while task 5 is
+blocked. Marking the AC verified on the strength of passing tests would be
+exactly the kind of claim this project's spec discipline exists to prevent.
+
 ## Tasks
 
 ### Task 1: Domain-neutral plan geometry and renderer
@@ -112,6 +123,25 @@ adapter at the API boundary, and render every transport failure as "storage is
 not reachable" without asserting a cause the browser cannot see. Ship read-only
 value in the same deploy: the Tables tab draws the venue's own tables through
 the same renderer, labelled as browser-local.
+
+### Task 5: Verify the layout survives a second device
+
+**Id:** task-5
+**Repository:** sneat-co/gametable
+**Verifies:** table-space-management/floor-plan-editor#ac:floor-plan-layout-persists-across-devices
+**Depends-On:** 4
+**Status:** blocked
+
+Observe the acceptance criterion against a deployed backend: one operator saves
+a layout, a colleague who is a member of the same Space opens the editor in a
+different browser and sees it, and a non-member is refused.
+
+**Blocked on the backend release chain.** The floor plan routes are merged but
+not deployed: production runs a tagged `backend/vX.Y.Z` that consumers pin, and
+cutting that tag is a human checkpoint this plan does not own. Until it runs,
+`GET`/`PUT .../floor_plan` are absent from the deployed API, the editor renders
+its honest unreachable state, and this AC cannot be observed — by anyone, in
+either direction. Nothing here is waiting on code.
 
 ## Open Questions
 

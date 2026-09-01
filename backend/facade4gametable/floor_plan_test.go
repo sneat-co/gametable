@@ -3,12 +3,15 @@ package facade4gametable
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/dal-go/dalgo/dal"
+	dalrecord "github.com/dal-go/record"
 	"github.com/sneat-co/gametable/backend/models4gametable"
+	"github.com/sneat-co/sneat-core-modules/spaceus/dal4spaceus"
 	"github.com/sneat-co/sneat-core-modules/spaceus/dbo4spaceus"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/facade"
@@ -51,6 +54,24 @@ func newFloorPlanTestSpace(t *testing.T, memberIDs ...string) (context.Context, 
 
 func userCtx(ctx context.Context, userID string) facade.ContextWithUser {
 	return facade.NewContextWithUserID(ctx, userID)
+}
+
+// anonymousUserContext is the shape an in-process caller with no signed-in user
+// would arrive with. facade.NewContextWithUserID panics on an empty id, so the
+// only way to reach that state — and the only way to test the guard against it
+// — is a UserContext that reports one.
+type anonymousUserContext struct{}
+
+func (anonymousUserContext) GetUserID() string { return "" }
+
+func anonymousCtx(ctx context.Context) facade.ContextWithUser {
+	return facade.NewContextWithUser(ctx, anonymousUserContext{})
+}
+
+// rawFloorPlanRecord stands in for a record written by a future build.
+type rawFloorPlanRecord struct {
+	SchemaVersion int    `json:"schemaVersion" firestore:"schemaVersion"`
+	UpdatedAt     string `json:"updatedAt" firestore:"updatedAt"`
 }
 
 func samplePlanRequest(expectedUpdatedAt string) models4gametable.SaveFloorPlanRequest {
@@ -213,4 +234,74 @@ func TestVenueFloorPlan_RejectsMalformedSpaceID(t *testing.T) {
 			})
 		})
 	}
+}
+
+// dal4spaceus skips its membership check entirely for an empty user id, so
+// without this guard the HTTP route's AuthenticationRequired option would be
+// the ONLY thing keeping an anonymous caller out — and any future in-process
+// caller (a bot handler, a cron job) would get unauthenticated read and write.
+func TestVenueFloorPlan_RejectsCallerWithNoUser(t *testing.T) {
+	ctx, _ := newFloorPlanTestSpace(t, testMember)
+	anonymous := anonymousCtx(ctx)
+
+	_, err := GetVenueFloorPlan(anonymous, testSpaceID)
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, facade.ErrUnauthorized), "anonymous read must be unauthorized, got: %v", err)
+
+	_, err = SaveVenueFloorPlan(anonymous, testSpaceID, samplePlanRequest(""))
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, facade.ErrUnauthorized), "anonymous write must be unauthorized, got: %v", err)
+
+	// And nothing was written by the refused save.
+	got, err := GetVenueFloorPlan(userCtx(ctx, testMember), testSpaceID)
+	require.NoError(t, err)
+	assert.Empty(t, got.Placements)
+}
+
+// The DBO's own doc comment promises a reader refuses a version it does not
+// recognise. Until this test the WRITE path kept that promise and the read path
+// did not.
+func TestGetVenueFloorPlan_RefusesAStoredVersionItCannotRead(t *testing.T) {
+	ctx, db := newFloorPlanTestSpace(t, testMember)
+	member := userCtx(ctx, testMember)
+
+	_, err := SaveVenueFloorPlan(member, testSpaceID, samplePlanRequest(""))
+	require.NoError(t, err)
+
+	// Rewrite the stored record as a future build would have left it.
+	// Written through a bare struct with no Validate method, because the real
+	// DBO refuses to serialise an unknown version — which is the point: only a
+	// build that understood version 2 could have written this record.
+	moduleKey := coretypes.NewSpaceModuleKey(testSpaceID, floorPlanModuleID)
+	future := &rawFloorPlanRecord{
+		SchemaVersion: models4gametable.FloorPlanSchemaVersion + 1,
+		UpdatedAt:     "2099-01-01T00:00:00Z",
+	}
+	require.NoError(t, db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return tx.Set(ctx, dalrecord.NewRecordWithData(moduleKey, future))
+	}))
+
+	_, err = GetVenueFloorPlan(member, testSpaceID)
+	require.Error(t, err)
+	assert.True(t, validation.IsBadRequestError(err), "expected a bad-request error, got: %v", err)
+	assert.Contains(t, err.Error(), "schemaVersion")
+}
+
+// preferDecided is belt-and-braces, not a workaround: this pins down that a
+// sentinel returned by the worker is still found by errors.Is at the top of the
+// dal4spaceus/dalgo chain, so a dependency bump that DID sever it would fail
+// here rather than silently turning every 409 into a 500.
+func TestSentinelSurvivesTheWorkerChain(t *testing.T) {
+	ctx, _ := newFloorPlanTestSpace(t, testMember)
+	sentinel := errors.New("probe sentinel")
+
+	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(userCtx(ctx, testMember), testSpaceID, floorPlanModuleID,
+		new(models4gametable.VenueFloorPlanDbo),
+		func(_ facade.ContextWithUser, _ dal.ReadwriteTransaction, _ *floorPlanWorkerParams) error {
+			return fmt.Errorf("%w: wrapped by the worker", sentinel)
+		})
+
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, sentinel),
+		"errors.Is no longer finds a worker sentinel through dal4spaceus/dalgo: %v", err)
 }

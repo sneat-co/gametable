@@ -33,7 +33,13 @@ export interface RenderPlanOptions {
   itemLabel?: (item: PlanItem) => string;
   /** Draws the placement grid behind the items. */
   grid?: { cols: number; rows: number };
-  /** Extra classes on the root `<svg>`. */
+  /**
+   * Extra classes on the root `<svg>`.
+   *
+   * CALLER-TRUSTED and interpolated verbatim — unlike every label and status,
+   * which are escaped. It is a developer-supplied constant by design; never
+   * pass user or record content through it.
+   */
   className?: string;
   /** Plan units of breathing room around the floor extent. */
   padding?: number;

@@ -33,9 +33,14 @@ export function outlinePoints(shape: ShapeSpec, circleSegments = CIRCLE_SEGMENTS
       const r = shape.diameter / 2;
       const n = Math.max(3, Math.round(circleSegments));
       const points: Point[] = [];
+      // Offset by half a segment so the MIDPOINT of the first edge sits exactly
+      // at 12 o'clock, rather than the first vertex. Seats are placed at edge
+      // midpoints, so this is what actually makes a 1-seat round table seat its
+      // occupant straight up — putting a vertex there would leave the lone seat
+      // half a segment off centre.
+      const start = -Math.PI / 2 - Math.PI / n;
       for (let i = 0; i < n; i += 1) {
-        // Start at the top so a 1-seat round table seats its occupant at 12 o'clock.
-        const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
+        const angle = start + (i / n) * Math.PI * 2;
         points.push({ x: r * Math.cos(angle), y: r * Math.sin(angle) });
       }
       return points;
@@ -177,9 +182,7 @@ export function normalizeDegrees(deg: number): number {
 export interface SeatLayoutOptions {
   /** Distance from the outline to the seat anchor, along the outward normal. */
   offset?: number;
-  /** Arc-length fraction in [0, 1) at which the run of seats starts. */
-  phase?: number;
-  /** Bench length along its edge. Clamped to the edge it lands on. */
+  /** Bench length along its edge. Clamped to the room its edge share allows. */
   benchLength?: number;
   /** Prefix for generated seat ids, e.g. the item id. */
   idPrefix?: string;
@@ -188,13 +191,75 @@ export interface SeatLayoutOptions {
 export const DEFAULT_SEAT_OFFSET = 26;
 export const DEFAULT_BENCH_LENGTH = 90;
 
+/** How many seats each edge gets, by proportional arc length. */
+export function allocateSeatsToEdges(edges: OutlineEdge[], count: number): number[] {
+  const counts = new Array<number>(edges.length).fill(0);
+  const wanted = Math.max(0, Math.floor(count));
+  const perimeter = edges.reduce((acc, e) => acc + e.length, 0);
+  if (wanted === 0 || perimeter === 0) return counts;
+
+  // Largest remainder (Hare quota): give each edge the whole part of its
+  // proportional share, then hand out what is left over to the edges with the
+  // biggest fractions.
+  const candidates: Array<{ index: number; remainder: number }> = [];
+  let assigned = 0;
+  edges.forEach((edge, i) => {
+    if (edge.length <= 0) return;
+    const exact = (wanted * edge.length) / perimeter;
+    const whole = Math.floor(exact);
+    counts[i] = whole;
+    assigned += whole;
+    candidates.push({ index: i, remainder: exact - whole });
+  });
+
+  let leftover = wanted - assigned;
+  if (leftover <= 0) return counts;
+
+  candidates.sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+
+  // Ties are the interesting case, and taking the first few would cluster them.
+  // A square asking for two seats has four equal remainders: picking edges 0
+  // and 1 puts both chairs on ADJACENT sides, where picking evenly spaced
+  // members of the tied group puts them opposite each other, which is what a
+  // two-seater table means.
+  for (let start = 0; start < candidates.length && leftover > 0; ) {
+    let end = start + 1;
+    while (end < candidates.length && Math.abs(candidates[end].remainder - candidates[start].remainder) < 1e-9) {
+      end += 1;
+    }
+    // Back into outline order before spreading. The sort above only breaks
+    // exact ties by index, and a circle's edge lengths are equal only to within
+    // floating-point error — so without this the "evenly spaced" pick would
+    // start from whichever edge happened to win in the last bits, and a
+    // one-seater round table would sit at an arbitrary point on the rim.
+    const group = candidates.slice(start, end).sort((a, b) => a.index - b.index);
+    const take = Math.min(leftover, group.length);
+    if (take === group.length) {
+      group.forEach((g) => {
+        counts[g.index] += 1;
+      });
+    } else {
+      for (let j = 0; j < take; j += 1) {
+        counts[group[Math.floor((j * group.length) / take)].index] += 1;
+      }
+    }
+    leftover -= take;
+    start = end;
+  }
+  return counts;
+}
+
 /**
- * Distributes `count` seats around an outline BY ARC LENGTH: every seat gets
- * an equal share of the perimeter and sits at the middle of its share.
+ * Distributes `count` seats around an outline BY ARC LENGTH: each edge gets a
+ * share of the seats proportional to its length, and an edge's share is spread
+ * across it at that edge's own sub-midpoints.
  *
- * That midpoint rule is what makes the obvious cases come out right without
- * any per-shape special-casing — four seats on a square land on the four edge
- * midpoints, six on a 2:1 rectangle land two-per-long-side and one-per-short.
+ * Allocating to EDGES first, rather than walking one arc-length ruler around
+ * the whole perimeter, is what keeps seats off the corners. The ruler approach
+ * puts the single seat of a one-seater square exactly on a vertex, and the two
+ * seats of a two-seater on opposite corners — geometrically defensible, and
+ * furniture nobody would build.
+ *
  * Each seat faces along the outward normal of the edge it sits on.
  */
 export function layoutSeats(
@@ -206,22 +271,36 @@ export function layoutSeats(
   const wanted = Math.max(0, Math.floor(count));
   if (wanted === 0) return [];
   const edges = outlineEdges(outline);
-  const perimeter = edges.reduce((acc, e) => acc + e.length, 0);
-  if (perimeter === 0) return [];
+  if (edges.reduce((acc, e) => acc + e.length, 0) === 0) return [];
 
   const offset = options.offset ?? DEFAULT_SEAT_OFFSET;
-  const phase = options.phase ?? 0;
   const prefix = options.idPrefix ?? 'seat';
-  const benchLength = options.benchLength ?? DEFAULT_BENCH_LENGTH;
+  const requestedBench = options.benchLength ?? DEFAULT_BENCH_LENGTH;
+  const perEdge = allocateSeatsToEdges(edges, wanted);
 
   const seats: Seat[] = [];
-  for (let i = 0; i < wanted; i += 1) {
-    const s = (((i + 0.5) / wanted + phase) % 1) * perimeter;
-    const at = pointAtArcLength(edges, s);
-    if (!at) continue;
-    seats.push(seatAt(at, kind, { offset, benchLength, id: `${prefix}-${i + 1}` }));
-  }
+  edges.forEach((edge, edgeIndex) => {
+    const share = perEdge[edgeIndex];
+    for (let j = 0; j < share; j += 1) {
+      // Sub-midpoints: an edge with one seat gets it centred, with two it gets
+      // them at the quarter points, and so on.
+      const t = (j + 0.5) / share;
+      // Benches sharing an edge must not overlap each other either.
+      const benchLength = Math.min(requestedBench, edge.length / share);
+      seats.push(
+        seatAt({ point: pointOnEdge(edge, t), edge, t }, kind, {
+          offset,
+          benchLength,
+          id: `${prefix}-${seats.length + 1}`,
+        }),
+      );
+    }
+  });
   return seats;
+}
+
+function pointOnEdge(edge: OutlineEdge, t: number): Point {
+  return { x: edge.a.x + (edge.b.x - edge.a.x) * t, y: edge.a.y + (edge.b.y - edge.a.y) * t };
 }
 
 interface SeatAtOptions {
@@ -246,10 +325,7 @@ function seatAt(at: PointOnOutline, kind: SeatKind, opts: SeatAtOptions): Seat {
     }
   }
 
-  const point = {
-    x: edge.a.x + (edge.b.x - edge.a.x) * anchorT,
-    y: edge.a.y + (edge.b.y - edge.a.y) * anchorT,
-  };
+  const point = pointOnEdge(edge, anchorT);
   return {
     id: opts.id,
     kind,

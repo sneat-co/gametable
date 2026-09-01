@@ -8,7 +8,15 @@
 // rather than something the state silently swallows.
 
 import { snapRotation } from './geometry.ts';
-import { emptyPlan, type Plan, type PlanItem, type Point, type SeatKind, type ShapeSpec } from './model.ts';
+import {
+  emptyPlan,
+  type Plan,
+  type PlanItem,
+  type Point,
+  type SeatKind,
+  type ShapeSpec,
+  type ValidationIssue,
+} from './model.ts';
 import {
   addItem,
   addSeat,
@@ -293,4 +301,32 @@ export function commitCustomDraw(state: EditorState, input: CommitDraftInput = {
     dirty: true,
     message: { kind: 'success', text: `Added custom outline ${item.label}.` },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Save-time validation
+// ---------------------------------------------------------------------------
+
+/** How many issues are named before the message just counts the rest. */
+const MAX_REPORTED_ISSUES = 3;
+
+/**
+ * Turns validation issues into one line an operator can act on.
+ *
+ * The caps here are the same ones the server enforces, so catching them before
+ * the round trip means the operator is told what is wrong instead of watching a
+ * Save fail for reasons the response body explains to nobody.
+ */
+export function describeValidationIssues(issues: ValidationIssue[]): string {
+  if (issues.length === 0) return '';
+  const named = issues.slice(0, MAX_REPORTED_ISSUES).map((i) => `${i.path}: ${i.message}`);
+  const rest = issues.length - named.length;
+  const tail = rest > 0 ? ` (and ${rest} more)` : '';
+  return `This plan cannot be saved yet — ${named.join('; ')}${tail}.`;
+}
+
+/** Records why a save was refused, without touching the plan. */
+export function withValidationIssues(state: EditorState, issues: ValidationIssue[]): EditorState {
+  if (issues.length === 0) return state;
+  return { ...state, message: { kind: 'error', text: describeValidationIssues(issues) } };
 }

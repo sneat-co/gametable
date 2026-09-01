@@ -150,7 +150,6 @@ export function relayoutSeats(
     offset: options.offset ?? DEFAULT_SEAT_OFFSET,
     benchLength: options.benchLength ?? DEFAULT_BENCH_LENGTH,
     idPrefix: options.idPrefix ?? `${item.id}-seat`,
-    ...(options.phase === undefined ? {} : { phase: options.phase }),
   });
   return { ...item, seats };
 }

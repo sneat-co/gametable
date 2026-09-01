@@ -37,6 +37,23 @@ type floorPlanWorkerParams = dal4spaceus.ModuleSpaceWorkerParams[*models4gametab
 // comes straight out of a client-supplied URL path — so without this check a
 // request to /v0/gametable/spaces/Not-An-Id/floor_plan would take the process
 // down rather than return a 400.
+// requireSignedInUser refuses a caller with no user id.
+//
+// Defense in depth, and it is defending against something real. dal4spaceus
+// SKIPS its membership check entirely when the user id is empty — it only
+// compares a NON-empty id against Space.Data.UserIDs — so today the only thing
+// keeping an anonymous caller out of a venue's floor plan is the
+// verify.AuthenticationRequired(true) option on the HTTP route. That makes the
+// facade unsafe for any caller that does not come through that route: a bot
+// handler, a cron job, or a future internal call would get unauthenticated read
+// AND write with no error at all. The guarantee belongs here, next to the data.
+func requireSignedInUser(ctx facade.ContextWithUser) error {
+	if ctx.User().GetUserID() == "" {
+		return fmt.Errorf("%w: reading or writing a venue floor plan requires a signed-in user", facade.ErrUnauthorized)
+	}
+	return nil
+}
+
 func checkSpaceID(spaceID coretypes.SpaceID) error {
 	if err := coretypes.ValidateSpaceID(spaceID); err != nil {
 		return fmt.Errorf("%w: %v", validation.NewErrBadRequestFieldValue("spaceID", err.Error()), err)
@@ -54,6 +71,9 @@ func checkSpaceID(spaceID coretypes.SpaceID) error {
 // A venue that has never saved a plan is not an error: it gets an EMPTY plan,
 // which renders an empty room. It is never seeded from anywhere else.
 func GetVenueFloorPlan(ctx facade.ContextWithUser, spaceID coretypes.SpaceID) (*models4gametable.VenueFloorPlanDbo, error) {
+	if err := requireSignedInUser(ctx); err != nil {
+		return nil, err
+	}
 	if err := checkSpaceID(spaceID); err != nil {
 		return nil, err
 	}
@@ -68,7 +88,12 @@ func GetVenueFloorPlan(ctx facade.ContextWithUser, spaceID coretypes.SpaceID) (*
 				return fmt.Errorf("failed to read the gametable space module record: %w", err)
 			}
 			// Nothing is marked as changed, so this transaction writes nothing.
-			result = withDefaults(params.SpaceModuleEntry.Data)
+			plan, readErr := withDefaults(params.SpaceModuleEntry.Data)
+			if readErr != nil {
+				decided = readErr
+				return readErr
+			}
+			result = plan
 			return nil
 		})
 	if err != nil {
@@ -89,6 +114,9 @@ func SaveVenueFloorPlan(
 	spaceID coretypes.SpaceID,
 	request models4gametable.SaveFloorPlanRequest,
 ) (*models4gametable.VenueFloorPlanDbo, error) {
+	if err := requireSignedInUser(ctx); err != nil {
+		return nil, err
+	}
 	if err := checkSpaceID(spaceID); err != nil {
 		return nil, err
 	}
@@ -133,11 +161,19 @@ func SaveVenueFloorPlan(
 // preferDecided returns the error the worker itself decided on, in preference
 // to the one that came back out of the transaction runner.
 //
-// This is not tidiness. The dal4spaceus/dalgo call chain re-formats a worker
-// error through several layers, and at least one of them uses %v rather than
-// %w — which silently severs errors.Is from the sentinel underneath. Carrying
-// the decided error out by hand is what keeps a conflict a 409 and a
-// membership refusal a 403 instead of both collapsing into 500.
+// Belt-and-braces, and worth being precise about why, because an earlier
+// version of this comment claimed the dal4spaceus/dalgo chain severed
+// errors.Is by wrapping with %v somewhere. That claim was wrong. Every frame in
+// the chain wraps with %w, and a sentinel returned from the worker is still
+// found by errors.Is at the top (TestSentinelSurvivesTheWorkerChain below pins
+// that down, so a future dependency bump that DID break it would be caught
+// here). The 500-instead-of-409 that prompted the claim had a different and
+// fully sufficient cause: apicore.ReturnStatus ignores the status code it is
+// given and derives its own, which only ever yields 400, 401 or 500.
+//
+// What this keeps is a narrow guarantee that costs nothing: the error the
+// handler maps to a status is the exact error this package decided on, not
+// whatever the transaction runner chose to return around it.
 func preferDecided(decided, err error) error {
 	if decided != nil {
 		return decided
@@ -146,8 +182,20 @@ func preferDecided(decided, err error) error {
 }
 
 // withDefaults fills in the schema version for a venue with no stored plan, so
-// the client always receives a well-formed (if empty) plan.
-func withDefaults(dbo *models4gametable.VenueFloorPlanDbo) *models4gametable.VenueFloorPlanDbo {
+// the client always receives a well-formed (if empty) plan — and refuses a
+// stored version this build does not understand.
+//
+// The type's own doc comment promises that "a reader that does not recognise
+// the stored version refuses the record rather than guessing at its meaning",
+// and until now only the WRITE path kept that promise. A record written by a
+// newer build would have been read out, handed to a client, and eventually
+// saved back in whatever shape this build could make of it.
+func withDefaults(dbo *models4gametable.VenueFloorPlanDbo) (*models4gametable.VenueFloorPlanDbo, error) {
+	if dbo.SchemaVersion != 0 && dbo.SchemaVersion != models4gametable.FloorPlanSchemaVersion {
+		return nil, validation.NewErrBadRequestFieldValue("schemaVersion",
+			fmt.Sprintf("the stored floor plan is schemaVersion %d and this build reads %d",
+				dbo.SchemaVersion, models4gametable.FloorPlanSchemaVersion))
+	}
 	result := *dbo
 	if result.SchemaVersion == 0 {
 		result.SchemaVersion = models4gametable.FloorPlanSchemaVersion
@@ -155,5 +203,5 @@ func withDefaults(dbo *models4gametable.VenueFloorPlanDbo) *models4gametable.Ven
 	if result.Placements == nil {
 		result.Placements = []models4gametable.TablePlacement{}
 	}
-	return &result
+	return &result, nil
 }

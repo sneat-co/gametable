@@ -5,11 +5,13 @@ import (
 	"errors"
 	"net/http"
 
+	dalrecord "github.com/dal-go/record"
 	"github.com/sneat-co/gametable/backend/facade4gametable"
 	"github.com/sneat-co/gametable/backend/models4gametable"
 	"github.com/sneat-co/sneat-go-core/apicore"
 	"github.com/sneat-co/sneat-go-core/apicore/verify"
 	"github.com/sneat-co/sneat-go-core/facade"
+	"github.com/strongo/logus"
 	"github.com/strongo/validation"
 )
 
@@ -65,7 +67,7 @@ func handleGetVenueFloorPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	spaceID, err := extractSpaceIDFromPath(r.URL.Path)
 	if err != nil {
-		writeFloorPlanError(w, r, http.StatusBadRequest, "bad_request", err)
+		writeFloorPlanError(w, r, http.StatusBadRequest, "bad_request", err.Error())
 		return
 	}
 	plan, err := facade4gametable.GetVenueFloorPlan(ctx, spaceID)
@@ -84,7 +86,7 @@ func handlePutVenueFloorPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	spaceID, err := extractSpaceIDFromPath(r.URL.Path)
 	if err != nil {
-		writeFloorPlanError(w, r, http.StatusBadRequest, "bad_request", err)
+		writeFloorPlanError(w, r, http.StatusBadRequest, "bad_request", err.Error())
 		return
 	}
 	saved, err := facade4gametable.SaveVenueFloorPlan(ctx, spaceID, request)
@@ -101,13 +103,24 @@ func handlePutVenueFloorPlan(w http.ResponseWriter, r *http.Request) {
 func returnFloorPlanError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case facade4gametable.IsFloorPlanConflict(err):
-		writeFloorPlanError(w, r, http.StatusConflict, "floor_plan_conflict", err)
+		writeFloorPlanError(w, r, http.StatusConflict, "floor_plan_conflict", err.Error())
 	case errors.Is(err, facade.ErrUnauthorized):
-		writeFloorPlanError(w, r, http.StatusForbidden, "forbidden", err)
+		writeFloorPlanError(w, r, http.StatusForbidden, "forbidden", err.Error())
+	case dalrecord.IsNotFound(err):
+		// The space itself is not there. That is a fact about the URL, not a
+		// fault in the request body or the caller's membership.
+		writeFloorPlanError(w, r, http.StatusNotFound, "not_found", "no such venue space")
 	case validation.IsBadRequestError(err):
-		writeFloorPlanError(w, r, http.StatusBadRequest, "bad_request", err)
+		writeFloorPlanError(w, r, http.StatusBadRequest, "bad_request", err.Error())
 	default:
-		writeFloorPlanError(w, r, http.StatusInternalServerError, "internal_error", err)
+		// A 500 is an unclassified internal fault, and its error text is the
+		// one thing here that has not been shaped for an audience. It can carry
+		// dalgo record keys, wrapped driver messages and internal call frames,
+		// so it is logged and not returned. The classified branches above are
+		// deliberate messages and are safe to send.
+		logus.Errorf(r.Context(), "floor plan request failed: %v", err)
+		writeFloorPlanError(w, r, http.StatusInternalServerError, "internal_error",
+			"the floor plan request could not be completed")
 	}
 }
 
@@ -123,7 +136,7 @@ func returnFloorPlanError(w http.ResponseWriter, r *http.Request, err error) {
 // hosts by apicore.VerifyRequest before this handler ran — an unacceptable
 // origin never reaches this line. Echoing it is what lets the browser read the
 // error instead of reporting an opaque CORS failure.
-func writeFloorPlanError(w http.ResponseWriter, r *http.Request, statusCode int, code string, err error) {
+func writeFloorPlanError(w http.ResponseWriter, r *http.Request, statusCode int, code, message string) {
 	if origin := r.Header.Get("Origin"); origin != "" {
 		if header := w.Header(); header.Get("Access-Control-Allow-Origin") == "" {
 			header.Set("Access-Control-Allow-Origin", origin)
@@ -134,7 +147,7 @@ func writeFloorPlanError(w http.ResponseWriter, r *http.Request, statusCode int,
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"error": map[string]string{
 			"code":    code,
-			"message": err.Error(),
+			"message": message,
 		},
 	})
 }

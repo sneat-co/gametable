@@ -28,10 +28,11 @@ import {
   setSelectedSeatKind,
   setSelectedStatus,
   undoDraftVertex,
+  withValidationIssues,
   type EditorState,
 } from './editor-state.ts';
 import { renderPlanEditor, type EditorAvailability, type EditorViewOptions } from './editor-view.ts';
-import type { Plan, Point, SeatKind } from './model.ts';
+import { validatePlan, type Plan, type Point, type SeatKind } from './model.ts';
 import type { PresetId, PresetParams } from './presets.ts';
 
 export interface MountPlanEditorOptions {
@@ -80,7 +81,14 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
   let conflict = false;
 
   const render = (): void => {
+    // Re-rendering by innerHTML destroys the focused element, which silently
+    // ejects a keyboard user to the top of the document after every keystroke
+    // that changes state. Since the form path IS the accessibility story here
+    // (there is no dragging), losing focus is not cosmetic — it makes the
+    // editor unusable without a mouse. So focus is put back where it was.
+    const restore = captureFocus(el);
     el.innerHTML = renderPlanEditor(state, { ...options.view, availability, saving, conflict });
+    restore();
   };
 
   const apply = (next: EditorState, planChanged = true): void => {
@@ -158,9 +166,17 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
       case 'select-item':
         apply(selectItem(state, element.dataset.planItemId ?? null), false);
         return;
-      case 'plan-save':
+      case 'plan-save': {
+        // The caps are the server's; failing here costs a round trip and tells
+        // the operator which item is at fault, instead of a rejected PUT.
+        const issues = validatePlan(state.plan);
+        if (issues.length > 0) {
+          apply(withValidationIssues(state, issues), false);
+          return;
+        }
         options.onSave?.(state.plan);
         return;
+      }
       case 'plan-reload':
         options.onReload?.();
         return;
@@ -297,4 +313,62 @@ function planPointFromEvent(root: HTMLElement, event: MouseEvent): Point | null 
   if (!matrix) return null;
   const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
   return { x: point.x, y: point.y };
+}
+
+/**
+ * Remembers which control had focus and returns a function that puts it back
+ * after the markup has been replaced.
+ *
+ * Controls are matched by their stable `data-plan-*` identity rather than by
+ * node, because every node is new after an innerHTML swap. A text input also
+ * gets its caret back, so typing a table name does not reverse itself.
+ */
+function captureFocus(root: HTMLElement): () => void {
+  const active = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
+  if (!active || !root.contains(active)) return () => undefined;
+
+  const input = active.dataset.planInput;
+  const action = active.dataset.planAction;
+  const seat = active.dataset.planSeat;
+  const itemId = active.dataset.planItemId;
+  const planItem = active.getAttribute('data-plan-item');
+  const selectionStart = selectionOf(active, 'selectionStart');
+  const selectionEnd = selectionOf(active, 'selectionEnd');
+
+  let selector: string | null = null;
+  if (input) selector = `[data-plan-input="${cssEscape(input)}"]`;
+  else if (action && seat) selector = `[data-plan-action="${cssEscape(action)}"][data-plan-seat="${cssEscape(seat)}"]`;
+  else if (action && itemId)
+    selector = `[data-plan-action="${cssEscape(action)}"][data-plan-item-id="${cssEscape(itemId)}"]`;
+  else if (action) selector = `[data-plan-action="${cssEscape(action)}"]`;
+  else if (planItem) selector = `[data-plan-item="${cssEscape(planItem)}"]`;
+  if (!selector) return () => undefined;
+
+  return () => {
+    const next = root.querySelector<HTMLElement>(selector as string);
+    if (!next) return;
+    next.focus();
+    if (selectionStart !== null && selectionEnd !== null && isTextInput(next)) {
+      try {
+        next.setSelectionRange(selectionStart, selectionEnd);
+      } catch {
+        // Not every input type supports a selection range; focus alone is enough.
+      }
+    }
+  };
+}
+
+function isTextInput(el: HTMLElement): el is HTMLInputElement {
+  return el instanceof HTMLInputElement && (el.type === 'text' || el.type === 'search' || el.type === 'url');
+}
+
+function selectionOf(el: HTMLElement, key: 'selectionStart' | 'selectionEnd'): number | null {
+  return isTextInput(el) ? el[key] : null;
+}
+
+/** CSS.escape where it exists; a conservative fallback where it does not. */
+function cssEscape(value: string): string {
+  const globalCss = (globalThis as { CSS?: { escape?: (v: string) => string } }).CSS;
+  if (globalCss?.escape) return globalCss.escape(value);
+  return value.replace(/["\\]/g, '\\$&');
 }
