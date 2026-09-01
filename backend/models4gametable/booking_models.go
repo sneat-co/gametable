@@ -18,41 +18,27 @@ const (
 	BookingStatusNoShow    BookingStatus = "no_show"
 )
 
-// RSVPStatus represents a guest's response to a reservation invitation.
-type RSVPStatus string
-
-const (
-	RSVPGoing    RSVPStatus = "going"
-	RSVPMaybe    RSVPStatus = "maybe"
-	RSVPDeclined RSVPStatus = "declined"
-	RSVPInvited  RSVPStatus = "invited"
-)
-
-// RSVPEntry captures a single participant's RSVP response.
-type RSVPEntry struct {
-	UserID      string     `json:"userId"`
-	DisplayName string     `json:"displayName"`
-	Status      RSVPStatus `json:"status"`
-	RespondedAt time.Time  `json:"respondedAt"`
-}
-
-// TableBookingRecord represents a table reservation in a GameTable Space.
+// TableBookingRecord is GameTable's view of a table hold that Bookius owns.
+//
+// It carries no attendance. Who is coming to a game night is an Eventius RSVP
+// against the happening, not a property of a furniture reservation — so the
+// RSVP map and invitation token this record used to carry were deleted rather
+// than moved when bookings went to Bookius (decision 0005). A booking answers
+// "is this table gone, when, and for how many", and nothing else.
 type TableBookingRecord struct {
-	ID              string               `json:"id"`
-	SpaceID         coretypes.SpaceID    `json:"spaceId"`
-	TableID         string               `json:"tableId"`
-	Date            string               `json:"date"`      // YYYY-MM-DD
-	StartTime       string               `json:"startTime"` // HH:MM (e.g. "18:00")
-	EndTime         string               `json:"endTime"`   // HH:MM (e.g. "21:00")
-	PartySize       int                  `json:"partySize"`
-	OrganizerUserID string               `json:"organizerUserId"`
-	OrganizerName   string               `json:"organizerName"`
-	Notes           string               `json:"notes,omitempty"`
-	Status          BookingStatus        `json:"status"`
-	RSVPs           map[string]RSVPEntry `json:"rsvps,omitempty"`
-	InvitationToken string               `json:"invitationToken"`
-	CreatedAt       time.Time            `json:"createdAt"`
-	UpdatedAt       time.Time            `json:"updatedAt"`
+	ID              string            `json:"id"`
+	SpaceID         coretypes.SpaceID `json:"spaceId"`
+	TableID         string            `json:"tableId"`
+	Date            string            `json:"date"`      // YYYY-MM-DD
+	StartTime       string            `json:"startTime"` // HH:MM (e.g. "18:00")
+	EndTime         string            `json:"endTime"`   // HH:MM (e.g. "21:00")
+	PartySize       int               `json:"partySize"`
+	OrganizerUserID string            `json:"organizerUserId"`
+	OrganizerName   string            `json:"organizerName"`
+	Notes           string            `json:"notes,omitempty"`
+	Status          BookingStatus     `json:"status"`
+	CreatedAt       time.Time         `json:"createdAt"`
+	UpdatedAt       time.Time         `json:"updatedAt"`
 }
 
 func (b *TableBookingRecord) Validate() error {

@@ -17,9 +17,7 @@ type VenueBotService interface {
 	FindAvailableTables(ctx context.Context, spaceID coretypes.SpaceID, userID string, date string, partySize int, startTime, endTime string) ([]models4gametable.TableAssetSpec, error)
 	CreateReservation(ctx context.Context, spaceID coretypes.SpaceID, req models4gametable.CreateBookingRequest) (*models4gametable.TableBookingRecord, error)
 	GetBooking(ctx context.Context, spaceID coretypes.SpaceID, bookingID string) (*models4gametable.TableBookingRecord, error)
-	GetBookingByInviteToken(ctx context.Context, token string) (*models4gametable.TableBookingRecord, error)
 	CancelReservation(ctx context.Context, spaceID coretypes.SpaceID, bookingID string, actorUserID string) error
-	RSVPToReservation(ctx context.Context, spaceID coretypes.SpaceID, bookingID string, userID string, displayName string, status models4gametable.RSVPStatus) (*models4gametable.TableBookingRecord, error)
 	GetCustomerReservations(ctx context.Context, spaceID coretypes.SpaceID, userID string) ([]models4gametable.TableBookingRecord, error)
 	GetCustomerFavourites(ctx context.Context, spaceID coretypes.SpaceID, userID string) ([]string, error)
 	ToggleFavouriteTable(ctx context.Context, spaceID coretypes.SpaceID, userID string, tableID string) (bool, error)
@@ -27,13 +25,14 @@ type VenueBotService interface {
 	ListGames(ctx context.Context, spaceID coretypes.SpaceID) ([]models4gametable.GameAssetSpec, error)
 }
 
-// FacadeVenueBotService adapts Facade + TableBookingService to VenueBotService.
+// FacadeVenueBotService adapts the venue spec and the Bookius-backed table
+// booking adapter to VenueBotService.
 type FacadeVenueBotService struct {
-	venueSpec      models4gametable.VenueSpaceSpec
-	tables         []models4gametable.TableAssetSpec
-	games          []models4gametable.GameAssetSpec
-	happenings     []models4gametable.GamingHappeningSpec
-	bookingService *facade4gametable.TableBookingService
+	venueSpec  models4gametable.VenueSpaceSpec
+	tables     []models4gametable.TableAssetSpec
+	games      []models4gametable.GameAssetSpec
+	happenings []models4gametable.GamingHappeningSpec
+	bookings   *facade4gametable.BookiusTableBookings
 }
 
 func NewFacadeVenueBotService(
@@ -41,14 +40,14 @@ func NewFacadeVenueBotService(
 	tables []models4gametable.TableAssetSpec,
 	games []models4gametable.GameAssetSpec,
 	happenings []models4gametable.GamingHappeningSpec,
-	bookingService *facade4gametable.TableBookingService,
+	bookings *facade4gametable.BookiusTableBookings,
 ) *FacadeVenueBotService {
 	return &FacadeVenueBotService{
-		venueSpec:      venueSpec,
-		tables:         tables,
-		games:          games,
-		happenings:     happenings,
-		bookingService: bookingService,
+		venueSpec:  venueSpec,
+		tables:     tables,
+		games:      games,
+		happenings: happenings,
+		bookings:   bookings,
 	}
 }
 
@@ -74,43 +73,40 @@ func (s *FacadeVenueBotService) GetTable(_ context.Context, _ coretypes.SpaceID,
 }
 
 func (s *FacadeVenueBotService) GetTableAvailability(ctx context.Context, spaceID coretypes.SpaceID, tableID string, date string) (*models4gametable.TableAvailabilityView, error) {
-	return s.bookingService.GetTableAvailability(ctx, spaceID, tableID, date)
+	return s.bookings.GetTableAvailability(ctx, spaceID, tableID, date)
 }
 
 func (s *FacadeVenueBotService) FindAvailableTables(ctx context.Context, spaceID coretypes.SpaceID, userID string, date string, partySize int, startTime, endTime string) ([]models4gametable.TableAssetSpec, error) {
-	return s.bookingService.FindAvailableTables(ctx, spaceID, userID, date, partySize, startTime, endTime)
+	return s.bookings.FindAvailableTables(ctx, spaceID, userID, date, partySize, startTime, endTime)
 }
 
 func (s *FacadeVenueBotService) CreateReservation(ctx context.Context, spaceID coretypes.SpaceID, req models4gametable.CreateBookingRequest) (*models4gametable.TableBookingRecord, error) {
-	return s.bookingService.CreateReservation(ctx, spaceID, req)
+	return s.bookings.CreateReservation(ctx, spaceID, req)
 }
 
+// GetBooking is deliberately unimplemented. It has had no caller since the
+// contract was written, and answering it honestly needs a space-scoped
+// single-booking read the adapter does not expose yet. Returning (nil, nil)
+// keeps the shape a future caller expects without inventing an authorization
+// story for a read nobody performs.
 func (s *FacadeVenueBotService) GetBooking(_ context.Context, _ coretypes.SpaceID, _ string) (*models4gametable.TableBookingRecord, error) {
 	return nil, nil
 }
 
-func (s *FacadeVenueBotService) GetBookingByInviteToken(_ context.Context, _ string) (*models4gametable.TableBookingRecord, error) {
-	return nil, nil
-}
-
 func (s *FacadeVenueBotService) CancelReservation(ctx context.Context, spaceID coretypes.SpaceID, bookingID string, actorUserID string) error {
-	return s.bookingService.CancelReservation(ctx, spaceID, bookingID, actorUserID)
-}
-
-func (s *FacadeVenueBotService) RSVPToReservation(ctx context.Context, spaceID coretypes.SpaceID, bookingID string, userID string, displayName string, status models4gametable.RSVPStatus) (*models4gametable.TableBookingRecord, error) {
-	return s.bookingService.RSVPToReservation(ctx, spaceID, bookingID, userID, displayName, status)
+	return s.bookings.CancelReservation(ctx, spaceID, bookingID, actorUserID)
 }
 
 func (s *FacadeVenueBotService) GetCustomerReservations(ctx context.Context, spaceID coretypes.SpaceID, userID string) ([]models4gametable.TableBookingRecord, error) {
-	return s.bookingService.GetCustomerReservations(ctx, spaceID, userID)
+	return s.bookings.GetCustomerReservations(ctx, spaceID, userID)
 }
 
 func (s *FacadeVenueBotService) GetCustomerFavourites(ctx context.Context, spaceID coretypes.SpaceID, userID string) ([]string, error) {
-	return s.bookingService.GetCustomerFavourites(ctx, spaceID, userID)
+	return s.bookings.GetCustomerFavourites(ctx, spaceID, userID)
 }
 
 func (s *FacadeVenueBotService) ToggleFavouriteTable(ctx context.Context, spaceID coretypes.SpaceID, userID string, tableID string) (bool, error) {
-	return s.bookingService.ToggleFavouriteTable(ctx, spaceID, userID, tableID)
+	return s.bookings.ToggleFavouriteTable(ctx, spaceID, userID, tableID)
 }
 
 func (s *FacadeVenueBotService) ListHappenings(_ context.Context, _ coretypes.SpaceID) ([]models4gametable.GamingHappeningSpec, error) {
