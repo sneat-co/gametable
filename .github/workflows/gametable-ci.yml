@@ -314,8 +314,15 @@ jobs:
           #    asset, not the SPA fallback. The Worker answers an unknown path
           #    with 200 text/html, so a status-code check alone reports success
           #    for a bundle that was never uploaded. Assert the content type.
-          asset_type=$(curl -fsS --retry 5 --retry-delay 3 --retry-all-errors \
-            -o /dev/null -w '%{content_type}' "https://gametable.space${entry}")
+          asset_type=""
+          for attempt in 1 2 3 4 5 6; do
+            asset_type=$(curl -fsS --retry 5 --retry-delay 3 --retry-all-errors \
+              -o /dev/null -w '%{content_type}' "https://gametable.space${entry}")
+            case "$asset_type" in
+              *javascript*) break ;;
+              *) [ "$attempt" -lt 6 ] && sleep 3 ;;
+            esac
+          done
           case "$asset_type" in
             *javascript*) ;;
             *)
