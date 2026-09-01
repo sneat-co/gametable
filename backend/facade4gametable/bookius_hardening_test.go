@@ -253,3 +253,49 @@ func (failingPreferences) GetCustomerPreferences(context.Context, coretypes.Spac
 func (failingPreferences) ToggleFavouriteTable(context.Context, coretypes.SpaceID, string, string) (bool, error) {
 	return false, context.DeadlineExceeded
 }
+
+// The hoisted multi-table read and the single-table read must agree. They are
+// two paths to the same answer — one optimised, one not — and a divergence
+// would mean the search offers a table the floor view shows as held, or hides
+// one it shows as free.
+func TestFindAvailableTables_AgreesWithPerTableAvailability(t *testing.T) {
+	ctx := context.Background()
+	svc := newBookiusTables(t)
+
+	// Hold one table, leave the rest, and include a happening-allocated day so
+	// both sources of unavailability are in play.
+	held := firstTableID(t)
+	if _, err := svc.CreateReservation(ctx, testVenueSpace, gridRequest(held, testBookableDate, "user-ada", "Ada")); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, date := range []string{testBookableDate, "2026-09-07" /* Monday: happenings allocate t1-t3, t7, t8 */} {
+		t.Run(date, func(t *testing.T) {
+			found, err := svc.FindAvailableTables(ctx, testVenueSpace, "user-grace", date, 1, gridSlotStart, gridSlotEnd)
+			if err != nil {
+				t.Fatal(err)
+			}
+			offered := map[string]bool{}
+			for _, tbl := range found {
+				offered[tbl.ID] = true
+			}
+
+			for _, tbl := range models4gametable.GetTheGatheringPilotSpec().Tables {
+				avail, err := svc.GetTableAvailability(ctx, testVenueSpace, tbl.ID, date)
+				if err != nil {
+					t.Fatalf("GetTableAvailability(%s): %v", tbl.ID, err)
+				}
+				free := true
+				for _, sl := range avail.Slots {
+					if timesOverlap(sl.StartTime, sl.EndTime, gridSlotStart, gridSlotEnd) && sl.Status != models4gametable.SlotAvailable {
+						free = false
+						break
+					}
+				}
+				if free != offered[tbl.ID] {
+					t.Errorf("table %s: floor view says free=%v, search offered=%v", tbl.ID, free, offered[tbl.ID])
+				}
+			}
+		})
+	}
+}
