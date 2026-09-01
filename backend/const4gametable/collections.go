@@ -15,3 +15,8 @@ const (
 	// (SpaceID, UserID) pair — a player's favourite tables at one venue.
 	CustomerPreferencesCollection = "gametableCustomerPreferences"
 )
+
+// TableBookingTypesCollection maps a venue's physical tables to the Bookius
+// BookingType that represents each one, keyed {spaceID}:{tableID}. Decision
+// 0005 makes one table one BookingType with capacity 1.
+const TableBookingTypesCollection = "gametableTableBookingTypes"

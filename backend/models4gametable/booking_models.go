@@ -164,3 +164,12 @@ type CustomerPreferenceRecord struct {
 	FavouriteTableIDs []string          `json:"favouriteTableIds"`
 	UpdatedAt         time.Time         `json:"updatedAt"`
 }
+
+// TableBookingTypeRef links a venue's physical table to the Bookius
+// BookingType that holds its capacity. The BookingTypeID is opaque to
+// GameTable — it is stored and replayed, never parsed or derived.
+type TableBookingTypeRef struct {
+	SpaceID       coretypes.SpaceID `json:"spaceId"`
+	TableID       string            `json:"tableId"`
+	BookingTypeID string            `json:"bookingTypeId"`
+}
