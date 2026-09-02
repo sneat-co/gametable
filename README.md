@@ -59,3 +59,20 @@ the promises the product has to keep. The Stripe mechanics live in
 
 - Run SpecScore lint: `specscore spec lint`
 - Build web experience: `cd web && npm install && npm run build`
+
+## Funnel channels
+
+Runtime user-flow hand-offs this product takes part in — how it feeds, and is
+fed by, the rest of the Sneat ecosystem. Canonical map (all products, chains
+and statuses): [backstage `docs/architecture/funnel-map.md`](https://github.com/sneat-co/backstage/blob/main/docs/architecture/funnel-map.md); [the record format](https://github.com/sneat-co/backstage/blob/main/docs/standards/funnel-channels-format.md).
+
+These are **not** spec dependencies — see this product's backstage Idea doc
+(`Related Ideas`) for those. Rows are verbatim excerpts of the canonical map;
+edit them there, not here.
+
+### Outbound
+
+| ID | Source | Target | Channel | Trigger | Payload | Acquisition role | Status | Evidence |
+|---|---|---|---|---|---|---|---|---|
+| FC-gametable-eventius-01 | gametable | eventius | session-attendance-to-engine | Venue schedules a game session | Attendance request against the happening | internal | building | [gametable decision 0005](https://github.com/sneat-co/gametable/blob/main/spec/decisions/0005-venue-rsvp-and-booking-ownership.md) (Draft) + pilot task-6 `in_progress` |
+| FC-gametable-calendarius-01 | gametable | calendarius | session-on-personal-calendar | Player takes a seat at a session | Cross-space calendar projection | acquires:sneat-app — player | planned | ADR 0021 §4 names venues as a consumer; capability not built |
