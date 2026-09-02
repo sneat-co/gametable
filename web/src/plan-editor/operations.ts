@@ -1,20 +1,23 @@
 // Edit operations — every one a pure function from a plan to a NEW plan.
 //
-// v1 has no dragging. Everything an operator can do to a layout is one of
-// these calls, driven from a form: pick a preset, type a size, choose a
-// rotation from the 15-degree list, click a placement cell, click vertices for
-// a custom outline, add or remove a seat. That constraint is what makes the
-// whole editor keyboard-operable and unit-testable without a DOM.
+// Everything an operator can do to a layout is one of these calls: pick a
+// preset, type a size, choose a rotation from the 15-degree list, click a
+// placement cell, click vertices for a custom outline, add or remove a seat,
+// move an item. Dragging and arrow-key nudging are not separate mechanisms —
+// they both end at `setItemPosition`, which is what keeps the whole editor
+// keyboard-operable and unit-testable without a DOM.
 
 import {
   DEFAULT_BENCH_LENGTH,
   DEFAULT_SEAT_OFFSET,
   centerOnCentroid,
-  clampToPlan,
+  clampItemOrigin,
   layoutBenchesPerEdge,
   layoutSeats,
   outlinePoints,
+  rotatedShapeBounds,
   snapRotation,
+  type Bounds,
   type SeatLayoutOptions,
 } from './geometry.ts';
 import {
@@ -165,9 +168,31 @@ export function setItemShape(item: PlanItem, shape: ShapeSpec, options: SeatLayo
   return relayoutSeats(reshaped, count, kind, options);
 }
 
+/**
+ * Moves an item, keeping its whole turned outline on the floor when a plan is
+ * given.
+ *
+ * ONE clamp rule, shared by every route to a position: typed X/Y, a clicked
+ * placement cell, an arrow-key nudge and a pointer drag. Clamping the ORIGIN
+ * instead — what this did before — let half a table sit through the wall, and
+ * let the four routes disagree with each other about where the edge of the room
+ * was. Only an explicit move clamps; loading a stored plan never rewrites a
+ * position, so an existing layout is shown as it was saved.
+ */
 export function setItemPosition(item: PlanItem, position: Point, plan?: Plan): PlanItem {
-  const clamped = plan ? clampToPlan(position, plan.width, plan.height) : position;
-  return { ...item, x: clamped.x, y: clamped.y };
+  const next = plan ? clampItemOrigin(position, itemOutlineBounds(item), plan.width, plan.height) : position;
+  // The SAME object back when nothing moved, so callers can tell a move from a
+  // non-move by identity. It matters because a table pinned against a wall
+  // answers every further nudge with its current position: without this, held
+  // arrow keys would mark a plan dirty and fire a change notification per
+  // repeat for a table that has not moved a unit.
+  if (next.x === item.x && next.y === item.y) return item;
+  return { ...item, x: next.x, y: next.y };
+}
+
+/** The item's turned outline, as offsets from its origin. */
+export function itemOutlineBounds(item: PlanItem): Bounds {
+  return rotatedShapeBounds(item.shape, item.rotationDeg);
 }
 
 /** Rotation always lands on a 15-degree step — there is no free-rotation input. */
@@ -288,7 +313,13 @@ export function replaceItem(plan: Plan, item: PlanItem): OpResult<Plan> {
 export function updateItem(plan: Plan, id: string, update: (item: PlanItem) => PlanItem): OpResult<Plan> {
   const existing = plan.items.find((i) => i.id === id);
   if (!existing) return fail(`no item "${id}" on this plan`);
-  return replaceItem(plan, update(existing));
+  const updated = update(existing);
+  // An update that returned its own argument changed nothing, so the plan is
+  // handed back unchanged rather than as a new object that merely looks new.
+  // Everything downstream compares plans by identity to decide whether there is
+  // anything to save.
+  if (updated === existing) return ok(plan);
+  return replaceItem(plan, updated);
 }
 
 export function removeItem(plan: Plan, id: string): OpResult<Plan> {

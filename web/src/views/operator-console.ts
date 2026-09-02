@@ -6,7 +6,13 @@
 
 import { Table, GameItem, GamingEvent, CompetitionItem } from '../data.ts';
 import { exportToTRF } from '../contracts/competios.ts';
-import { renderLocalFloorPlanPreviewHtml } from './floor-plan-preview.ts';
+import {
+  renderLocalFloorPlanPreviewHtml,
+  storedPlanPanelAction,
+  type StoredPlanRead,
+} from './floor-plan-preview.ts';
+import { FloorPlanUnreadableError, fetchVenueFloorPlan } from '../api/floor-plan-api.ts';
+import { resolveVenueSpaceId } from '../venue-space.ts';
 import { formatWhatsAppShareText, formatDiscordShareMarkdown } from '../contracts/dispatch.ts';
 import {
   getAllVenues,
@@ -46,6 +52,9 @@ import {
   renderSneatLoginView,
   attachSneatLoginEvents,
 } from '../auth.ts';
+
+/** The Tables-tab container the stored-plan render swaps into. */
+const FLOOR_PLAN_PANEL_ID = 'floor-plan-panel';
 
 export interface SpaceItem {
   id: string;
@@ -563,10 +572,15 @@ export function renderOperatorConsoleView(venueSlugOrSpaceId?: string, tabId?: s
             </div>
           </div>
 
-          <!-- Floor plan: drawn from this browser's table list, labelled as such.
-               The editor behind the button is the only thing that writes a
-               layout to the venue's backend record. -->
-          ${renderLocalFloorPlanPreviewHtml(tables, activeSpace.slug)}
+          <!-- Floor plan. Rendered from this browser's table list and labelled
+               as such, then REPLACED by the venue's stored plan if
+               refreshStoredFloorPlan manages to read one. The first paint never
+               waits on a network call, and never claims to be the venue's real
+               layout before it is. The editor behind the button is the only
+               thing that writes a layout to the backend record. -->
+          <div id="${FLOOR_PLAN_PANEL_ID}" data-venue-slug="${activeSpace.slug}">
+            ${renderLocalFloorPlanPreviewHtml(tables, activeSpace.slug)}
+          </div>
 
           <!-- Active Table Assets Grid -->
           <div id="table-assets-grid" style="margin-bottom: 2.5rem;">
@@ -1227,6 +1241,115 @@ function venueForBilling(): { slug: string; plan?: string; subscription?: VenueS
   return { slug: space.slug, plan: record?.plan, subscription: record?.subscription };
 }
 
+/**
+ * Upgrades the Tables-tab floor plan from this browser's table list to the
+ * venue's stored layout, if there is one this browser is allowed to read.
+ *
+ * Deliberately fire-and-forget and deliberately downgrade-only-on-purpose:
+ *
+ *  * the space id is resolved through `resolveVenueSpaceId`, never from
+ *    `getActiveSpace().id` — the console hands out browser-minted
+ *    `space-${slug}` values that no backend has heard of, and sending one to
+ *    the API can only 404 or, worse, address a different venue;
+ *  * a resolution that is not `resolved` changes nothing. "Not registered" and
+ *    "could not check" are both states in which the demo preview, already
+ *    labelled as browser-local, is the most truthful thing on screen;
+ *  * a transport failure changes nothing either, for the reason the API module
+ *    documents at length: a missing route, a CORS rejection and a dead network
+ *    are the same opaque `TypeError` here. Until the floor plan routes reach a
+ *    deployed backend this is the branch every operator takes, and it is
+ *    correct — it says nothing it cannot support;
+ *  * an UNREADABLE stored plan is the one failure that does say something,
+ *    because it is the one the browser actually knows about: there is a record,
+ *    and this build will not guess at it.
+ */
+/**
+ * What the last stored-plan read said, per venue slug, for this page load.
+ *
+ * `attachOperatorEvents` is re-invoked from a dozen places in this file —
+ * adding a table, archiving one, switching tab, switching space — and each
+ * re-render paints the browser-local preview back into the panel. Without a
+ * cache, every one of those actions fires `list_manageable` plus a floor-plan
+ * GET, and the operator watches the panel flicker stored -> demo -> stored on
+ * every table edit.
+ *
+ * Read once per venue per page load. The dashboard is a read-only view and the
+ * editor is the live one, so a value that predates a colleague's save by a few
+ * minutes is acceptable here — and the panel prints the record's own
+ * `last saved` stamp, so it never claims to be more current than it is.
+ */
+const storedPlanReads = new Map<string, StoredPlanRead>();
+
+export function refreshStoredFloorPlan(space: Pick<SpaceItem, 'slug' | 'name'>): Promise<void> {
+  const cached = storedPlanReads.get(space.slug);
+  if (cached) {
+    applyStoredPlanRead(cached, space.slug);
+    return Promise.resolve();
+  }
+  if (!floorPlanPanelFor(space.slug)) return Promise.resolve();
+
+  return readStoredFloorPlan(space)
+    .then((read) => {
+      storedPlanReads.set(space.slug, read);
+      applyStoredPlanRead(read, space.slug);
+    })
+    .catch((err: unknown) => {
+      // Only genuinely unexpected failures reach here — `readStoredFloorPlan`
+      // turns every KNOWN outcome into a `StoredPlanRead`. Deliberately not
+      // cached and deliberately not silent: the say-nothing policy covers
+      // transport failures, not programming errors, and swallowing a TypeError
+      // from the renderer would leave a bug with no symptom at all.
+      console.warn('[gametable] stored floor plan refresh failed unexpectedly', err);
+    });
+}
+
+/** The panel, but ONLY if it is still this venue's panel. */
+function floorPlanPanelFor(slug: string): HTMLElement | null {
+  const found = document.getElementById(FLOOR_PLAN_PANEL_ID);
+  return found && found.dataset.venueSlug === slug ? found : null;
+}
+
+/**
+ * Turns a venue into one of the four honest outcomes, throwing for none of
+ * them. The space id is resolved through `resolveVenueSpaceId` and never taken
+ * from `getActiveSpace().id`, which hands out browser-minted `space-${slug}`
+ * values no backend has heard of.
+ */
+function readStoredFloorPlan(space: Pick<SpaceItem, 'slug' | 'name'>): Promise<StoredPlanRead> {
+  return resolveVenueSpaceId(space.slug, space.name).then((resolution) => {
+    if (resolution.kind !== 'resolved') return { kind: 'unresolved' as const };
+    return fetchVenueFloorPlan(resolution.spaceId).then(
+      (loaded): StoredPlanRead => ({ kind: 'loaded', plan: loaded.plan, updatedAt: loaded.updatedAt }),
+      (err: unknown): StoredPlanRead =>
+        err instanceof FloorPlanUnreadableError
+          ? { kind: 'unreadable', detail: err.detail }
+          : { kind: 'unreachable' },
+    );
+  });
+}
+
+/**
+ * Writes the decision to the DOM — and re-checks the venue before it does.
+ *
+ * Node existence is not the guard that matters. Every re-render creates a fresh
+ * panel with the same id, so `getElementById` alone would happily let venue A's
+ * in-flight answer land in venue B's panel after a space switch, labelled as
+ * B's stored layout and linking to A's editor. Matching the slug stamped on the
+ * node makes that race a no-op whichever request wins.
+ */
+function applyStoredPlanRead(read: StoredPlanRead, slug: string): void {
+  const target = floorPlanPanelFor(slug);
+  if (!target) return;
+  const action = storedPlanPanelAction(read, slug);
+  if (action.kind === 'replace') {
+    target.innerHTML = action.html;
+    return;
+  }
+  if (action.kind === 'notice' && !target.querySelector('[data-floor-plan-unreadable]')) {
+    target.insertAdjacentHTML('afterbegin', action.html);
+  }
+}
+
 export function attachOperatorEvents(): void {
   // If not authenticated, attach login events
   if (!isSneatAuthenticated()) {
@@ -1333,6 +1456,10 @@ export function attachOperatorEvents(): void {
   });
 
   const activeSpace = getActiveSpace();
+
+  // Ask the backend for this venue's real layout. Nothing on screen waits for
+  // it, and nothing on screen changes unless it actually arrives.
+  void refreshStoredFloorPlan(activeSpace);
 
   // Modal Backdrop Closer
   document.querySelectorAll('.close-modal-btn').forEach((btn) => {

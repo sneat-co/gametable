@@ -1,9 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import {
+  COARSE_MOVE_STEP,
+  DEFAULT_MOVE_STEP,
+  DRAG_MOVE_THRESHOLD_PX,
   boundsOf,
   centerOnCentroid,
+  clampItemOrigin,
   clampToPlan,
   directionDegrees,
+  dragCandidate,
+  gridCellCenter,
+  hasPassedDragThreshold,
+  rotatedShapeBounds,
   distance,
   allocateSeatsToEdges,
   layoutBenchesPerEdge,
@@ -359,6 +367,159 @@ describe('clampToPlan', () => {
   it('keeps a point inside the floor', () => {
     expect(clampToPlan({ x: -10, y: 900 }, 1200, 800)).toEqual({ x: 0, y: 800 });
     expect(clampToPlan({ x: 600, y: 400 }, 1200, 800)).toEqual({ x: 600, y: 400 });
+  });
+});
+
+describe('gridCellCenter', () => {
+  it('agrees with placementGrid, cell for cell', () => {
+    for (const cell of placementGrid(400, 200, 4, 2)) {
+      expect(gridCellCenter(400, 200, 4, 2, cell.col, cell.row)).toEqual({ x: cell.x, y: cell.y });
+    }
+  });
+
+  it('refuses a reference that names no cell', () => {
+    expect(gridCellCenter(400, 200, 4, 2, 4, 0)).toBeNull();
+    expect(gridCellCenter(400, 200, 4, 2, 0, 2)).toBeNull();
+    expect(gridCellCenter(400, 200, 4, 2, -1, 0)).toBeNull();
+    expect(gridCellCenter(400, 200, 4, 2, 1.5, 0)).toBeNull();
+    expect(gridCellCenter(400, 200, 0, 2, 0, 0)).toBeNull();
+  });
+
+  it('refuses a grid that is not made of numbers', () => {
+    // `NaN <= 0` is false, so a bare range check lets NaN through, and every
+    // downstream comparison is false for NaN too — it would be stored as a
+    // position. The grid size comes from caller-supplied view options.
+    expect(gridCellCenter(400, 200, NaN, 2, 0, 0)).toBeNull();
+    expect(gridCellCenter(400, 200, 4, NaN, 0, 0)).toBeNull();
+    expect(gridCellCenter(NaN, 200, 4, 2, 0, 0)).toBeNull();
+    expect(gridCellCenter(400, Infinity, 4, 2, 0, 0)).toBeNull();
+    expect(gridCellCenter(400, 200, 2.5, 2, 0, 0)).toBeNull();
+  });
+});
+
+describe('rotatedShapeBounds', () => {
+  it('is the outline itself when nothing is turned', () => {
+    expect(rotatedShapeBounds({ kind: 'rect', width: 240, height: 160 }, 0)).toEqual({
+      minX: -120,
+      minY: -80,
+      maxX: 120,
+      maxY: 80,
+    });
+  });
+
+  it('grows as a rectangle turns — the whole reason the clamp needs it', () => {
+    const turned = rotatedShapeBounds({ kind: 'rect', width: 240, height: 160 }, 45);
+    // Half-diagonal of the projection: (240 + 160) / 2 / sqrt(2).
+    near(turned.maxX, (240 + 160) / 2 / Math.SQRT2, 1e-9);
+    near(turned.maxY, (240 + 160) / 2 / Math.SQRT2, 1e-9);
+    expect(turned.maxX).toBeGreaterThan(120);
+  });
+
+  it('barely moves for a circle, whichever way it is turned', () => {
+    // A circle is drawn as a 48-gon, so its box breathes by the sagitta of one
+    // segment as it turns — well under a plan unit on a 150-unit table, and far
+    // below anything the 10-unit move step could express.
+    const upright = rotatedShapeBounds({ kind: 'circle', diameter: 150 }, 0);
+    const turned = rotatedShapeBounds({ kind: 'circle', diameter: 150 }, 37);
+    near(turned.maxX, upright.maxX, 0.1);
+    near(turned.maxY, upright.maxY, 0.1);
+  });
+});
+
+describe('clampItemOrigin', () => {
+  const square120 = rotatedShapeBounds({ kind: 'rect', width: 120, height: 120 }, 0);
+
+  it('leaves an origin that already fits alone', () => {
+    expect(clampItemOrigin({ x: 400, y: 300 }, square120, 1000, 600)).toEqual({ x: 400, y: 300 });
+  });
+
+  it('stops the EDGE at the wall, not the origin', () => {
+    expect(clampItemOrigin({ x: -50, y: 900 }, square120, 1000, 600)).toEqual({ x: 60, y: 540 });
+    expect(clampItemOrigin({ x: 5000, y: -5000 }, square120, 1000, 600)).toEqual({ x: 940, y: 60 });
+  });
+
+  it('centres an outline that cannot fit at all', () => {
+    expect(clampItemOrigin({ x: -900, y: 900 }, square120, 100, 100)).toEqual({ x: 50, y: 50 });
+  });
+
+  it('never passes a non-number through to a stored position', () => {
+    // Every branch of a naive clamp returns NaN for a NaN input: Math.min and
+    // Math.max propagate it, and so does the `lo > hi` oversized-item test.
+    // This is the last thing between a bad number and the record.
+    for (const value of [NaN, Infinity, -Infinity]) {
+      const clamped = clampItemOrigin({ x: value, y: value }, square120, 1000, 600);
+      expect(Number.isFinite(clamped.x), String(value)).toBe(true);
+      expect(Number.isFinite(clamped.y), String(value)).toBe(true);
+    }
+    const badBounds = { minX: NaN, minY: 0, maxX: NaN, maxY: 0 };
+    const out = clampItemOrigin({ x: 400, y: 300 }, badBounds, 1000, 600);
+    expect(Number.isFinite(out.x)).toBe(true);
+    expect(Number.isFinite(out.y)).toBe(true);
+  });
+
+  it('uses the turned outline, so a 45-degree table stops further out', () => {
+    const turned = rotatedShapeBounds({ kind: 'rect', width: 240, height: 160 }, 45);
+    const upright = rotatedShapeBounds({ kind: 'rect', width: 240, height: 160 }, 0);
+    const atWall = clampItemOrigin({ x: -1000, y: 0 }, turned, 1000, 600);
+    const uprightAtWall = clampItemOrigin({ x: -1000, y: 0 }, upright, 1000, 600);
+    expect(atWall.x).toBeGreaterThan(uprightAtWall.x);
+  });
+});
+
+describe('hasPassedDragThreshold', () => {
+  it('treats a still pointer, and a wobbling one, as a click', () => {
+    expect(hasPassedDragThreshold(0, 0)).toBe(false);
+    expect(hasPassedDragThreshold(2, 2)).toBe(false);
+    expect(hasPassedDragThreshold(-3, 1)).toBe(false);
+  });
+
+  it('becomes a drag at the threshold, in any direction', () => {
+    expect(hasPassedDragThreshold(DRAG_MOVE_THRESHOLD_PX, 0)).toBe(true);
+    expect(hasPassedDragThreshold(0, -DRAG_MOVE_THRESHOLD_PX)).toBe(true);
+    expect(hasPassedDragThreshold(-10, 10)).toBe(true);
+  });
+
+  it('takes a threshold from the caller', () => {
+    expect(hasPassedDragThreshold(6, 0, 20)).toBe(false);
+    expect(hasPassedDragThreshold(21, 0, 20)).toBe(true);
+  });
+});
+
+describe('dragCandidate', () => {
+  const grabbedOffCentre = {
+    itemStart: { x: 300, y: 200 },
+    // The pointer went down 40 units right and 30 down of the item origin.
+    pointerStart: { x: 340, y: 230 },
+  };
+
+  it('keeps the grab offset — the table does not jump under the cursor', () => {
+    const moved = dragCandidate({ ...grabbedOffCentre, pointerNow: { x: 440, y: 330 }, step: 0 });
+    expect(moved).toEqual({ x: 400, y: 300 });
+  });
+
+  it('snaps the resulting position, so two tables dragged nearby line up', () => {
+    const a = dragCandidate({ ...grabbedOffCentre, pointerNow: { x: 443, y: 333 }, step: DEFAULT_MOVE_STEP });
+    const b = dragCandidate({ ...grabbedOffCentre, pointerNow: { x: 437, y: 327 }, step: DEFAULT_MOVE_STEP });
+    expect(a).toEqual({ x: 400, y: 300 });
+    expect(b).toEqual(a);
+  });
+
+  it('defaults to the move step the keyboard uses', () => {
+    expect(dragCandidate({ ...grabbedOffCentre, pointerNow: { x: 443, y: 333 } })).toEqual(
+      dragCandidate({ ...grabbedOffCentre, pointerNow: { x: 443, y: 333 }, step: DEFAULT_MOVE_STEP }),
+    );
+  });
+
+  it('leaves the position free when the step is off', () => {
+    expect(dragCandidate({ ...grabbedOffCentre, pointerNow: { x: 443, y: 333 }, step: -1 })).toEqual({
+      x: 403,
+      y: 303,
+    });
+  });
+
+  it('offers a coarse step that is a multiple of the fine one', () => {
+    expect(COARSE_MOVE_STEP % DEFAULT_MOVE_STEP).toBe(0);
+    expect(COARSE_MOVE_STEP).toBeGreaterThan(DEFAULT_MOVE_STEP);
   });
 });
 

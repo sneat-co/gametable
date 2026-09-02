@@ -260,6 +260,20 @@ const ARCHETYPES: { kind: VenueArchetype; eyebrow: string; title: string; body: 
   },
 ];
 
+/**
+ * The demo section used to head its floor view "The floor right now" and put a
+ * table-by-table occupancy count under it — directly beneath the name and street
+ * address of a real Limerick business. Read together that is a live feed of
+ * somebody's actual shop floor, and it never was one: these tables are the
+ * sample records in `data.ts`, and their statuses change because a visitor to
+ * this page clicked "seat a walk-in" in their own browser.
+ *
+ * The demo itself is worth keeping — it argues better than a feature list — so
+ * the fix is the claim, not the section. The heading and the count now say that
+ * they are an example. Note that the copy exists TWICE: once here, and once in
+ * `refreshOccupancy` below, which rewrites the count after an interaction. Both
+ * have to say it, or the first click puts the claim back.
+ */
 export function renderLandingPageView(): string {
   const activeTablesCount = tables.filter((t) => t.status === 'in_play' || t.status === 'reserved').length;
 
@@ -323,8 +337,12 @@ export function renderLandingPageView(): string {
             <div id="view-floorplan" class="showcase-view">
               <div class="view-head">
                 <div>
-                  <h4>The floor right now</h4>
-                  <p><span id="occupancy-stat">${activeTablesCount}/${tables.length} tables active</span> across Main Hall, the Wargaming Zone, and the RPG room</p>
+                  <h4>The floor, in a worked example</h4>
+                  <p>
+                    <span id="occupancy-stat">${activeTablesCount} of ${tables.length} tables busy in this example</span>
+                    — an illustrative layout across a main hall, a wargaming zone and an RPG room,
+                    not a live view of any venue.
+                  </p>
                 </div>
                 <div class="status-legend">
                   <span class="legend-available"><i class="gt-dot"></i>Free</span>
@@ -463,7 +481,7 @@ export function renderLandingPageView(): string {
         <div class="operator-grid">
           <div class="operator-panel">
             <div class="panel-head">
-              <h4>Tonight</h4>
+              <h4>Tonight <span class="demo-tag">Example</span></h4>
               <span class="status-pill status-in_play">${activeTablesCount}/${tables.length} tables active</span>
             </div>
             <div class="schedule-row">
@@ -719,7 +737,9 @@ export function attachLandingPageEvents(): void {
     const occEl = document.getElementById('occupancy-stat');
     if (!occEl) return;
     const activeCount = tables.filter((t) => t.status === 'in_play' || t.status === 'reserved').length;
-    occEl.innerText = `${activeCount}/${tables.length} tables active`;
+    // Same wording as the server-rendered version above; a live update that
+    // quietly reverted to "tables active" would put the live-floor claim back.
+    occEl.innerText = `${activeCount} of ${tables.length} tables busy in this example`;
   };
 
   document.querySelectorAll('.rsvp-btn').forEach((btn) => {

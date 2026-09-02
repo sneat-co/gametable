@@ -12,6 +12,7 @@ import {
   initialEditorState,
   loadPlan,
   markSaved,
+  nudgeSelected,
   placeSelectedAtCell,
   removeSeatFromSelected,
   renameSelected,
@@ -28,6 +29,7 @@ import {
   withValidationIssues,
   type EditorState,
 } from './editor-state.ts';
+import { COARSE_MOVE_STEP, DEFAULT_MOVE_STEP, dragCandidate } from './geometry.ts';
 import { MAX_SEATS_PER_ITEM, emptyPlan } from './model.ts';
 
 function withOneTable(): EditorState {
@@ -97,14 +99,37 @@ describe('editing the selected item', () => {
     expect(selectedItem(setSelectedRotation(withOneTable(), 52))?.rotationDeg).toBe(45);
   });
 
-  it('moves it, clamped to the floor', () => {
+  it('moves it, keeping the whole 120x120 outline on the floor', () => {
     const moved = setSelectedPosition(withOneTable(), { x: -20, y: 5000 });
-    expect(selectedItem(moved)).toMatchObject({ x: 0, y: emptyPlan().height });
+    expect(selectedItem(moved)).toMatchObject({ x: 60, y: emptyPlan().height - 60 });
   });
 
-  it('places it at a grid cell — the stand-in for dragging', () => {
+  it('places it at a grid cell', () => {
     const placed = placeSelectedAtCell(withOneTable(), { x: 75, y: 66.66 });
     expect(selectedItem(placed)).toMatchObject({ x: 75, y: 66.66 });
+  });
+
+  it('re-seats a RESHAPE on the floor too, so it cannot be grown through a wall', () => {
+    // Same argument as rotation: a bigger outline covers more floor. Typing a
+    // width was the one route to a position that did not re-clamp.
+    const atWall = setSelectedPosition(withOneTable(), { x: 5000, y: 400 });
+    expect(selectedItem(atWall)?.x).toBe(emptyPlan().width - 60);
+    const grown = setSelectedPreset(atWall, 'square', { width: 400 });
+    expect(selectedItem(grown)?.shape).toEqual({ kind: 'rect', width: 400, height: 400 });
+    expect(selectedItem(grown)!.x).toBe(emptyPlan().width - 200);
+
+    const shaped = setSelectedShape(atWall, { kind: 'rect', width: 400, height: 100 });
+    expect(selectedItem(shaped)!.x).toBe(emptyPlan().width - 200);
+  });
+
+  it('re-seats a rotation on the floor, so it cannot be turned through a wall', () => {
+    // Against the left wall square-on; at 45 degrees the same table is wider,
+    // so it has to come away from the wall to stay on the floor.
+    const atWall = setSelectedPosition(withOneTable(), { x: 0, y: 400 });
+    expect(selectedItem(atWall)?.x).toBe(60);
+    const turned = setSelectedRotation(atWall, 45);
+    expect(selectedItem(turned)?.rotationDeg).toBe(45);
+    expect(selectedItem(turned)!.x).toBeGreaterThan(60);
   });
 
   it('changes its preset shape, keeping its seat count', () => {
@@ -152,6 +177,104 @@ describe('editing the selected item', () => {
     expect(renameSelected(bare, 'x').message?.text).toContain('Select an item');
     expect(addSeatToSelected(bare).message?.kind).toBe('error');
     expect(removeSeatFromSelected(bare, 's').message?.kind).toBe('error');
+  });
+});
+
+describe('nudgeSelected — the keyboard half of dragging', () => {
+  it('moves by whole steps, in the direction asked for', () => {
+    expect(selectedItem(nudgeSelected(withOneTable(), 1, 0))).toMatchObject({ x: 300 + DEFAULT_MOVE_STEP, y: 200 });
+    expect(selectedItem(nudgeSelected(withOneTable(), 0, -1))).toMatchObject({ x: 300, y: 200 - DEFAULT_MOVE_STEP });
+    expect(selectedItem(nudgeSelected(withOneTable(), -1, 1))).toMatchObject({
+      x: 300 - DEFAULT_MOVE_STEP,
+      y: 200 + DEFAULT_MOVE_STEP,
+    });
+  });
+
+  it('takes the coarse step when the caller asks for it', () => {
+    expect(selectedItem(nudgeSelected(withOneTable(), 1, 0, COARSE_MOVE_STEP))).toMatchObject({
+      x: 300 + COARSE_MOVE_STEP,
+    });
+  });
+
+  it('pulls an OFF-lattice item onto the lattice, rather than preserving its offset', () => {
+    // The version of this test that started from the fixture's x = 300 proved
+    // only that 300 + 30 is a multiple of 10. It would have passed with the
+    // parity permanently broken, which is what a relative nudge would have
+    // given: a drag snaps the ABSOLUTE position, so it always lands on a
+    // multiple of the step, while adding the step keeps whatever offset the
+    // item started with. Off-lattice starts are the normal case — a placement
+    // cell on the default 8x6 grid over an 800-unit floor is y = 66.67.
+    const offLattice = placeSelectedAtCell(withOneTable(), { x: 75, y: 66.66 });
+    expect(selectedItem(offLattice)).toMatchObject({ x: 75, y: 66.66 });
+
+    const nudged = nudgeSelected(offLattice, 1, 1);
+    expect(selectedItem(nudged)!.x % DEFAULT_MOVE_STEP).toBe(0);
+    expect(selectedItem(nudged)!.y % DEFAULT_MOVE_STEP).toBe(0);
+  });
+
+  it('reaches exactly the positions a drag reaches, from the same start', () => {
+    // The real parity assertion: run both routes and compare. `dragCandidate`
+    // is what a pointer drag commits, so a nudge of N steps must equal a drag
+    // of N steps' worth of pointer travel.
+    const start = placeSelectedAtCell(withOneTable(), { x: 75, y: 66.66 });
+    const item = selectedItem(start)!;
+
+    let byKeyboard = start;
+    for (let i = 0; i < 3; i += 1) byKeyboard = nudgeSelected(byKeyboard, 1, 0);
+
+    const dragged = setSelectedPosition(
+      start,
+      dragCandidate({
+        itemStart: { x: item.x, y: item.y },
+        pointerStart: { x: 0, y: 0 },
+        pointerNow: { x: 3 * DEFAULT_MOVE_STEP, y: 0 },
+      }),
+    );
+
+    expect(selectedItem(byKeyboard)!.x).toBe(selectedItem(dragged)!.x);
+    expect(selectedItem(byKeyboard)!.y).toBe(selectedItem(dragged)!.y);
+  });
+
+  it('stops at the wall like every other route to a position', () => {
+    let state = setSelectedPosition(withOneTable(), { x: 0, y: 400 });
+    for (let i = 0; i < 20; i += 1) state = nudgeSelected(state, -1, 0);
+    expect(selectedItem(state)).toMatchObject({ x: 60 });
+  });
+
+  it('marks the plan dirty, because it changed the plan', () => {
+    expect(nudgeSelected(markSaved(withOneTable()), 1, 0).dirty).toBe(true);
+  });
+
+  it('does NOT dirty a plan when the item could not actually move', () => {
+    // A table pinned against a wall answers every further nudge with its own
+    // position. Marking that dirty would offer Save for work nobody did.
+    const atWall = markSaved(setSelectedPosition(withOneTable(), { x: 0, y: 400 }));
+    expect(atWall.dirty).toBe(false);
+    const pushed = nudgeSelected(atWall, -1, 0);
+    expect(selectedItem(pushed)).toMatchObject({ x: 60 });
+    expect(pushed.dirty).toBe(false);
+    expect(pushed.plan).toBe(atWall.plan);
+  });
+
+  it('says where the item ended up, because nothing else announces a move', () => {
+    // The item's accessible name is its label and seat count — no position. A
+    // screen-reader user pressing arrows would otherwise get silence, and could
+    // not tell a move from a table already against the wall.
+    const message = nudgeSelected(withOneTable(), 1, 0).message;
+    expect(message?.kind).toBe('info');
+    expect(message?.text).toContain('Table 1');
+    expect(message?.text).toContain(String(300 + DEFAULT_MOVE_STEP));
+  });
+
+  it('does nothing at all for a zero nudge', () => {
+    const saved = markSaved(withOneTable());
+    expect(nudgeSelected(saved, 0, 0)).toBe(saved);
+  });
+
+  it('asks for a selection instead of moving something arbitrary', () => {
+    const bare = initialEditorState();
+    expect(nudgeSelected(bare, 1, 0).message?.text).toContain('Select an item');
+    expect(nudgeSelected(bare, 1, 0).plan).toBe(bare.plan);
   });
 });
 

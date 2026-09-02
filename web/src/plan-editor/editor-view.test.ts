@@ -38,11 +38,29 @@ describe('renderPlanEditor', () => {
     expect(html).not.toContain('>7°<');
   });
 
-  it('drives position from number inputs, since there is no drag in v1', () => {
+  it('keeps position on number inputs even though there is a drag now', () => {
+    // Dragging was added ON TOP of the form, not instead of it. The typed
+    // position is the route that works with no pointer, no fine motor control
+    // and no sight of the canvas.
     const html = renderPlanEditor(withOneTable(), ready);
     expect(html).toContain('data-plan-input="x"');
     expect(html).toContain('data-plan-input="y"');
     expect(html).toContain('type="number"');
+  });
+
+  it('makes each item focusable and activatable, which is what arrow keys need', () => {
+    const html = renderPlanEditor(withOneTable(), ready);
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('role="button"');
+    expect(html).toContain('data-plan-item="tbl-1"');
+  });
+
+  it('draws the placement grid with a reference per cell', () => {
+    const html = renderPlanEditor(withOneTable(), ready);
+    expect(html).toContain('data-plan-cell="0,0"');
+    // Eight columns by six rows, the documented default.
+    expect(html).toContain('data-plan-cell="7,5"');
+    expect((html.match(/data-plan-cell="/g) ?? []).length).toBe(48);
   });
 
   it('labels every control, so the form path is the keyboard path', () => {
@@ -107,6 +125,31 @@ describe('availability', () => {
     expect(renderPlanEditor(initialEditorState(), { ...ready, availability: { kind: 'loading' } })).toContain(
       'Loading the saved floor plan',
     );
+  });
+
+  it('only offers the drag hint when dragging would actually do something', () => {
+    // The editor is inert unless the stored plan was read. Telling every
+    // operator to "drag a table" while the backend is unreachable is an
+    // instruction that silently does nothing — the worst kind of interface lie,
+    // because the operator concludes the product is broken rather than that the
+    // storage is not there yet.
+    expect(renderPlanEditor(withOneTable(), ready)).toContain('Drag a table to move it');
+    for (const availability of [
+      { kind: 'loading' } as const,
+      { kind: 'readonly', message: 'Register this venue first.' } as const,
+      { kind: 'unavailable', message: 'Not reachable.' } as const,
+    ]) {
+      const html = renderPlanEditor(withOneTable(), { ...ready, availability });
+      expect(html, availability.kind).not.toContain('Drag a table');
+      expect(html, availability.kind).toContain('Nothing on this plan can be moved right now');
+    }
+  });
+
+  it('names the keyboard route in the same breath as the pointer one', () => {
+    const html = renderPlanEditor(withOneTable(), ready);
+    expect(html).toContain('arrow keys');
+    expect(html).toContain('Shift');
+    expect(html).toContain('grid square');
   });
 });
 

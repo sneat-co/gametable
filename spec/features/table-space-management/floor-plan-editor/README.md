@@ -50,11 +50,45 @@ Operators MUST be able to change the seat count, switch the whole run between ch
 
 Every editing operation MUST be reachable without a pointing device: shape from a select, dimensions from number inputs, rotation from a select of 15° steps, and position from X/Y number inputs. A placement grid MAY be offered as a pointer convenience, and a custom outline is drawn by clicking, but neither may be the only route to an operation.
 
-Free pointer dragging is explicitly **not** in this scope — see *Not Doing* on the source Idea, which sanctions a simple 2D grid layout for the MVP.
+The form is the floor and not the ceiling. A pointer gesture MAY be added over it, but MUST NOT become the only way to reach a result — see `REQ: pointer-drag-with-keyboard-parity`.
+
+### REQ: pointer-drag-with-keyboard-parity
+
+An operator MAY move a table by dragging it, and every position a drag can reach MUST also be reachable from the keyboard. Arrow keys on a focused table MUST move it by the same step a drag snaps to, **and MUST snap the resulting position the same way** — an absolute snap, not a relative offset. A relative nudge would preserve whatever offset the item started with, and items routinely start off-lattice: a placement cell on the default 8×6 grid over an 800-unit floor puts a table at y = 66.67, and a clamped table sits wherever its own outline stops it. Two lattices that agree only for items already on one are not parity.
+
+A drag MUST NOT consume a modifier the browser or the operating system owns. Only Shift (the coarse step) is the editor's; Alt, Control and Meta arrow combinations MUST be left alone, since they are Back and document navigation.
+
+Moving an item MUST produce an announcement an assistive technology can read. An item's accessible name carries its label and seat count but no position, so an arrow-key move is otherwise silent, and a screen-reader user cannot distinguish a move from a table already against a wall.
+
+A drag MUST NOT begin until the pointer has travelled a small threshold, and a completed drag MUST NOT also register as a click. Below the threshold a press is a selection: an operator who taps a table to select it MUST NOT thereby move it, mark the plan dirty, or place a stray outline vertex.
+
+A drag MUST update the dragged item alone while it is in progress. It MUST NOT re-render the editor per pointer move, and it MUST commit exactly one position change when the pointer is released — one dirty transition and one change notification for one gesture. A gesture that ends where it began MUST NOT mark the plan dirty at all; nor MUST a nudge against a wall that could not move the item.
+
+A gesture MUST be abandoned rather than committed whenever the ground moves under it: a host replacing the plan, the availability, the saving or conflict state; the browser taking the pointer capture back; `pointercancel`; or the operator pressing Escape. Each of those either re-renders (detaching the node the drag is moving) or ends the gesture without a release, and a drag that survived one would commit a position computed against a state that no longer exists. Abandoning MUST restore the item to where it started.
+
+A lost pointer capture MUST end the drag. If it does not, no later drag can start, and the editor loses dragging for the rest of the session with no visible cause.
+
+Dragging MUST be gated on the same availability as every other editing operation. When the stored plan cannot be read the editor MUST NOT offer a drag, and MUST NOT display an instruction to drag.
+
+### REQ: whole-outline-stays-on-the-floor
+
+Every route to a position — a typed X/Y, a clicked placement cell, an arrow-key nudge, a completed drag — MUST clamp against the item's **rotated outline**, not its origin, so no part of the furniture is placed through a wall. A rotation MUST re-apply that clamp, and so MUST a reshape: both change how much floor the outline covers, and a route that skips the clamp can reach a position no move could.
+
+An item larger than the floor in an axis MUST be centred on that axis rather than pushed against one wall. Loading a stored plan MUST NOT clamp: an existing layout is shown as it was saved, and only an explicit move rewrites a position.
+
+### REQ: touch-target-minimum
+
+Every interactive control in the editor's **panel** — buttons, number inputs, selects, the item list — MUST present a touch target of at least 44 CSS pixels in both dimensions. That panel is a dense stack of controls, so an undersized target is bounded by *other* undersized targets and a missed tap does not do nothing, it does something else.
+
+Targets **on the canvas** are exempt, and the exemption is stated rather than assumed: an item's drawn size is its real size in plan units scaled to the viewport, so a 120-unit table on a 1200-unit plan is about 34 CSS pixels on a phone. Enforcing 44 there would mean drawing furniture at a size it is not, which is the one thing a floor plan may not do. Instead, every canvas gesture MUST have a panel-side equivalent that does meet the minimum: the item list selects any item, and the X/Y inputs, the arrow keys and the rotation select move and turn it. An operator who cannot hit a table can still edit it.
+
+The placement grid is a pointer convenience with no keyboard equivalent of its own, which is permitted by `REQ: form-driven-editing` precisely because the typed position reaches every result it can.
 
 ### REQ: single-writer-layout
 
 For a venue with a real backend Space, the editor MUST be the single writer of the layout. It MUST NOT merge with, sync to, or seed itself from the browser-local table list, and any browser-local table data displayed elsewhere MUST be labelled as such.
+
+A read-only surface that draws the stored plan (the operator dashboard's Tables tab) MUST resolve the Space id through the real-id resolver, MUST label what it is showing, and MUST NOT blend stored placements with browser-local tables in one picture. When the stored plan reads successfully it REPLACES the browser-local preview — including when it is empty, which is stated rather than papered over with demo furniture. When the read fails the browser-local preview stands unchanged, because a missing route, a CORS rejection and a network failure are indistinguishable and none of them is evidence about the venue's layout.
 
 The editor MUST NOT seed itself from `GET /v0/gametable/spaces/{spaceId}/summary`: that endpoint answers with The Gathering's hardcoded pilot tables for **any** space id, so seeding from it would show a venue somebody else's furniture. A venue with no saved plan renders an empty room.
 
@@ -99,6 +133,30 @@ Then the second save is refused with a conflict
 And the first operator's plan is unchanged
 And the second operator is offered a reload rather than a retry.
 
+### AC: a-table-moves-the-same-way-by-pointer-and-by-keyboard
+
+Scenario: The same move, made two ways
+Given an editor whose stored plan was read successfully
+And a table at a known position
+When the operator presses on the table, moves the pointer three move-steps to the right and releases
+Then the table has moved three steps right, snapped onto the move-step lattice
+And the plan is marked dirty exactly once
+When the operator instead focuses the table with Tab and presses the right arrow three times
+Then the table reaches the same position it reached by dragging
+And a press that moves the pointer less than the drag threshold selects the table without moving it
+And a table dragged towards a wall stops with its whole rotated outline still on the floor.
+
+### AC: the-editor-offers-no-gesture-it-cannot-perform
+
+Scenario: The backend cannot be reached
+Given a venue whose floor plan storage is not reachable
+When the operator opens the editor
+Then no instruction to drag a table is shown
+And pressing on a table does not move it
+And the arrow keys do not move it
+And clicking a placement cell does not move it
+And the reason nothing can be changed is the one already stated by `AC: unreachable-storage-is-stated-not-guessed`.
+
 ### AC: unreachable-storage-is-stated-not-guessed
 
 Scenario: The floor plan routes are not deployed yet
@@ -117,7 +175,10 @@ This is deliberate and was asked for: the same core is intended to lay out **roo
 
 ## Open Questions
 
-- Free pointer dragging and concave outlines are deferred. Concave outlines need a seat-normal rule that convexity currently provides for free; that rule is the open design question, not the dragging.
+- Concave outlines remain deferred. They need a seat-normal rule that convexity currently provides for free; that rule is the open design question.
+- Seat dragging is not offered. Seats are a function of the outline (`REQ: automatic-seat-layout`), so an individually dragged seat would be erased by the next shape or count change unless the model gains a per-seat override — which is a modelling decision, not a gesture.
+- Rendering the stored plan on the **public** venue portal is blocked on two separate builds, both recorded as decisions: a public read endpoint with a per-venue publish flag and a visitor projection (`spec/decisions/0007`), and a claimed, unique, stored venue slug with a public resolve route (`spec/decisions/0008`). Neither is scheduled, and neither may be worked around by relaxing `REQ: authenticated-floor-plan-routes`.
+- The drag caches the SVG's inverted screen matrix at pointerdown. The invariant it needs is that the SVG neither **moves nor resizes** under the pointer, and only two of the three ways to break that are closed. A host re-render is handled — every entry point on the editor handle abandons a live drag first. The other two are not: `touch-action: none` stops a touch scroll, but pointer capture does **not** suppress a wheel or trackpad scroll, and a viewport resize mid-drag (a mobile URL bar collapsing) changes the matrix's *scale*, not just its offset, which would skew the whole gesture rather than merely offset it. Neither has been observed. The fix, if either is, is a `scroll`/`resize` listener that re-reads the matrix — not `getScreenCTM()` per pointermove, which forces layout sixty times a second.
 
 ---
 *This document follows the https://specscore.md/feature-specification*
