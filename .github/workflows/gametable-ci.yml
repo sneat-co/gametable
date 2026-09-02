@@ -183,12 +183,24 @@ jobs:
       # 64.1% today; pick a floor deliberately rather than inheriting one that
       # would fail this PR on unrelated grounds.
       #
-      # Version bumping is off for now. Turning it on makes the first merge to
-      # main cut a backend/vX.Y.Z tag — which is what would finally let
-      # sneat-bots and sneat-go pin a published version instead of a replace
-      # (the-gathering-pilot task-1) — but that is a deliberate decision about
-      # when versioning starts, not a side effect of adding CI.
-      disable-version-bumping: true
+      # VERSION BUMPING IS ON. The full argument is decision 0006 under
+      # spec/decisions/. It was deliberately left off when this file was added,
+      # on the grounds that "when versioning starts" is a decision rather than
+      # a side effect of adding CI. That decision is now taken, because the cost
+      # of leaving it off became visible: tags are stranded at backend/v0.3.0
+      # (PR #45), six backend-touching merges have landed since, and consumers
+      # pin published versions — sneat-go pins v0.3.0, sneat-bots pins v0.1.0.
+      # `GET`/`PUT .../floor_plan` (PR #50, #51, #52, #53) are therefore in no
+      # tag at all and cannot reach production no matter how many times the
+      # backend merges.
+      #
+      # This is a TAGS-ONLY change and it deploys nothing. In the shared
+      # workflow the `go_bump` job runs only on a push to main, and its final
+      # step is `git tag` + `git push origin refs/tags/...`; the GoReleaser job
+      # below it is commented out upstream. Consumers still have to bump their
+      # own pin and redeploy, which stays the human checkpoint it always was —
+      # what changes is that there is now something for them to pin to.
+      disable-version-bumping: false
       tag_prefix: backend/v
 
   # A single required status check for branch protection. Each stack job is
