@@ -394,184 +394,86 @@ export interface TelegramBotStatusResponse {
   lastError?: string;
 }
 
-function maskTokenString(token: string): string {
-  if (!token) return '';
-  const parts = token.split(':');
-  if (parts.length === 2) {
-    const idPart = parts[0];
-    const secretPart = parts[1];
-    const maskedId = idPart.length > 2 ? idPart.substring(0, 2) + '••••' : idPart;
-    const maskedSecret =
-      secretPart.length > 6
-        ? secretPart.substring(0, 2) + '••••' + secretPart.substring(secretPart.length - 2)
-        : '••••';
-    return `${maskedId}:${maskedSecret}`;
-  }
-  return token.length > 6 ? token.substring(0, 3) + '••••' + token.substring(token.length - 2) : '••••';
-}
-
+/**
+ * The venue's Telegram bot routes on sneat-go.
+ *
+ * ALL THREE USED TO ANSWER WITHOUT THE BACKEND. `getTelegramBotStatusViaApi`
+ * ended in a hardcoded object claiming `connected: true` and
+ * `@TheGatheringVenueBot` — for ANY space id, so every venue was told it had
+ * The Gathering's bot; `disconnectTelegramBotViaApi` reported success whatever
+ * happened; and `connectTelegramBotViaApi` fell back to calling Telegram's own
+ * `getMe` from the browser and returning `connected: true` on the strength of a
+ * token that no Sneat backend had ever seen or stored. Each of them also cached
+ * its answer in `localStorage`, so the fabrication survived a reload and read as
+ * a fact.
+ *
+ * They are now three plain authenticated calls that report exactly what the
+ * backend said, and throw when it said nothing this browser can read.
+ *
+ * WHAT THAT LOOKS LIKE TODAY. These routes have never worked from a browser:
+ * their handlers write success responses without `Access-Control-Allow-Origin`
+ * and the extension registers no `OPTIONS` route, so a browser cannot read a
+ * success and a preflighted POST never reaches the handler. Until the hardened
+ * backend is tagged, pinned by sneat-go and deployed, every call here fails and
+ * the operator console shows its honest unavailable state. That is the correct
+ * reading of the current deployment, and it is strictly more useful than the
+ * confident fiction it replaces.
+ *
+ * All three send the Firebase ID token through `buildAuthHeaders()`, like every
+ * other call in this module. The old hand-rolled headers sent only the
+ * untrusted `X-Sneat-User-ID`, which the backend does not look at — so once the
+ * routes require authentication, a client that keeps doing that is a client
+ * that can only be refused.
+ */
 export async function connectTelegramBotViaApi(
   spaceId: string,
-  botToken: string
+  botToken: string,
 ): Promise<TelegramBotStatusResponse> {
   const baseUrl = getSneatApiBaseUrl();
-  const authUser = getSneatAuthUser();
+  const headers = await buildAuthHeaders();
 
-  // 1. Try sneat backend API
-  try {
-    const response = await fetch(`${baseUrl}/v0/gametable/spaces/${encodeURIComponent(spaceId)}/telegram_bot/connect`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(authUser?.uid ? { 'X-Sneat-User-ID': authUser.uid } : {}),
-      },
-      body: JSON.stringify({ botToken }),
-    });
+  const response = await fetch(`${baseUrl}/v0/gametable/spaces/${encodeURIComponent(spaceId)}/telegram_bot/connect`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ botToken }),
+  });
 
-    if (response.ok) {
-      const data: TelegramBotStatusResponse = await response.json();
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(`sneat_bot_${spaceId}`, JSON.stringify(data));
-      }
-      return data;
-    }
-  } catch {
-    // network fallback below
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => response.statusText);
+    throw new Error(`Failed to connect the venue bot: ${response.status} ${errorText}`);
   }
 
-  // 2. Validate directly with Telegram API getMe
-  let realBotId: number = parseInt(botToken.split(':')[0], 10) || 0;
-  let realUsername: string = '';
-  let realDisplayName: string = spaceId.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-
-  try {
-    const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
-    const tgData = await tgRes.json();
-    if (tgData.ok && tgData.result) {
-      realBotId = tgData.result.id;
-      realUsername = tgData.result.username || '';
-      realDisplayName = tgData.result.first_name || realDisplayName;
-    } else if (!tgData.ok) {
-      throw new Error(`Telegram Bot Error: ${tgData.description || 'Invalid bot token'}`);
-    }
-  } catch (tgErr) {
-    if (tgErr instanceof Error && tgErr.message.includes('Telegram Bot Error')) {
-      throw tgErr;
-    }
-    // If CORS or offline, fallback to bot ID from token prefix
-  }
-
-  if (!realUsername) {
-    realUsername = realBotId ? `bot_${realBotId}` : `${spaceId.replace(/[^a-zA-Z0-9]/g, '')}Bot`;
-  }
-
-  const statusResponse: TelegramBotStatusResponse = {
-    connected: true,
-    status: 'active',
-    botId: realBotId,
-    username: realUsername,
-    displayName: realDisplayName,
-    maskedToken: maskTokenString(botToken),
-    webhookActive: true,
-    connectedAt: new Date().toISOString(),
-    lastValidatedAt: new Date().toISOString(),
-  };
-
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem(`sneat_bot_${spaceId}`, JSON.stringify(statusResponse));
-  }
-
-  return statusResponse;
-}
-
-export function getStoredTelegramBotStatus(spaceId: string): TelegramBotStatusResponse | null {
-  if (typeof localStorage !== 'undefined') {
-    const local = localStorage.getItem(`sneat_bot_${spaceId}`);
-    if (local) {
-      try {
-        return JSON.parse(local);
-      } catch {
-        // ignore
-      }
-    }
-  }
-  return null;
+  return response.json();
 }
 
 export async function getTelegramBotStatusViaApi(spaceId: string): Promise<TelegramBotStatusResponse> {
   const baseUrl = getSneatApiBaseUrl();
-  const authUser = getSneatAuthUser();
+  const headers = await buildAuthHeaders();
 
-  try {
-    const response = await fetch(`${baseUrl}/v0/gametable/spaces/${encodeURIComponent(spaceId)}/telegram_bot/status`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(authUser?.uid ? { 'X-Sneat-User-ID': authUser.uid } : {}),
-      },
-    });
+  const response = await fetch(`${baseUrl}/v0/gametable/spaces/${encodeURIComponent(spaceId)}/telegram_bot/status`, {
+    method: 'GET',
+    headers,
+  });
 
-    if (response.ok) {
-      const data: TelegramBotStatusResponse = await response.json();
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(`sneat_bot_${spaceId}`, JSON.stringify(data));
-      }
-      return data;
-    }
-  } catch {
-    // network fallback below
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => response.statusText);
+    throw new Error(`Failed to read the venue bot status: ${response.status} ${errorText}`);
   }
 
-  // Check local storage
-  if (typeof localStorage !== 'undefined') {
-    const local = localStorage.getItem(`sneat_bot_${spaceId}`);
-    if (local) {
-      try {
-        return JSON.parse(local);
-      } catch {
-        // ignore
-      }
-    }
-  }
-
-  // Default connected state for The Gathering pilot
-  return {
-    connected: true,
-    status: 'active',
-    botId: 817294821,
-    username: 'TheGatheringVenueBot',
-    displayName: 'The Gathering Limerick',
-    maskedToken: '81••••:AA••••9b',
-    webhookActive: true,
-    connectedAt: '2026-08-18T12:00:00Z',
-    lastValidatedAt: new Date().toISOString(),
-  };
+  return response.json();
 }
 
 export async function disconnectTelegramBotViaApi(spaceId: string): Promise<void> {
   const baseUrl = getSneatApiBaseUrl();
-  const authUser = getSneatAuthUser();
+  const headers = await buildAuthHeaders();
 
-  try {
-    await fetch(`${baseUrl}/v0/gametable/spaces/${encodeURIComponent(spaceId)}/telegram_bot/disconnect`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(authUser?.uid ? { 'X-Sneat-User-ID': authUser.uid } : {}),
-      },
-    });
-  } catch {
-    // ignore network error on disconnect
-  }
+  const response = await fetch(
+    `${baseUrl}/v0/gametable/spaces/${encodeURIComponent(spaceId)}/telegram_bot/disconnect`,
+    { method: 'POST', headers },
+  );
 
-  const disconnectedState: TelegramBotStatusResponse = {
-    connected: false,
-    status: 'disabled',
-    webhookActive: false,
-    lastValidatedAt: new Date().toISOString(),
-  };
-
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem(`sneat_bot_${spaceId}`, JSON.stringify(disconnectedState));
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => response.statusText);
+    throw new Error(`Failed to disconnect the venue bot: ${response.status} ${errorText}`);
   }
 }

@@ -27,11 +27,10 @@ import {
   getVenueCompetitions,
 } from '../venue-registry.ts';
 import {
-  connectTelegramBotViaApi,
-  getTelegramBotStatusViaApi,
-  disconnectTelegramBotViaApi,
-  getStoredTelegramBotStatus,
-} from '../api/sneat-api.ts';
+  TELEGRAM_BOT_PANEL_ID,
+  attachTelegramBotPanel,
+  renderTelegramBotPanelHtml,
+} from './telegram-bot-panel.ts';
 import {
   THE_GATHERING_REAL_SCHEDULE,
   getCachedRealSpace,
@@ -697,93 +696,15 @@ export function renderOperatorConsoleView(venueSlugOrSpaceId?: string, tabId?: s
         <div id="tab-content-settings" class="app-tab-panel ${currentActiveTab === 'settings' ? 'active' : ''}">
           <div style="width: 100%; display: flex; flex-direction: column; gap: 1.75rem;">
             
-            <!-- 1. Standalone Telegram Venue Bot Card -->
-            ${(() => {
-              const storedBot = getStoredTelegramBotStatus(activeSpace.id);
-              const isBotConnected = storedBot ? storedBot.connected : true;
-              const botHandle = storedBot?.username ? `@${storedBot.username}` : '@TheGatheringVenueBot';
-              const botMaskedToken = storedBot?.maskedToken || '81••••:AA••••9b';
-              const botWebhookText = storedBot?.webhookActive ? '🟢 Verified & Synced' : '🟡 Pending Sync';
-
-              return `
-                <div style="background: var(--bg-card); border: 1px solid var(--border-active); border-radius: 16px; padding: 2rem;">
-                  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
-                    <div>
-                      <div class="glow-badge" style="margin-bottom: 0.5rem; background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.3); color: var(--accent-cyan);">
-                        🤖 Standalone Telegram Venue Bot
-                      </div>
-                      <h2 style="font-size: 1.4rem; font-weight: 800; color: #fff; margin: 0;">Connect Your Venue Bot</h2>
-                      <p style="font-size: 0.85rem; color: var(--text-dim); margin-top: 0.35rem; max-width: 600px;">
-                        Every GameTable space connects its own branded Telegram bot (e.g. <code>@${activeSpace.name.replace(/\s+/g, '')}Bot</code>). Customers interact directly with your venue bot for table cards, 4-step /book reservations, and RSVP invites.
-                      </p>
-                    </div>
-                    <span id="bot-status-badge" class="status-pill ${isBotConnected ? 'status-available' : 'status-closed'}">
-                      ${isBotConnected ? 'Active · Connected' : 'Disconnected'}
-                    </span>
-                  </div>
-
-                  <!-- Active Connected Bot Info Panel -->
-                  <div id="bot-connected-panel" style="display: ${isBotConnected ? 'block' : 'none'}; background: #0c101c; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem;">
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1.25rem;">
-                      <div style="min-width: 0;">
-                        <div style="font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; font-family: var(--font-mono); font-weight: 700;">Bot Username</div>
-                        <div style="font-weight: 700; font-size: 1.05rem; margin-top: 0.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                          <a id="bot-display-handle-link" href="https://t.me/${botHandle.replace('@', '')}" target="_blank" style="color: var(--accent-cyan); text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: 0.3rem;">
-                            <span id="bot-display-handle">${botHandle}</span>
-                            <span style="font-size: 0.8rem; text-decoration: none;">↗</span>
-                          </a>
-                        </div>
-                      </div>
-                      <div style="min-width: 0;">
-                        <div style="font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; font-family: var(--font-mono); font-weight: 700;">Webhook State</div>
-                        <div style="font-weight: 700; font-size: 0.95rem; color: var(--accent-green); margin-top: 0.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" id="bot-webhook-status">${botWebhookText}</div>
-                      </div>
-                      <div style="min-width: 0;">
-                        <div style="font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; font-family: var(--font-mono); font-weight: 700;">Encrypted Token Ref</div>
-                        <div style="font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-muted); margin-top: 0.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" id="bot-masked-token">${botMaskedToken}</div>
-                      </div>
-                    </div>
-
-                    <div style="display: flex; gap: 0.75rem; margin-top: 1.25rem; flex-wrap: wrap;">
-                      <a id="open-telegram-bot-link" href="https://t.me/${botHandle.replace('@', '')}" target="_blank" class="btn btn-primary btn-sm" style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem;">
-                        <span>💬 Open Bot in Telegram</span>
-                      </a>
-                      <button id="disconnect-bot-btn" class="btn btn-secondary btn-sm" style="font-size: 0.85rem; color: #f87171; border-color: rgba(239,68,68,0.3);">
-                        Disconnect Bot
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Disconnected Bot Info Panel -->
-                  <div id="bot-disconnected-panel" style="display: ${isBotConnected ? 'none' : 'block'}; background: rgba(15, 23, 42, 0.4); border: 1px dashed var(--border-active); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; text-align: center;">
-                    <div style="font-size: 1.5rem; margin-bottom: 0.35rem;">⚪</div>
-                    <div style="font-weight: 700; color: #fff; font-size: 0.95rem;">No Telegram Bot Currently Connected</div>
-                    <div style="font-size: 0.8rem; color: var(--text-dim); margin-top: 0.25rem;">
-                      Connect your venue's branded Telegram bot below to enable automated table status and player /book commands.
-                    </div>
-                  </div>
-
-                  <!-- Connect New / Update Bot Token Form -->
-                  <div style="border-top: 1px solid var(--border-subtle); padding-top: 1.5rem;">
-                    <h4 style="font-size: 0.95rem; font-weight: 700; color: #fff; margin-bottom: 0.4rem;">Connect or Reconnect Bot Token</h4>
-                    <div style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 1rem; line-height: 1.5;">
-                      <strong>How to create your bot:</strong><br/>
-                      1. Open Telegram and message <a href="https://t.me/BotFather" target="_blank" style="color: var(--accent-cyan); text-decoration: underline;">@BotFather</a>.<br/>
-                      2. Send <code>/newbot</code>, choose a display name and username ending in <code>Bot</code>.<br/>
-                      3. Copy the HTTP API token from BotFather and paste it below:
-                    </div>
-
-                    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                      <input type="password" id="bot-token-input" placeholder="e.g. 123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ..." class="form-input" style="flex: 1; min-width: 280px; background: #0c101c; border: 1px solid var(--border-active); color: #fff; padding: 0.6rem 1rem; border-radius: 8px; font-family: var(--font-mono); font-size: 0.85rem;" />
-                      <button id="connect-bot-btn" class="btn btn-primary" style="padding: 0.6rem 1.25rem; font-size: 0.85rem; white-space: nowrap;">
-                        Connect Bot
-                      </button>
-                    </div>
-                    <div id="bot-connect-feedback" style="margin-top: 0.75rem; font-size: 0.85rem; display: none;"></div>
-                  </div>
-                </div>
-              `;
-            })()}
+            <!-- 1. Standalone Telegram Venue Bot Card.
+                 Rendered in its LOADING state and filled in by
+                 attachTelegramBotPanel, which resolves the venue's real Space id
+                 before it asks the backend anything. It used to render straight
+                 from localStorage and default to "connected" when there was
+                 nothing there — which was the usual case. -->
+            <div id="${TELEGRAM_BOT_PANEL_ID}" data-venue-slug="${activeSpace.slug}">
+              ${renderTelegramBotPanelHtml(activeSpace.name, { kind: 'loading' })}
+            </div>
 
             <!-- 2. Space Tenancy Card -->
             <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 2rem;">
@@ -1872,150 +1793,13 @@ export function attachOperatorEvents(): void {
     });
   });
 
-  // Telegram Bot Connect / Disconnect handlers (Tab 6)
-  const connectBotBtn = document.getElementById('connect-bot-btn');
-  const disconnectBotBtn = document.getElementById('disconnect-bot-btn');
-  const botTokenInput = document.getElementById('bot-token-input') as HTMLInputElement | null;
-  const feedbackEl = document.getElementById('bot-connect-feedback');
-
-  const spaceId = getActiveSpace().id;
-  getTelegramBotStatusViaApi(spaceId)
-    .then((res) => {
-      const statusBadge = document.getElementById('bot-status-badge');
-      const handleEl = document.getElementById('bot-display-handle');
-      const maskedEl = document.getElementById('bot-masked-token');
-      const webhookEl = document.getElementById('bot-webhook-status');
-      const linkEl = document.getElementById('open-telegram-bot-link') as HTMLAnchorElement | null;
-      const connectedPanel = document.getElementById('bot-connected-panel');
-      const disconnectedPanel = document.getElementById('bot-disconnected-panel');
-
-      if (res && res.connected) {
-        if (statusBadge) {
-          statusBadge.textContent = 'Active · Connected';
-          statusBadge.className = 'status-pill status-available';
-        }
-        if (connectedPanel) connectedPanel.style.display = 'block';
-        if (disconnectedPanel) disconnectedPanel.style.display = 'none';
-        if (handleEl) handleEl.textContent = res.username ? `@${res.username}` : `@${res.botId}`;
-        const handleLinkEl = document.getElementById('bot-display-handle-link') as HTMLAnchorElement | null;
-        if (handleLinkEl && (res.username || res.botId)) {
-          handleLinkEl.href = `https://t.me/${String(res.username || res.botId).replace('@', '')}`;
-        }
-        if (maskedEl) maskedEl.textContent = res.maskedToken || 'Connected';
-        if (webhookEl) webhookEl.textContent = res.webhookActive ? '🟢 Verified & Synced' : '🟡 Pending Sync';
-        if (linkEl && res.username) {
-          linkEl.href = `https://t.me/${res.username}`;
-          linkEl.style.display = 'inline-flex';
-        }
-      } else {
-        if (statusBadge) {
-          statusBadge.textContent = 'Disconnected';
-          statusBadge.className = 'status-pill status-closed';
-        }
-        if (connectedPanel) connectedPanel.style.display = 'none';
-        if (disconnectedPanel) disconnectedPanel.style.display = 'block';
-      }
-    })
-    .catch(() => {
-      // Quietly keep default pilot state if offline
-    });
-
-  connectBotBtn?.addEventListener('click', async () => {
-    const token = botTokenInput?.value?.trim();
-    if (!token) {
-      if (feedbackEl) {
-        feedbackEl.style.display = 'block';
-        feedbackEl.style.color = '#f87171';
-        feedbackEl.textContent = 'Please enter a valid BotFather HTTP API token.';
-      }
-      return;
-    }
-
-    if (feedbackEl) {
-      feedbackEl.style.display = 'block';
-      feedbackEl.style.color = 'var(--accent-cyan)';
-      feedbackEl.textContent = 'Validating token with Telegram API...';
-    }
-
-    try {
-      const spaceId = getActiveSpace().id;
-      const res = await connectTelegramBotViaApi(spaceId, token);
-
-      const statusBadge = document.getElementById('bot-status-badge');
-      if (statusBadge) {
-        statusBadge.textContent = 'Active · Connected';
-        statusBadge.className = 'status-pill status-available';
-      }
-
-      const connectedPanel = document.getElementById('bot-connected-panel');
-      if (connectedPanel) connectedPanel.style.display = 'block';
-
-      const disconnectedPanel = document.getElementById('bot-disconnected-panel');
-      if (disconnectedPanel) disconnectedPanel.style.display = 'none';
-
-      const handleEl = document.getElementById('bot-display-handle');
-      if (handleEl) handleEl.textContent = res.username ? `@${res.username}` : `@${res.botId}`;
-
-      const handleLinkEl = document.getElementById('bot-display-handle-link') as HTMLAnchorElement | null;
-      if (handleLinkEl && (res.username || res.botId)) {
-        handleLinkEl.href = `https://t.me/${String(res.username || res.botId).replace('@', '')}`;
-      }
-
-      const maskedEl = document.getElementById('bot-masked-token');
-      if (maskedEl) maskedEl.textContent = res.maskedToken || 'Connected';
-
-      const webhookEl = document.getElementById('bot-webhook-status');
-      if (webhookEl) webhookEl.textContent = res.webhookActive ? '🟢 Verified & Synced' : '🟡 Pending Sync';
-
-      const linkEl = document.getElementById('open-telegram-bot-link') as HTMLAnchorElement | null;
-      if (linkEl && res.username) {
-        linkEl.href = `https://t.me/${res.username}`;
-        linkEl.style.display = 'inline-flex';
-      }
-
-      if (botTokenInput) botTokenInput.value = '';
-
-      if (feedbackEl) {
-        feedbackEl.style.color = 'var(--accent-green)';
-        feedbackEl.textContent = `🎉 Successfully connected @${res.username}! Webhook and commands are active.`;
-      }
-    } catch (err) {
-      if (feedbackEl) {
-        feedbackEl.style.color = '#f87171';
-        feedbackEl.textContent = err instanceof Error ? err.message : String(err);
-      }
-    }
-  });
-
-  disconnectBotBtn?.addEventListener('click', async () => {
-    if (!confirm('Are you sure you want to disconnect this Telegram bot?')) return;
-    try {
-      const spaceId = getActiveSpace().id;
-      await disconnectTelegramBotViaApi(spaceId);
-
-      const statusBadge = document.getElementById('bot-status-badge');
-      if (statusBadge) {
-        statusBadge.textContent = 'Disconnected';
-        statusBadge.className = 'status-pill status-closed';
-      }
-
-      const connectedPanel = document.getElementById('bot-connected-panel');
-      if (connectedPanel) connectedPanel.style.display = 'none';
-
-      const disconnectedPanel = document.getElementById('bot-disconnected-panel');
-      if (disconnectedPanel) disconnectedPanel.style.display = 'block';
-
-      if (botTokenInput) botTokenInput.value = '';
-
-      if (feedbackEl) {
-        feedbackEl.style.display = 'block';
-        feedbackEl.style.color = 'var(--text-muted)';
-        feedbackEl.textContent = 'Telegram bot disconnected. You can connect a new bot token below at any time.';
-      }
-    } catch (err) {
-      alert(`Failed to disconnect: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  });
+  // The Telegram venue bot panel (Tab 6). Everything it knows comes from the
+  // backend, and the space id it asks about is resolved through
+  // resolveVenueSpaceId — never the browser-minted `space-${slug}` this
+  // console hands out, which no backend has heard of and which, once the
+  // routes enforce membership, would refuse an operator who really does own
+  // the venue.
+  void attachTelegramBotPanel(getActiveSpace());
 
   // Real Spaceus provisioning (task-4)
   document.getElementById('provision-real-space-btn')?.addEventListener('click', async () => {
