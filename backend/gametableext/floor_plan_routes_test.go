@@ -27,10 +27,10 @@ import (
 )
 
 const (
-	floorPlanSpaceID = coretypes.SpaceID("gathering_limerick")
-	floorPlanMember  = "user-operator-1"
-	floorPlanOutside = "user-not-a-member"
-	floorPlanURL     = "/v0/gametable/spaces/gathering_limerick/floor_plan"
+	venueRouteSpaceID  = coretypes.SpaceID("gathering_limerick")
+	venueRouteMember   = "user-operator-1"
+	venueRouteOutsider = "user-not-a-member"
+	floorPlanURL       = "/v0/gametable/spaces/gathering_limerick/floor_plan"
 )
 
 // The verification options ARE the security contract of these routes, so they
@@ -101,11 +101,11 @@ func stubVerification(t *testing.T, ctx facade.ContextWithUser) {
 	}
 }
 
-func newFloorPlanRouteSpace(t *testing.T, memberIDs ...string) context.Context {
+func newVenueRouteSpace(t *testing.T, memberIDs ...string) context.Context {
 	t.Helper()
 	ctx, db := sneatcoretesting.SetupMemoryDB(t)
 
-	space := dbo4spaceus.NewSpaceEntry(floorPlanSpaceID)
+	space := dbo4spaceus.NewSpaceEntry(venueRouteSpaceID)
 	space.Data.Type = coretypes.SpaceTypeCompany
 	space.Data.Title = "The Gathering"
 	space.Data.Status = dbmodels.StatusActive
@@ -141,8 +141,8 @@ func floorPlanPutBody(t *testing.T, expectedUpdatedAt string) *bytes.Reader {
 }
 
 func TestHandleGetVenueFloorPlan_ReturnsEmptyPlanForNewVenue(t *testing.T) {
-	ctx := newFloorPlanRouteSpace(t, floorPlanMember)
-	stubVerification(t, facade.NewContextWithUserID(ctx, floorPlanMember))
+	ctx := newVenueRouteSpace(t, venueRouteMember)
+	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteMember))
 
 	w := httptest.NewRecorder()
 	handleGetVenueFloorPlan(w, httptest.NewRequest(http.MethodGet, floorPlanURL, nil))
@@ -155,8 +155,8 @@ func TestHandleGetVenueFloorPlan_ReturnsEmptyPlanForNewVenue(t *testing.T) {
 }
 
 func TestHandlePutVenueFloorPlan_SavesThenReadsBack(t *testing.T) {
-	ctx := newFloorPlanRouteSpace(t, floorPlanMember)
-	stubVerification(t, facade.NewContextWithUserID(ctx, floorPlanMember))
+	ctx := newVenueRouteSpace(t, venueRouteMember)
+	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteMember))
 
 	w := httptest.NewRecorder()
 	handlePutVenueFloorPlan(w, httptest.NewRequest(http.MethodPut, floorPlanURL, floorPlanPutBody(t, "")))
@@ -165,7 +165,7 @@ func TestHandlePutVenueFloorPlan_SavesThenReadsBack(t *testing.T) {
 	var saved models4gametable.VenueFloorPlanDbo
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&saved))
 	assert.NotEmpty(t, saved.UpdatedAt)
-	assert.Equal(t, floorPlanMember, saved.UpdatedBy)
+	assert.Equal(t, venueRouteMember, saved.UpdatedBy)
 
 	wGet := httptest.NewRecorder()
 	handleGetVenueFloorPlan(wGet, httptest.NewRequest(http.MethodGet, floorPlanURL, nil))
@@ -179,8 +179,8 @@ func TestHandlePutVenueFloorPlan_SavesThenReadsBack(t *testing.T) {
 // The membership test the security review asked for: a signed-in user who is
 // not a member of this venue must not be able to write its layout.
 func TestHandlePutVenueFloorPlan_NonMemberIsRefused(t *testing.T) {
-	ctx := newFloorPlanRouteSpace(t, floorPlanMember)
-	stubVerification(t, facade.NewContextWithUserID(ctx, floorPlanOutside))
+	ctx := newVenueRouteSpace(t, venueRouteMember)
+	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteOutsider))
 
 	w := httptest.NewRecorder()
 	handlePutVenueFloorPlan(w, httptest.NewRequest(http.MethodPut, floorPlanURL, floorPlanPutBody(t, "")))
@@ -190,8 +190,8 @@ func TestHandlePutVenueFloorPlan_NonMemberIsRefused(t *testing.T) {
 }
 
 func TestHandleGetVenueFloorPlan_NonMemberIsRefused(t *testing.T) {
-	ctx := newFloorPlanRouteSpace(t, floorPlanMember)
-	stubVerification(t, facade.NewContextWithUserID(ctx, floorPlanOutside))
+	ctx := newVenueRouteSpace(t, venueRouteMember)
+	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteOutsider))
 
 	w := httptest.NewRecorder()
 	handleGetVenueFloorPlan(w, httptest.NewRequest(http.MethodGet, floorPlanURL, nil))
@@ -203,8 +203,8 @@ func TestHandleGetVenueFloorPlan_NonMemberIsRefused(t *testing.T) {
 // The 409 handler test: a stale expectedUpdatedAt must come back as Conflict,
 // so the editor can offer "Reload — someone else saved changes".
 func TestHandlePutVenueFloorPlan_StaleExpectedUpdatedAtIsConflict(t *testing.T) {
-	ctx := newFloorPlanRouteSpace(t, floorPlanMember)
-	stubVerification(t, facade.NewContextWithUserID(ctx, floorPlanMember))
+	ctx := newVenueRouteSpace(t, venueRouteMember)
+	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteMember))
 
 	first := httptest.NewRecorder()
 	handlePutVenueFloorPlan(first, httptest.NewRequest(http.MethodPut, floorPlanURL, floorPlanPutBody(t, "")))
@@ -218,8 +218,8 @@ func TestHandlePutVenueFloorPlan_StaleExpectedUpdatedAtIsConflict(t *testing.T) 
 // A malformed space id in the path is a 400, not a panic: coretypes.NewSpaceKey
 // panics on one, and the path segment is client-supplied.
 func TestHandleGetVenueFloorPlan_MalformedSpaceIDIsBadRequest(t *testing.T) {
-	ctx := newFloorPlanRouteSpace(t, floorPlanMember)
-	stubVerification(t, facade.NewContextWithUserID(ctx, floorPlanMember))
+	ctx := newVenueRouteSpace(t, venueRouteMember)
+	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteMember))
 
 	w := httptest.NewRecorder()
 	require.NotPanics(t, func() {
@@ -229,8 +229,8 @@ func TestHandleGetVenueFloorPlan_MalformedSpaceIDIsBadRequest(t *testing.T) {
 }
 
 func TestHandleGetVenueFloorPlan_MissingSpaceIDIsBadRequest(t *testing.T) {
-	ctx := newFloorPlanRouteSpace(t, floorPlanMember)
-	stubVerification(t, facade.NewContextWithUserID(ctx, floorPlanMember))
+	ctx := newVenueRouteSpace(t, venueRouteMember)
+	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteMember))
 
 	w := httptest.NewRecorder()
 	handleGetVenueFloorPlan(w, httptest.NewRequest(http.MethodGet, "/v0/gametable/floor_plan", nil))
@@ -240,8 +240,8 @@ func TestHandleGetVenueFloorPlan_MissingSpaceIDIsBadRequest(t *testing.T) {
 // A space that does not exist is a fact about the URL, not a bad body and not a
 // membership problem.
 func TestHandleGetVenueFloorPlan_UnknownSpaceIsNotFound(t *testing.T) {
-	ctx := newFloorPlanRouteSpace(t, floorPlanMember)
-	stubVerification(t, facade.NewContextWithUserID(ctx, floorPlanMember))
+	ctx := newVenueRouteSpace(t, venueRouteMember)
+	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteMember))
 
 	w := httptest.NewRecorder()
 	handleGetVenueFloorPlan(w, httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/no_such_venue/floor_plan", nil))

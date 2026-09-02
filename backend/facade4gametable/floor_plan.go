@@ -6,16 +6,12 @@ import (
 	"time"
 
 	"github.com/dal-go/dalgo/dal"
-	"github.com/sneat-co/gametable/backend/const4gametable"
 	"github.com/sneat-co/gametable/backend/models4gametable"
 	"github.com/sneat-co/sneat-core-modules/spaceus/dal4spaceus"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/facade"
 	"github.com/strongo/validation"
 )
-
-// floorPlanModuleID is the space-module record the floor plan lives in.
-var floorPlanModuleID = coretypes.ExtID(const4gametable.ExtensionID)
 
 // ErrFloorPlanConflict is returned when the plan in the database has moved on
 // since the operator loaded it. The HTTP layer turns this into a 409 and the
@@ -26,39 +22,6 @@ var ErrFloorPlanConflict = errors.New("floor plan was changed by someone else")
 // rejection, so the HTTP layer can answer 409 without string matching.
 func IsFloorPlanConflict(err error) bool {
 	return errors.Is(err, ErrFloorPlanConflict)
-}
-
-type floorPlanWorkerParams = dal4spaceus.ModuleSpaceWorkerParams[*models4gametable.VenueFloorPlanDbo]
-
-// checkSpaceID rejects a malformed space id BEFORE it reaches dal4spaceus.
-//
-// This is not belt-and-braces. coretypes.NewSpaceKey PANICS on an id that is
-// not lowercase alphanumeric-or-underscore, and the space id on these routes
-// comes straight out of a client-supplied URL path — so without this check a
-// request to /v0/gametable/spaces/Not-An-Id/floor_plan would take the process
-// down rather than return a 400.
-// requireSignedInUser refuses a caller with no user id.
-//
-// Defense in depth, and it is defending against something real. dal4spaceus
-// SKIPS its membership check entirely when the user id is empty — it only
-// compares a NON-empty id against Space.Data.UserIDs — so today the only thing
-// keeping an anonymous caller out of a venue's floor plan is the
-// verify.AuthenticationRequired(true) option on the HTTP route. That makes the
-// facade unsafe for any caller that does not come through that route: a bot
-// handler, a cron job, or a future internal call would get unauthenticated read
-// AND write with no error at all. The guarantee belongs here, next to the data.
-func requireSignedInUser(ctx facade.ContextWithUser) error {
-	if ctx.User().GetUserID() == "" {
-		return fmt.Errorf("%w: reading or writing a venue floor plan requires a signed-in user", facade.ErrUnauthorized)
-	}
-	return nil
-}
-
-func checkSpaceID(spaceID coretypes.SpaceID) error {
-	if err := coretypes.ValidateSpaceID(spaceID); err != nil {
-		return fmt.Errorf("%w: %v", validation.NewErrBadRequestFieldValue("spaceID", err.Error()), err)
-	}
-	return nil
 }
 
 // GetVenueFloorPlan reads a venue's stored layout.
@@ -79,9 +42,9 @@ func GetVenueFloorPlan(ctx facade.ContextWithUser, spaceID coretypes.SpaceID) (*
 	}
 	var result *models4gametable.VenueFloorPlanDbo
 	var decided error
-	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, spaceID, floorPlanModuleID,
+	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, spaceID, venueModuleID,
 		new(models4gametable.VenueFloorPlanDbo),
-		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *floorPlanWorkerParams) error {
+		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *venueModuleWorkerParams) error {
 			decided = nil
 			if err := params.GetRecords(ctx, tx); err != nil {
 				decided = err
@@ -125,9 +88,9 @@ func SaveVenueFloorPlan(
 	}
 	var saved *models4gametable.VenueFloorPlanDbo
 	var decided error
-	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, spaceID, floorPlanModuleID,
+	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, spaceID, venueModuleID,
 		new(models4gametable.VenueFloorPlanDbo),
-		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *floorPlanWorkerParams) error {
+		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *venueModuleWorkerParams) error {
 			decided = nil
 			if err := params.GetRecords(ctx, tx); err != nil {
 				decided = err
