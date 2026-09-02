@@ -192,7 +192,15 @@ a table be turned through a wall a drag could not have pushed it through.
 requires a successful `GET .../floor_plan`. That gate is NOT weakened for
 dragging — a plan that could not be read must not be edited, because a position
 saved against a plan the operator was never shown is how a stored layout gets
-silently overwritten. So on the deployed site today NONE of this is reachable:
+silently overwritten.
+
+Measured against the deployed API on 2026-09-02:
+
+    GET https://api.sneat.cloud/v0/gametable/spaces/{id}/floor_plan  -> 404
+    GET https://api.sneat.cloud/v0/gametable/spaces/{id}/summary     -> 200
+
+The route is absent, not failing. So on the deployed site today NONE of this is
+reachable:
 every operator sees the honest unreachable state and an editor that offers no
 drag instruction, exactly as `AC: the-editor-offers-no-gesture-it-cannot-perform`
 requires. It becomes visible when a consumer pins `backend/v0.4.0` (cut by
