@@ -133,6 +133,15 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Lint the Angular app
         run: pnpm exec nx lint gametable-app
+      - name: Test the Angular app
+        run: pnpm exec nx test gametable-app
+      - name: Test the gametable extension runtime
+        # gametable-app and ext-gametable-runtime were the only two Angular/Nx
+        # projects with no `test` step in this job — zero spec files existed,
+        # so nothing here was CI-enforced. Each project gets its own explicit
+        # step (rather than nx run-many) to match the lint/build steps above
+        # and keep a failing project's name in the job summary.
+        run: pnpm exec nx test ext-gametable-runtime
       - name: Build the Angular app
         run: pnpm exec nx build gametable-app --base-href=/app/
 
