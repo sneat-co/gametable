@@ -12,6 +12,7 @@ import {
   initialEditorState,
   loadPlan,
   markSaved,
+  nudgeSelected,
   placeSelectedAtCell,
   removeSeatFromSelected,
   renameSelected,
@@ -28,6 +29,7 @@ import {
   withValidationIssues,
   type EditorState,
 } from './editor-state.ts';
+import { COARSE_MOVE_STEP, DEFAULT_MOVE_STEP } from './geometry.ts';
 import { MAX_SEATS_PER_ITEM, emptyPlan } from './model.ts';
 
 function withOneTable(): EditorState {
@@ -97,14 +99,24 @@ describe('editing the selected item', () => {
     expect(selectedItem(setSelectedRotation(withOneTable(), 52))?.rotationDeg).toBe(45);
   });
 
-  it('moves it, clamped to the floor', () => {
+  it('moves it, keeping the whole 120x120 outline on the floor', () => {
     const moved = setSelectedPosition(withOneTable(), { x: -20, y: 5000 });
-    expect(selectedItem(moved)).toMatchObject({ x: 0, y: emptyPlan().height });
+    expect(selectedItem(moved)).toMatchObject({ x: 60, y: emptyPlan().height - 60 });
   });
 
-  it('places it at a grid cell — the stand-in for dragging', () => {
+  it('places it at a grid cell', () => {
     const placed = placeSelectedAtCell(withOneTable(), { x: 75, y: 66.66 });
     expect(selectedItem(placed)).toMatchObject({ x: 75, y: 66.66 });
+  });
+
+  it('re-seats a rotation on the floor, so it cannot be turned through a wall', () => {
+    // Against the left wall square-on; at 45 degrees the same table is wider,
+    // so it has to come away from the wall to stay on the floor.
+    const atWall = setSelectedPosition(withOneTable(), { x: 0, y: 400 });
+    expect(selectedItem(atWall)?.x).toBe(60);
+    const turned = setSelectedRotation(atWall, 45);
+    expect(selectedItem(turned)?.rotationDeg).toBe(45);
+    expect(selectedItem(turned)!.x).toBeGreaterThan(60);
   });
 
   it('changes its preset shape, keeping its seat count', () => {
@@ -152,6 +164,51 @@ describe('editing the selected item', () => {
     expect(renameSelected(bare, 'x').message?.text).toContain('Select an item');
     expect(addSeatToSelected(bare).message?.kind).toBe('error');
     expect(removeSeatFromSelected(bare, 's').message?.kind).toBe('error');
+  });
+});
+
+describe('nudgeSelected — the keyboard half of dragging', () => {
+  it('moves by whole steps, in the direction asked for', () => {
+    expect(selectedItem(nudgeSelected(withOneTable(), 1, 0))).toMatchObject({ x: 300 + DEFAULT_MOVE_STEP, y: 200 });
+    expect(selectedItem(nudgeSelected(withOneTable(), 0, -1))).toMatchObject({ x: 300, y: 200 - DEFAULT_MOVE_STEP });
+    expect(selectedItem(nudgeSelected(withOneTable(), -1, 1))).toMatchObject({
+      x: 300 - DEFAULT_MOVE_STEP,
+      y: 200 + DEFAULT_MOVE_STEP,
+    });
+  });
+
+  it('takes the coarse step when the caller asks for it', () => {
+    expect(selectedItem(nudgeSelected(withOneTable(), 1, 0, COARSE_MOVE_STEP))).toMatchObject({
+      x: 300 + COARSE_MOVE_STEP,
+    });
+  });
+
+  it('lands on the same lattice a drag snaps to', () => {
+    // Parity is the point: a table moved with the keyboard has to be able to
+    // reach the positions a dragged table reaches, or the two routes disagree.
+    const nudged = nudgeSelected(withOneTable(), 3, 0);
+    expect(selectedItem(nudged)!.x % DEFAULT_MOVE_STEP).toBe(0);
+  });
+
+  it('stops at the wall like every other route to a position', () => {
+    let state = setSelectedPosition(withOneTable(), { x: 0, y: 400 });
+    for (let i = 0; i < 20; i += 1) state = nudgeSelected(state, -1, 0);
+    expect(selectedItem(state)).toMatchObject({ x: 60 });
+  });
+
+  it('marks the plan dirty, because it changed the plan', () => {
+    expect(nudgeSelected(markSaved(withOneTable()), 1, 0).dirty).toBe(true);
+  });
+
+  it('does nothing at all for a zero nudge', () => {
+    const saved = markSaved(withOneTable());
+    expect(nudgeSelected(saved, 0, 0)).toBe(saved);
+  });
+
+  it('asks for a selection instead of moving something arbitrary', () => {
+    const bare = initialEditorState();
+    expect(nudgeSelected(bare, 1, 0).message?.text).toContain('Select an item');
+    expect(nudgeSelected(bare, 1, 0).plan).toBe(bare.plan);
   });
 });
 

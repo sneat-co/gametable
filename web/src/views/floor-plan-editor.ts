@@ -51,7 +51,8 @@ export function renderFloorPlanEditorView(venueSlug: string): string {
         <h1>Floor plan — ${escapeText(venueName)}</h1>
         <p class="floor-plan-lead">
           Place your tables the way the room actually is. Pick a shape, set its size,
-          turn it in 15° steps, and type where it goes — or draw a custom outline by
+          turn it in 15° steps, then drag it where it goes — or move it with the arrow
+          keys, click a grid square, or type the position. Draw a custom outline by
           clicking its corners. Seats space themselves around the outline.
         </p>
       </div>

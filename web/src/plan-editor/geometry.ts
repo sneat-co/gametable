@@ -443,8 +443,9 @@ export interface GridCell {
 }
 
 /**
- * The placement grid behind "click a cell to put the table there" — the
- * keyboard- and touch-friendly stand-in for dragging, which v1 does not have.
+ * The placement grid behind "click a cell to put the table there" — one click
+ * to send a table across the room, where a drag is a whole gesture and an
+ * arrow key is forty presses.
  */
 export function placementGrid(width: number, height: number, cols: number, rows: number): GridCell[] {
   const cells: GridCell[] = [];
@@ -459,10 +460,117 @@ export function placementGrid(width: number, height: number, cols: number, rows:
   return cells;
 }
 
+/** The cell a `col,row` reference names, or null when it is off the grid. */
+export function gridCellCenter(
+  width: number,
+  height: number,
+  cols: number,
+  rows: number,
+  col: number,
+  row: number,
+): Point | null {
+  if (cols <= 0 || rows <= 0) return null;
+  if (!Number.isInteger(col) || !Number.isInteger(row)) return null;
+  if (col < 0 || row < 0 || col >= cols || row >= rows) return null;
+  return { x: (width / cols) * (col + 0.5), y: (height / rows) * (row + 0.5) };
+}
+
 /** Clamps a point into the floor extent so an item cannot be placed off-plan. */
 export function clampToPlan(p: Point, width: number, height: number): Point {
   return {
     x: Math.min(Math.max(p.x, 0), width),
     y: Math.min(Math.max(p.y, 0), height),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Moving an item — the maths behind dragging, nudging and cell placement
+// ---------------------------------------------------------------------------
+
+/**
+ * The axis-aligned box an item's OUTLINE occupies once it is turned, expressed
+ * as offsets from the item origin.
+ *
+ * This is what makes "keep the table on the floor" mean something for a rotated
+ * table: a 240x160 rectangle at 45° is 283 units wide, and clamping its origin
+ * into the floor extent would still leave a third of it through the wall.
+ *
+ * Deliberately the outline and not the seats. The floor extent is the room, and
+ * a chair pulled out against a wall is furniture people actually have; a table
+ * driven through the wall is not.
+ */
+export function rotatedShapeBounds(shape: ShapeSpec, rotationDeg: number): Bounds {
+  return boundsOf(outlinePoints(shape).map((p) => rotatePoint(p, rotationDeg)));
+}
+
+/**
+ * Clamps an item ORIGIN so the box `bounds` describes stays inside the floor.
+ *
+ * When the item is larger than the floor in an axis there is no satisfying
+ * position, so it is centred on that axis rather than jammed against one wall —
+ * an oversized outline stays symmetrical and stays visible, instead of drifting
+ * off one edge in a way that looks like a bug.
+ */
+export function clampItemOrigin(position: Point, bounds: Bounds, width: number, height: number): Point {
+  return {
+    x: clampAxis(position.x, -bounds.minX, width - bounds.maxX),
+    y: clampAxis(position.y, -bounds.minY, height - bounds.maxY),
+  };
+}
+
+function clampAxis(value: number, lo: number, hi: number): number {
+  if (lo > hi) return (lo + hi) / 2;
+  return Math.min(Math.max(value, lo), hi);
+}
+
+/** Plan units a drag lands on, and one arrow-key press moves. */
+export const DEFAULT_MOVE_STEP = 10;
+
+/** The bigger step, for Shift+arrow — crossing the room without 80 keystrokes. */
+export const COARSE_MOVE_STEP = DEFAULT_MOVE_STEP * 5;
+
+/**
+ * How far a pointer must travel before a press becomes a drag, in CSS pixels.
+ *
+ * Without a threshold every click on a table is also a zero-length drag, which
+ * commits a position and marks the plan dirty for a gesture the operator would
+ * describe as "I selected it". Four pixels is enough to absorb the wobble of a
+ * finger or a trackpad tap without swallowing a deliberate nudge.
+ */
+export const DRAG_MOVE_THRESHOLD_PX = 4;
+
+/** Has the pointer moved far enough for this press to be a drag rather than a click? */
+export function hasPassedDragThreshold(dx: number, dy: number, threshold = DRAG_MOVE_THRESHOLD_PX): boolean {
+  return Math.hypot(dx, dy) >= threshold;
+}
+
+export interface DragCandidateInput {
+  /** The item origin when the pointer went down, in plan coordinates. */
+  itemStart: Point;
+  /** The pointer when it went down, in plan coordinates. */
+  pointerStart: Point;
+  /** Where the pointer is now, in plan coordinates. */
+  pointerNow: Point;
+  /** Plan units to snap onto. 0 or less leaves the position free. */
+  step?: number;
+}
+
+/**
+ * Where a dragged item wants to be: its original origin plus the pointer's
+ * travel, snapped onto the move step.
+ *
+ * The delta is taken from the ORIGIN rather than from the pointer, so the table
+ * does not jump under the cursor when the drag starts away from its centre —
+ * it keeps the grab offset the whole way. Snapping is applied to the resulting
+ * position and not to the delta, so two tables dragged to the same neighbourhood
+ * land on the same lattice and line up with each other.
+ *
+ * Pure: no clamping happens here. The caller clamps with `clampItemOrigin`,
+ * because that needs the item's outline and this needs only two points.
+ */
+export function dragCandidate(input: DragCandidateInput): Point {
+  const step = input.step ?? DEFAULT_MOVE_STEP;
+  const x = input.itemStart.x + (input.pointerNow.x - input.pointerStart.x);
+  const y = input.itemStart.y + (input.pointerNow.y - input.pointerStart.y);
+  return step > 0 ? { x: snapToGrid(x, step), y: snapToGrid(y, step) } : { x, y };
 }

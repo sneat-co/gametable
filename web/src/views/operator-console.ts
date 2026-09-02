@@ -6,7 +6,13 @@
 
 import { Table, GameItem, GamingEvent, CompetitionItem } from '../data.ts';
 import { exportToTRF } from '../contracts/competios.ts';
-import { renderLocalFloorPlanPreviewHtml } from './floor-plan-preview.ts';
+import {
+  renderLocalFloorPlanPreviewHtml,
+  renderStoredFloorPlanHtml,
+  renderUnreadablePlanNoticeHtml,
+} from './floor-plan-preview.ts';
+import { FloorPlanUnreadableError, fetchVenueFloorPlan } from '../api/floor-plan-api.ts';
+import { resolveVenueSpaceId } from '../venue-space.ts';
 import { formatWhatsAppShareText, formatDiscordShareMarkdown } from '../contracts/dispatch.ts';
 import {
   getAllVenues,
@@ -46,6 +52,9 @@ import {
   renderSneatLoginView,
   attachSneatLoginEvents,
 } from '../auth.ts';
+
+/** The Tables-tab container the stored-plan render swaps into. */
+const FLOOR_PLAN_PANEL_ID = 'floor-plan-panel';
 
 export interface SpaceItem {
   id: string;
@@ -563,10 +572,15 @@ export function renderOperatorConsoleView(venueSlugOrSpaceId?: string, tabId?: s
             </div>
           </div>
 
-          <!-- Floor plan: drawn from this browser's table list, labelled as such.
-               The editor behind the button is the only thing that writes a
-               layout to the venue's backend record. -->
-          ${renderLocalFloorPlanPreviewHtml(tables, activeSpace.slug)}
+          <!-- Floor plan. Rendered from this browser's table list and labelled
+               as such, then REPLACED by the venue's stored plan if
+               refreshStoredFloorPlan manages to read one. The first paint never
+               waits on a network call, and never claims to be the venue's real
+               layout before it is. The editor behind the button is the only
+               thing that writes a layout to the backend record. -->
+          <div id="${FLOOR_PLAN_PANEL_ID}">
+            ${renderLocalFloorPlanPreviewHtml(tables, activeSpace.slug)}
+          </div>
 
           <!-- Active Table Assets Grid -->
           <div id="table-assets-grid" style="margin-bottom: 2.5rem;">
@@ -1227,6 +1241,52 @@ function venueForBilling(): { slug: string; plan?: string; subscription?: VenueS
   return { slug: space.slug, plan: record?.plan, subscription: record?.subscription };
 }
 
+/**
+ * Upgrades the Tables-tab floor plan from this browser's table list to the
+ * venue's stored layout, if there is one this browser is allowed to read.
+ *
+ * Deliberately fire-and-forget and deliberately downgrade-only-on-purpose:
+ *
+ *  * the space id is resolved through `resolveVenueSpaceId`, never from
+ *    `getActiveSpace().id` — the console hands out browser-minted
+ *    `space-${slug}` values that no backend has heard of, and sending one to
+ *    the API can only 404 or, worse, address a different venue;
+ *  * a resolution that is not `resolved` changes nothing. "Not registered" and
+ *    "could not check" are both states in which the demo preview, already
+ *    labelled as browser-local, is the most truthful thing on screen;
+ *  * a transport failure changes nothing either, for the reason the API module
+ *    documents at length: a missing route, a CORS rejection and a dead network
+ *    are the same opaque `TypeError` here. Until the floor plan routes reach a
+ *    deployed backend this is the branch every operator takes, and it is
+ *    correct — it says nothing it cannot support;
+ *  * an UNREADABLE stored plan is the one failure that does say something,
+ *    because it is the one the browser actually knows about: there is a record,
+ *    and this build will not guess at it.
+ */
+export function refreshStoredFloorPlan(space: Pick<SpaceItem, 'slug' | 'name'>): Promise<void> {
+  const panel = document.getElementById(FLOOR_PLAN_PANEL_ID);
+  if (!panel) return Promise.resolve();
+
+  return resolveVenueSpaceId(space.slug, space.name)
+    .then((resolution) => {
+      if (resolution.kind !== 'resolved') return undefined;
+      return fetchVenueFloorPlan(resolution.spaceId).then((loaded) => {
+        // Re-read the node: the operator may have switched tab, switched space
+        // or logged out while this was in flight, and every one of those
+        // re-renders `#app-root` from scratch.
+        const target = document.getElementById(FLOOR_PLAN_PANEL_ID);
+        if (!target) return;
+        target.innerHTML = renderStoredFloorPlanHtml(loaded.plan, space.slug, { updatedAt: loaded.updatedAt });
+      });
+    })
+    .catch((err: unknown) => {
+      if (!(err instanceof FloorPlanUnreadableError)) return;
+      const target = document.getElementById(FLOOR_PLAN_PANEL_ID);
+      if (!target || target.querySelector('[data-floor-plan-unreadable]')) return;
+      target.insertAdjacentHTML('afterbegin', renderUnreadablePlanNoticeHtml(err.detail));
+    });
+}
+
 export function attachOperatorEvents(): void {
   // If not authenticated, attach login events
   if (!isSneatAuthenticated()) {
@@ -1333,6 +1393,10 @@ export function attachOperatorEvents(): void {
   });
 
   const activeSpace = getActiveSpace();
+
+  // Ask the backend for this venue's real layout. Nothing on screen waits for
+  // it, and nothing on screen changes unless it actually arrives.
+  void refreshStoredFloorPlan(activeSpace);
 
   // Modal Backdrop Closer
   document.querySelectorAll('.close-modal-btn').forEach((btn) => {

@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { DEMO_DATA_LABEL, planFromLocalTables, renderLocalFloorPlanPreviewHtml } from './floor-plan-preview.ts';
+import {
+  DEMO_DATA_LABEL,
+  STORED_PLAN_EMPTY_MESSAGE,
+  STORED_PLAN_LABEL,
+  planFromLocalTables,
+  renderLocalFloorPlanPreviewHtml,
+  renderStoredFloorPlanHtml,
+  renderUnreadablePlanNoticeHtml,
+} from './floor-plan-preview.ts';
+import { createItemFromPreset, emptyPlan, type Plan } from '../plan-editor/index.ts';
 import type { Table } from '../data.ts';
 
 function table(overrides: Partial<Table> = {}): Table {
@@ -94,5 +103,68 @@ describe('renderLocalFloorPlanPreviewHtml', () => {
 
   it('singularises one table', () => {
     expect(renderLocalFloorPlanPreviewHtml([table()], 'x')).toContain('Preview layout of 1 table"');
+  });
+});
+
+describe('renderStoredFloorPlanHtml', () => {
+  function storedPlan(): Plan {
+    return {
+      ...emptyPlan(1200, 800),
+      items: [
+        createItemFromPreset('tbl-1', 'square', { x: 200, y: 200 }),
+        createItemFromPreset('tbl-2', 'round', { x: 600, y: 400 }),
+      ],
+    };
+  }
+
+  it('says the layout is the venue’s stored one, not this browser’s', () => {
+    const html = renderStoredFloorPlanHtml(storedPlan(), 'the-gathering');
+    expect(html).toContain(STORED_PLAN_LABEL);
+    expect(html).not.toContain(DEMO_DATA_LABEL);
+  });
+
+  it('draws every stored placement through the same renderer as the editor', () => {
+    const html = renderStoredFloorPlanHtml(storedPlan(), 'the-gathering');
+    expect((html.match(/data-plan-item="/g) ?? []).length).toBe(2);
+    expect(html).toContain('aria-label="Saved layout of 2 tables"');
+  });
+
+  it('keeps the render read-only — nothing here is in the tab order', () => {
+    // Only the editor writes a layout. A focusable, activatable table on a
+    // dashboard panel would promise an edit this panel cannot make.
+    expect(renderStoredFloorPlanHtml(storedPlan(), 'x')).not.toContain('tabindex');
+  });
+
+  it('names when it was last saved, when the record says', () => {
+    expect(renderStoredFloorPlanHtml(storedPlan(), 'x', { updatedAt: '2026-09-01T10:00:00Z' })).toContain(
+      'last saved 2026-09-01T10:00:00Z',
+    );
+    expect(renderStoredFloorPlanHtml(storedPlan(), 'x', { updatedAt: '' })).not.toContain('last saved');
+  });
+
+  it('shows an empty room honestly rather than falling back to demo tables', () => {
+    const html = renderStoredFloorPlanHtml(emptyPlan(1200, 800), 'the-gathering');
+    expect(html).toContain(STORED_PLAN_EMPTY_MESSAGE);
+    expect(html).toContain(STORED_PLAN_LABEL);
+    expect(html).not.toContain('data-plan-item=');
+  });
+
+  it('still links through to the editor', () => {
+    expect(renderStoredFloorPlanHtml(storedPlan(), 'the-gathering')).toContain(
+      'href="/manage/venue/the-gathering/floor-plan"',
+    );
+  });
+});
+
+describe('renderUnreadablePlanNoticeHtml', () => {
+  it('says a record exists and that the picture below is not it', () => {
+    const html = renderUnreadablePlanNoticeHtml('unknown outline kind "hexagon"');
+    expect(html).toContain('cannot read');
+    expect(html).toContain('data-floor-plan-unreadable');
+    expect(html).toContain('unknown outline kind "hexagon"');
+  });
+
+  it('escapes the detail, which comes from a stored record', () => {
+    expect(renderUnreadablePlanNoticeHtml('<script>alert(1)</script>')).not.toContain('<script>');
   });
 });

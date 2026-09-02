@@ -4,6 +4,9 @@ import {
   defaultItemLabel,
   escapeAttribute,
   escapeText,
+  itemTransform,
+  parsePlanCellRef,
+  planCellRef,
   renderItem,
   renderPlacementGrid,
   renderPlanSvg,
@@ -200,6 +203,60 @@ describe('renderVertexDraft', () => {
 
   it('draws nothing before the first click', () => {
     expect(renderVertexDraft([])).toBe('');
+  });
+});
+
+describe('the interactive marker', () => {
+  it('is on an interactive render and absent from a read-only one', () => {
+    const plan = planWith(createItemFromPreset('tbl-1', 'square', { x: 100, y: 100 }));
+    expect(renderPlanSvg(plan, { interactive: true })).toContain('class="plan-svg is-interactive"');
+    expect(renderPlanSvg(plan)).toContain('class="plan-svg"');
+    expect(renderPlanSvg(plan)).not.toContain('is-interactive');
+  });
+
+  it('travels with the item tab order, so the two never disagree', () => {
+    const plan = planWith(createItemFromPreset('tbl-1', 'square', { x: 100, y: 100 }));
+    const live = renderPlanSvg(plan, { interactive: true });
+    const readOnly = renderPlanSvg(plan);
+    expect(live.includes('is-interactive')).toBe(live.includes('tabindex="0"'));
+    expect(readOnly.includes('is-interactive')).toBe(readOnly.includes('tabindex="0"'));
+  });
+});
+
+describe('the grid cell reference', () => {
+  it('round-trips through the attribute the renderer writes', () => {
+    for (const [col, row] of [
+      [0, 0],
+      [7, 5],
+      [12, 0],
+    ]) {
+      expect(parsePlanCellRef(planCellRef(col, row))).toEqual({ col, row });
+    }
+  });
+
+  it('is the attribute the grid actually carries', () => {
+    const grid = renderPlacementGrid(emptyPlan(400, 200), 4, 2);
+    expect(grid).toContain(`data-plan-cell="${planCellRef(0, 0)}"`);
+    expect(grid).toContain(`data-plan-cell="${planCellRef(3, 1)}"`);
+  });
+
+  it('refuses anything that is not a cell reference', () => {
+    for (const bad of ['', null, undefined, 'x', '1', '1,2,3', 'a,b', '-1,0', '1.5,0']) {
+      expect(parsePlanCellRef(bad), String(bad)).toBeNull();
+    }
+  });
+});
+
+describe('itemTransform', () => {
+  it('is exactly what an item group carries, so a drag can write it directly', () => {
+    const item = createItemFromPreset('tbl-1', 'square', { x: 123.456, y: 77 });
+    const dragged = { ...item, x: 200, y: 150, rotationDeg: 45 };
+    expect(renderItem(item)).toContain(`transform="${itemTransform(item.x, item.y, item.rotationDeg)}"`);
+    expect(renderItem(dragged)).toContain(`transform="${itemTransform(200, 150, 45)}"`);
+  });
+
+  it('rounds the same way the renderer does', () => {
+    expect(itemTransform(1.23456, 2.98765, 45.004)).toBe('translate(1.23 2.99) rotate(45)');
   });
 });
 

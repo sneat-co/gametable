@@ -2,12 +2,18 @@
 // form-driven editor can be tested without a browser.
 //
 // Every operator gesture is one function here: pick a preset, retype a size,
-// choose a rotation, click a placement cell, click outline vertices, add or
-// remove a seat. Each returns a NEW state, and each carries its own message so
-// a rejection (a concave outline, a full plan) is something the view can show
-// rather than something the state silently swallows.
+// choose a rotation, click a placement cell, nudge with an arrow key, finish a
+// drag, click outline vertices, add or remove a seat. Each returns a NEW state,
+// and each carries its own message so a rejection (a concave outline, a full
+// plan) is something the view can show rather than something the state silently
+// swallows.
+//
+// A drag is one call to `setSelectedPosition` at the END of the gesture. The
+// intermediate frames are the DOM layer's business and never reach this file —
+// a state machine that saw sixty moves a second would produce sixty renders and
+// sixty `onChange` callbacks for one operator gesture.
 
-import { snapRotation } from './geometry.ts';
+import { DEFAULT_MOVE_STEP, snapRotation } from './geometry.ts';
 import {
   emptyPlan,
   type Plan,
@@ -170,18 +176,48 @@ function mutateSelected(state: EditorState, update: (item: PlanItem) => PlanItem
   return { ...state, plan: result.value, dirty: true, message: note ?? null };
 }
 
-/** Rotation comes from a select of 15-degree steps; free angles are snapped. */
+/**
+ * Rotation comes from a select of 15-degree steps; free angles are snapped.
+ *
+ * The position is re-applied afterwards because turning changes how much floor
+ * the outline covers — a 240x160 table is 283 units wide at 45°. Without this,
+ * a table that cannot be DRAGGED to the wall could still be ROTATED through it,
+ * and the two routes would disagree about where the room ends.
+ */
 export function setSelectedRotation(state: EditorState, deg: number): EditorState {
-  return mutateSelected(state, (item) => setItemRotation(item, snapRotation(deg)));
+  return mutateSelected(state, (item) =>
+    setItemPosition(setItemRotation(item, snapRotation(deg)), { x: item.x, y: item.y }, state.plan),
+  );
 }
 
 export function setSelectedPosition(state: EditorState, position: Point): EditorState {
   return mutateSelected(state, (item) => setItemPosition(item, position, state.plan));
 }
 
-/** Click-a-cell placement: the keyboard-reachable stand-in for dragging. */
+/** Click-a-cell placement: the pointer-light route to a position. */
 export function placeSelectedAtCell(state: EditorState, cell: Point): EditorState {
   return setSelectedPosition(state, cell);
+}
+
+/**
+ * Arrow-key movement — the keyboard half of dragging, and the reason dragging
+ * could be added at all.
+ *
+ * It lives here, in the DOM-free state machine, rather than inside the key
+ * handler: the handler then has nothing in it but "which arrow was that", and
+ * the actual movement — including the clamp, the dirty flag and the refusal
+ * when nothing is selected — is asserted in the node test environment like
+ * every other operation.
+ *
+ * `dx`/`dy` are STEPS, not units: (-1, 0) is one step left. The step is the same
+ * one a drag snaps to, so a table nudged with the keyboard lands on exactly the
+ * lattice a dragged table lands on.
+ */
+export function nudgeSelected(state: EditorState, dx: number, dy: number, step = DEFAULT_MOVE_STEP): EditorState {
+  const item = selectedItem(state);
+  if (!item) return withMessage(state, 'error', 'Select an item first.');
+  if (dx === 0 && dy === 0) return state;
+  return setSelectedPosition(state, { x: item.x + dx * step, y: item.y + dy * step });
 }
 
 export function renameSelected(state: EditorState, label: string): EditorState {

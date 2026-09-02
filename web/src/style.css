@@ -3845,7 +3845,30 @@ ion-card-content {
   stroke-width: 4;
 }
 
+/* Only an INTERACTIVE render puts items in the tab order, so `[tabindex]` is
+   the honest selector for "this one can actually be moved". A read-only plan —
+   the operator dashboard, an unreachable backend — gets no grab cursor and no
+   promise of a gesture that would do nothing. */
 .plan-item[tabindex] {
+  cursor: grab;
+  /* Without this, a touch that starts on a table is claimed by the browser as
+     a scroll and the pointermove stream stops mid-drag. It is scoped to the
+     item rather than the whole SVG so the page still scrolls normally from
+     anywhere else on the plan. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The class the mount element carries for the length of a gesture. It is on
+   the mount rather than on the editor section because the section is replaced
+   on every render and the mount is not. */
+.is-dragging .plan-item[tabindex],
+.is-dragging .plan-svg {
+  cursor: grabbing;
+}
+
+.plan-svg.is-interactive .plan-grid-cell {
   cursor: pointer;
 }
 
@@ -3865,6 +3888,27 @@ ion-card-content {
 @media (max-width: 900px) {
   .plan-editor-body {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* On a phone a label and its control side by side leaves the control about
+   half a screen wide, which fights the 44px minimum rather than fitting inside
+   it. Stack them and let each take the full width. */
+@media (max-width: 520px) {
+  .plan-editor-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.3rem;
+  }
+
+  .plan-editor-field input,
+  .plan-editor-field select {
+    max-width: 100%;
+  }
+
+  .plan-editor-actions button,
+  .plan-editor-savebar button {
+    flex: 1 1 auto;
   }
 }
 
@@ -3901,16 +3945,24 @@ ion-card-content {
   color: var(--text-muted);
 }
 
+/* 44px is the floor on every control in this editor, not a suggestion.
+   It was ~30px, which is under every published touch-target guideline and
+   noticeably worse than that in practice: this panel is a dense stack of
+   controls, so an undersized target is surrounded on both sides by a DIFFERENT
+   undersized target, and a missed tap does not do nothing — it does something
+   else. `min-height` rather than a taller padding so a control that already
+   grows past 44px (a wrapped label, a large font setting) is not stretched. */
 .plan-editor-field input,
 .plan-editor-field select {
   flex: 1 1 auto;
   max-width: 60%;
+  min-height: 44px;
   background: var(--bg-dark);
   border: 1px solid var(--border-subtle);
   color: var(--text-main);
   border-radius: 6px;
   padding: 0.4rem 0.6rem;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
 }
 
 .plan-editor-actions {
@@ -3928,8 +3980,10 @@ ion-card-content {
   border: 1px solid var(--border-active);
   color: var(--text-main);
   border-radius: 6px;
-  padding: 0.4rem 0.75rem;
-  font-size: 0.8rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.85rem;
   cursor: pointer;
 }
 
@@ -3958,8 +4012,18 @@ ion-card-content {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.78rem;
+  min-height: 44px;
+  font-size: 0.82rem;
   color: var(--text-muted);
+}
+
+.plan-editor-list li {
+  display: flex;
+}
+
+.plan-editor-list button {
+  flex: 1 1 auto;
+  text-align: left;
 }
 
 .plan-editor-status,
@@ -4058,6 +4122,16 @@ ion-card-content {
   font-size: 0.78rem;
   color: var(--accent-amber);
   margin: 0 0 0.9rem;
+}
+
+/* Amber says "read this before you believe the picture", which is right for
+   browser-local demo data and wrong for the venue's own saved layout. */
+.floor-plan-preview-label.is-stored {
+  color: var(--accent-green);
+}
+
+.floor-plan-preview-label.is-unreadable {
+  color: var(--accent-rose);
 }
 
 .floor-plan-preview-empty {

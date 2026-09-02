@@ -1,20 +1,23 @@
 // Edit operations — every one a pure function from a plan to a NEW plan.
 //
-// v1 has no dragging. Everything an operator can do to a layout is one of
-// these calls, driven from a form: pick a preset, type a size, choose a
-// rotation from the 15-degree list, click a placement cell, click vertices for
-// a custom outline, add or remove a seat. That constraint is what makes the
-// whole editor keyboard-operable and unit-testable without a DOM.
+// Everything an operator can do to a layout is one of these calls: pick a
+// preset, type a size, choose a rotation from the 15-degree list, click a
+// placement cell, click vertices for a custom outline, add or remove a seat,
+// move an item. Dragging and arrow-key nudging are not separate mechanisms —
+// they both end at `setItemPosition`, which is what keeps the whole editor
+// keyboard-operable and unit-testable without a DOM.
 
 import {
   DEFAULT_BENCH_LENGTH,
   DEFAULT_SEAT_OFFSET,
   centerOnCentroid,
-  clampToPlan,
+  clampItemOrigin,
   layoutBenchesPerEdge,
   layoutSeats,
   outlinePoints,
+  rotatedShapeBounds,
   snapRotation,
+  type Bounds,
   type SeatLayoutOptions,
 } from './geometry.ts';
 import {
@@ -165,9 +168,26 @@ export function setItemShape(item: PlanItem, shape: ShapeSpec, options: SeatLayo
   return relayoutSeats(reshaped, count, kind, options);
 }
 
+/**
+ * Moves an item, keeping its whole turned outline on the floor when a plan is
+ * given.
+ *
+ * ONE clamp rule, shared by every route to a position: typed X/Y, a clicked
+ * placement cell, an arrow-key nudge and a pointer drag. Clamping the ORIGIN
+ * instead — what this did before — let half a table sit through the wall, and
+ * let the four routes disagree with each other about where the edge of the room
+ * was. Only an explicit move clamps; loading a stored plan never rewrites a
+ * position, so an existing layout is shown as it was saved.
+ */
 export function setItemPosition(item: PlanItem, position: Point, plan?: Plan): PlanItem {
-  const clamped = plan ? clampToPlan(position, plan.width, plan.height) : position;
+  if (!plan) return { ...item, x: position.x, y: position.y };
+  const clamped = clampItemOrigin(position, itemOutlineBounds(item), plan.width, plan.height);
   return { ...item, x: clamped.x, y: clamped.y };
+}
+
+/** The item's turned outline, as offsets from its origin. */
+export function itemOutlineBounds(item: PlanItem): Bounds {
+  return rotatedShapeBounds(item.shape, item.rotationDeg);
 }
 
 /** Rotation always lands on a 15-degree step — there is no free-rotation input. */

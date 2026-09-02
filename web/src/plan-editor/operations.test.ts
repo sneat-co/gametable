@@ -161,10 +161,28 @@ describe('shape, position and rotation', () => {
     expect(reshaped.seats.map((s) => s.length)).toEqual([300, 300]);
   });
 
-  it('clamps a position into the floor when given a plan', () => {
+  it('keeps the whole outline on the floor, not just the origin', () => {
+    // A 120x120 square stops with its EDGE against the wall, 60 units in —
+    // clamping the origin to 0 would leave half the table through it.
     const plan = emptyPlan(1000, 600);
-    expect(setItemPosition(square(), { x: -50, y: 900 }, plan)).toMatchObject({ x: 0, y: 600 });
+    expect(setItemPosition(square(), { x: -50, y: 900 }, plan)).toMatchObject({ x: 60, y: 540 });
     expect(setItemPosition(square(), { x: -50, y: 900 })).toMatchObject({ x: -50, y: 900 });
+  });
+
+  it('accounts for how much floor a turned outline covers', () => {
+    // 240x160 at 45 degrees spans 283 units, so it stops further from the wall
+    // than the same table square-on.
+    const plan = emptyPlan(1000, 600);
+    const wide = setItemRotation(createItemFromPreset('t', 'rectangle', { x: 0, y: 0 }, { width: 240, height: 160 }), 45);
+    const placed = setItemPosition(wide, { x: -500, y: -500 }, plan);
+    const halfSpan = (240 + 160) / 2 / Math.SQRT2;
+    expect(placed.x).toBeCloseTo(halfSpan, 6);
+    expect(placed.y).toBeCloseTo(halfSpan, 6);
+  });
+
+  it('centres an outline too big for the floor rather than jamming it into a corner', () => {
+    const plan = emptyPlan(100, 100);
+    expect(setItemPosition(square(), { x: -900, y: 900 }, plan)).toMatchObject({ x: 50, y: 50 });
   });
 
   it('only ever stores a 15-degree rotation', () => {

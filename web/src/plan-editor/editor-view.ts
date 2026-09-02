@@ -1,10 +1,12 @@
 // The editor's markup — a pure function from state to an HTML string.
 //
-// There is no drag in v1. Everything is a form control: a preset select, size
-// number inputs, a rotation select of 15-degree steps, x/y number inputs, and
-// a click-to-place vertex mode for custom outlines. That is a scope cut with a
-// second payoff — every operation is reachable from the keyboard, and the
-// whole view can be asserted as a string in the default node test environment.
+// EVERY operation is a form control: a preset select, size number inputs, a
+// rotation select of 15-degree steps, x/y number inputs, and a click-to-place
+// vertex mode for custom outlines. Pointer dragging was added on top of that
+// and did not replace any of it — the form is the accessibility floor, and it
+// is also what lets the whole view be asserted as a string in the default node
+// test environment. A gesture that has no form control behind it is a gesture
+// this editor does not have.
 //
 // Colour comes only from CSS custom properties; the host stylesheet decides
 // what `--plan-*` means in its own theme.
@@ -73,7 +75,7 @@ export function renderPlanEditor(state: EditorState, options: EditorViewOptions)
     // The draft overlay is a second SVG layered over the plan so a vertex in
     // progress never has to be inserted into the committed plan to be seen.
     svg.replace('</svg>', `${draft}</svg>`),
-    renderCanvasHint(state, noun),
+    renderCanvasHint(state, options.availability, noun),
     '</div>',
     '<div class="plan-editor-panel">',
     renderMessage(state),
@@ -103,7 +105,16 @@ function renderAvailability(availability: EditorAvailability): string {
   }
 }
 
-function renderCanvasHint(state: EditorState, noun: string): string {
+/**
+ * The line under the plan that says what the pointer and the keyboard can do.
+ *
+ * It only promises dragging when dragging is actually available. The editor is
+ * inert unless the stored plan was read, so a permanent "drag a table to move
+ * it" would be an instruction that silently does nothing for every operator
+ * whose backend is not reachable — which, until the floor plan routes ship, is
+ * all of them.
+ */
+function renderCanvasHint(state: EditorState, availability: EditorAvailability, noun: string): string {
   if (state.mode === 'drawing') {
     return (
       '<p class="plan-editor-hint">Click the plan to place each corner. ' +
@@ -111,7 +122,16 @@ function renderCanvasHint(state: EditorState, noun: string): string {
       'The outline must stay convex.</p>'
     );
   }
-  return `<p class="plan-editor-hint">Select a ${escapeText(noun)} to edit it, or add one on the right.</p>`;
+  if (availability.kind !== 'ready') {
+    return `<p class="plan-editor-hint">Nothing on this plan can be moved right now — see the note above.</p>`;
+  }
+  const item = escapeText(noun);
+  return (
+    '<p class="plan-editor-hint">' +
+    `Drag a ${item} to move it, or focus one with Tab and use the arrow keys — hold Shift for bigger steps. ` +
+    `Click an empty grid square to send the selected ${item} there. ` +
+    'Every move is also on the form to the right.</p>'
+  );
 }
 
 function renderMessage(state: EditorState): string {

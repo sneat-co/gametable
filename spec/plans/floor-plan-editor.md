@@ -45,11 +45,21 @@ pin bump that are a deliberate human checkpoint. So the web deploy lands first
 by construction, and must be *safe* while the routes are absent — which is what
 task 4's honest-unavailable state and read-only preview are for.
 
-**Scope cut, with authority.** No free pointer dragging and no concave outlines.
-The source Idea's *Not Doing* line — "simple 2D grid/list layout is sufficient
-for MVP" — is the authority. Convexity is not only a simplification: it is what
-makes each edge's outward normal unambiguous, and therefore what makes automatic
-seat placement correct without hand-editing.
+**Scope cut, with authority — and then paid back.** Tasks 1-4 shipped with no
+free pointer dragging and no concave outlines, on the authority of the source
+Idea's *Not Doing* line ("simple 2D grid/list layout is sufficient for MVP").
+Convexity is not only a simplification: it is what makes each edge's outward
+normal unambiguous, and therefore what makes automatic seat placement correct
+without hand-editing.
+
+Task 6 adds the dragging, and the order turned out to matter more than it looked.
+Because every operation already existed as a pure state function with a form
+control in front of it, the drag had somewhere to land: it is a DOM layer that
+computes a candidate position and calls the same `setSelectedPosition` the
+number inputs call. Nothing about keyboard reachability had to be retrofitted,
+because nothing was taken away. Concave outlines stay cut — they need a
+seat-normal rule that convexity supplies for free, and that rule is the open
+question, not the gesture.
 
 **Code complete is not acceptance.** Tasks 1-4 are implementation and they are
 done and merged. The acceptance criterion they serve —
@@ -136,18 +146,98 @@ Observe the acceptance criterion against a deployed backend: one operator saves
 a layout, a colleague who is a member of the same Space opens the editor in a
 different browser and sees it, and a non-member is refused.
 
-**Blocked on the backend release chain.** The floor plan routes are merged but
-not deployed: production runs a tagged `backend/vX.Y.Z` that consumers pin, and
-cutting that tag is a human checkpoint this plan does not own. Until it runs,
-`GET`/`PUT .../floor_plan` are absent from the deployed API, the editor renders
-its honest unreachable state, and this AC cannot be observed — by anyone, in
-either direction. Nothing here is waiting on code.
+**Blocked on the backend release chain, one link shorter than it was.** The tag
+half is now done: `spec/decisions/0006` turned version bumping on, and merging it
+cut **`backend/v0.4.0`** — the first published version containing
+`GET`/`PUT .../floor_plan`. Before that the routes were in no tag at all, so no
+consumer could pin them no matter how many times `backend/` merged.
+
+What remains is not this repository's to do: `sneat-go` (pinned `v0.3.0`) and
+`sneat-bots` (pinned `v0.1.0`) have to bump to `v0.4.0` and be deployed. Until
+they are, the routes are absent from the deployed API, the editor renders its
+honest unreachable state, and this AC cannot be observed — by anyone, in either
+direction. Still nothing here is waiting on code.
+
+### Task 6: Pointer dragging, with the keyboard reaching everywhere it does
+
+**Id:** task-6
+**Repository:** sneat-co/gametable
+**Verifies:** table-space-management/floor-plan-editor#ac:a-table-moves-the-same-way-by-pointer-and-by-keyboard, table-space-management/floor-plan-editor#ac:the-editor-offers-no-gesture-it-cannot-perform
+**Depends-On:** 2
+**Status:** complete
+
+Move a table by dragging it, by arrow keys on a focused table, or by clicking a
+placement cell — all three landing on the same clamp and the same move step.
+
+The drag captures the pointer on the MOUNT element, because `render()` replaces
+`el.innerHTML` and the mount is the only node that survives a state change. It
+caches the SVG's inverted screen matrix once at pointerdown, mutates the dragged
+group's `transform` directly while the pointer moves, and calls the state machine
+exactly once on release — one dirty transition and one `onChange` for one
+gesture, rather than sixty of each. A four-pixel threshold keeps a tap a
+selection, and a completed drag suppresses the click that follows it, so a drag
+cannot also place a vertex or trigger a cell placement.
+
+This task also closed a live wave-1 defect. `placeSelectedAtCell` was written and
+tested in task 2 and then never called from anywhere: the renderer drew the grid,
+tagged every cell with `data-plan-cell`, and no handler read it. Three halves of
+a feature, all green in CI, reachable by nobody.
+
+Clamping moved from the item ORIGIN to the item's ROTATED OUTLINE, in
+`setItemPosition` — so the typed X/Y, the cell click, the nudge and the drag all
+agree about where the room ends, and a rotation re-applies it rather than letting
+a table be turned through a wall a drag could not have pushed it through.
+
+**Honest value line.** Editing is gated on `availability === 'ready'`, which
+requires a successful `GET .../floor_plan`. That gate is NOT weakened for
+dragging — a plan that could not be read must not be edited, because a position
+saved against a plan the operator was never shown is how a stored layout gets
+silently overwritten. So on the deployed site today NONE of this is reachable:
+every operator sees the honest unreachable state and an editor that offers no
+drag instruction, exactly as `AC: the-editor-offers-no-gesture-it-cannot-perform`
+requires. It becomes visible when a consumer pins `backend/v0.4.0` (cut by
+`spec/decisions/0006`) and deploys. This task is complete; the value is deferred,
+and saying so is the point.
+
+### Task 7: The dashboard draws the venue's own stored plan
+
+**Id:** task-7
+**Repository:** sneat-co/gametable
+**Verifies:** table-space-management/floor-plan-editor#ac:unreachable-storage-is-stated-not-guessed
+**Depends-On:** 4, 6
+**Status:** complete
+
+The operator console's Tables tab resolves the venue's real Space id through
+`resolveVenueSpaceId` — never the browser-minted `space-${slug}` the console
+hands out — and, when the `GET` succeeds, replaces the browser-local preview with
+the stored plan drawn through the same renderer, labelled as the venue's saved
+layout.
+
+Every other outcome leaves the labelled demo preview exactly as it was, which is
+the honest answer in each case: "not registered" and "could not check which
+venues you manage" are not evidence about a layout, and a transport failure is
+indistinguishable from a missing route. The single exception is an UNREADABLE
+stored record — the one failure the browser genuinely knows about — which adds a
+notice saying a record exists and that the picture below it is not that record.
+
+A successful read of an EMPTY plan still replaces the preview. Once this browser
+can see the venue's real record, showing demo furniture in its place would be
+strictly less true than showing an empty room and saying no layout is saved yet.
+
+The public venue portal is deliberately NOT part of this task; see the two
+decisions under *Open Questions*.
 
 ## Open Questions
 
-- Free pointer dragging and concave outlines are the next increment. Concave
-  outlines need a seat-normal rule that convexity currently supplies for free;
-  that rule is the open design question, not the dragging.
+- Concave outlines are the remaining geometry increment. They need a seat-normal
+  rule that convexity currently supplies for free; that rule is the open design
+  question.
+- The **public** portal render is blocked on two builds, each recorded as its own
+  decision: `spec/decisions/0007` (the read route stays authenticated; a public
+  read surface is a new endpoint with a publish flag and a visitor projection)
+  and `spec/decisions/0008` (a public slug does not resolve to a Space id; the
+  resolver is operator-only until a claimed, unique, stored slug exists). Neither
+  may be worked around by relaxing the route's authentication.
 - Extraction of `web/src/plan-editor/` into a shared package is the follow-up to
   make at the **second** consumer (CommunityCentrum rooms or Assetus plans), not
   before: one consumer cannot tell a general seam from an accidental one.

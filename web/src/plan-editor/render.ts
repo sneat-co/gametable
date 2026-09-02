@@ -52,7 +52,13 @@ export function renderPlanSvg(plan: Plan, options: RenderPlanOptions = {}): stri
   const a11y = options.title
     ? `role="img" aria-label="${escapeAttribute(options.title)}"`
     : 'aria-hidden="true" focusable="false"';
-  const classes = ['plan-svg', options.className].filter(Boolean).join(' ');
+  // `is-interactive` lets the stylesheet promise a gesture only where one
+  // exists. The placement grid is drawn on a read-only render too, and a hand
+  // cursor over a cell that cannot be clicked is a small lie the CSS would
+  // otherwise have no way to avoid telling.
+  const classes = ['plan-svg', options.interactive ? 'is-interactive' : '', options.className]
+    .filter(Boolean)
+    .join(' ');
 
   const grid = options.grid ? renderPlacementGrid(plan, options.grid.cols, options.grid.rows) : '';
   const items = plan.items.map((item) => renderItem(item, options)).join('');
@@ -67,7 +73,7 @@ export function renderPlanSvg(plan: Plan, options: RenderPlanOptions = {}): stri
   ].join('');
 }
 
-/** The placement grid: the click target that stands in for dragging in v1. */
+/** The placement grid: one click sends the selected item to a cell centre. */
 export function renderPlacementGrid(plan: Plan, cols: number, rows: number): string {
   const cells = placementGrid(plan.width, plan.height, cols, rows);
   if (cells.length === 0) return '';
@@ -78,11 +84,44 @@ export function renderPlacementGrid(plan: Plan, cols: number, rows: number): str
 
 function renderGridCell(cell: GridCell, cw: number, ch: number): string {
   return (
-    `<rect class="plan-grid-cell" data-plan-cell="${cell.col},${cell.row}"` +
+    `<rect class="plan-grid-cell" data-plan-cell="${planCellRef(cell.col, cell.row)}"` +
     ` x="${round(cell.x - cw / 2)}" y="${round(cell.y - ch / 2)}"` +
     ` width="${round(cw)}" height="${round(ch)}"` +
     ' fill="var(--plan-grid-fill)" stroke="var(--plan-grid-stroke)" stroke-width="1"/>'
   );
+}
+
+/**
+ * The `data-plan-cell` value for a grid cell, and its parser.
+ *
+ * They live next to each other on purpose: the format is an internal contract
+ * between the renderer and whatever binds to the markup, and a writer and a
+ * reader of the same string that sit in different files drift apart.
+ */
+export function planCellRef(col: number, row: number): string {
+  return `${col},${row}`;
+}
+
+export function parsePlanCellRef(value: string | null | undefined): { col: number; row: number } | null {
+  if (!value) return null;
+  const parts = value.split(',');
+  if (parts.length !== 2) return null;
+  const col = Number(parts[0]);
+  const row = Number(parts[1]);
+  if (!Number.isInteger(col) || !Number.isInteger(row) || col < 0 || row < 0) return null;
+  return { col, row };
+}
+
+/**
+ * The one transform an item group carries: translate to its origin, then turn.
+ *
+ * Exported because a drag updates this attribute on the live node between
+ * renders — moving a table must not go through an `innerHTML` swap of the whole
+ * editor — and the value it writes has to be the same value the next render
+ * produces, or the item would jump on the first re-render after a drag.
+ */
+export function itemTransform(x: number, y: number, rotationDeg: number): string {
+  return `translate(${round(x)} ${round(y)}) rotate(${round(rotationDeg)})`;
 }
 
 /**
@@ -97,7 +136,7 @@ export function renderItem(item: PlanItem, options: RenderPlanOptions = {}): str
     `class="plan-item${selected ? ' is-selected' : ''}"`,
     `data-plan-item="${escapeAttribute(item.id)}"`,
     item.status ? `data-plan-status="${escapeAttribute(item.status)}"` : '',
-    `transform="translate(${round(item.x)} ${round(item.y)}) rotate(${round(item.rotationDeg)})"`,
+    `transform="${itemTransform(item.x, item.y, item.rotationDeg)}"`,
     options.interactive
       ? `tabindex="0" role="button" aria-label="${escapeAttribute(label)}"${selected ? ' aria-current="true"' : ''}`
       : `role="img" aria-label="${escapeAttribute(label)}"`,

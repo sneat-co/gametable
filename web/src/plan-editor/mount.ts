@@ -18,6 +18,8 @@ import {
   initialEditorState,
   loadPlan,
   markSaved,
+  nudgeSelected,
+  placeSelectedAtCell,
   removeSeatFromSelected,
   renameSelected,
   selectItem,
@@ -31,9 +33,61 @@ import {
   withValidationIssues,
   type EditorState,
 } from './editor-state.ts';
-import { renderPlanEditor, type EditorAvailability, type EditorViewOptions } from './editor-view.ts';
+import {
+  COARSE_MOVE_STEP,
+  DEFAULT_MOVE_STEP,
+  clampItemOrigin,
+  dragCandidate,
+  gridCellCenter,
+  hasPassedDragThreshold,
+  rotatedShapeBounds,
+  type Bounds,
+} from './geometry.ts';
+import {
+  DEFAULT_GRID_COLS,
+  DEFAULT_GRID_ROWS,
+  renderPlanEditor,
+  type EditorAvailability,
+  type EditorViewOptions,
+} from './editor-view.ts';
 import { validatePlan, type Plan, type Point, type SeatKind } from './model.ts';
 import type { PresetId, PresetParams } from './presets.ts';
+import { itemTransform, parsePlanCellRef } from './render.ts';
+
+/** Arrow keys, as (dx, dy) in move steps. The keyboard half of dragging. */
+const NUDGE_KEYS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/**
+ * Everything one drag needs to keep going without asking the DOM again.
+ *
+ * The screen matrix is inverted ONCE, at pointerdown, and reused for every
+ * move: `getScreenCTM()` forces layout, and doing that per pointermove is how a
+ * drag turns into a slideshow on a phone. The cache is correct because a drag
+ * deliberately does not re-render — the one thing that could move the SVG under
+ * the pointer is the thing this design avoids.
+ */
+interface DragSession {
+  pointerId: number;
+  itemId: string;
+  group: SVGGraphicsElement;
+  /** The transform to put back if the gesture is cancelled rather than finished. */
+  originalTransform: string;
+  rotationDeg: number;
+  /** The item's turned outline, so the clamp knows how much floor it covers. */
+  bounds: Bounds;
+  itemStart: Point;
+  clientStart: { x: number; y: number };
+  planStart: Point;
+  toPlan: (clientX: number, clientY: number) => Point;
+  /** False until the pointer has travelled far enough to be a drag, not a click. */
+  moved: boolean;
+  lastPosition: Point | null;
+}
 
 export interface MountPlanEditorOptions {
   /** The plan to start from. Defaults to an empty plan — never seeded data. */
@@ -79,13 +133,27 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
   let availability: EditorAvailability = options.availability ?? { kind: 'ready' };
   let saving = false;
   let conflict = false;
+  let drag: DragSession | null = null;
+  /**
+   * A finished drag must not also read as a click. The click that follows a
+   * pointerup lands on whatever is under the pointer — a placement cell, which
+   * would move the table a second time, or the floor in drawing mode, which
+   * would leave a stray vertex behind every drag.
+   */
+  let suppressNextClick = false;
+
+  const gridCols = (): number => options.view.gridCols ?? DEFAULT_GRID_COLS;
+  const gridRows = (): number => options.view.gridRows ?? DEFAULT_GRID_ROWS;
+  /** Every plan-mutating gesture is gated on this — see the note on `onPointerDown`. */
+  const interactive = (): boolean => availability.kind === 'ready';
 
   const render = (): void => {
     // Re-rendering by innerHTML destroys the focused element, which silently
     // ejects a keyboard user to the top of the document after every keystroke
-    // that changes state. Since the form path IS the accessibility story here
-    // (there is no dragging), losing focus is not cosmetic — it makes the
-    // editor unusable without a mouse. So focus is put back where it was.
+    // that changes state. The form path is the accessibility floor here, and
+    // arrow-key nudging re-renders on every press, so losing focus is not
+    // cosmetic — it would make the keyboard route unusable after one step. So
+    // focus is put back where it was.
     const restore = captureFocus(el);
     el.innerHTML = renderPlanEditor(state, { ...options.view, availability, saving, conflict });
     restore();
@@ -99,6 +167,10 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
   };
 
   const onClick = (event: Event): void => {
+    if (suppressNextClick) {
+      suppressNextClick = false;
+      return;
+    }
     const target = event.target as HTMLElement | null;
     if (!target) return;
 
@@ -118,17 +190,190 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
     if (state.mode === 'drawing') {
       const point = planPointFromEvent(el, event as MouseEvent);
       if (point) apply(addDraftVertex(state, point), false);
+      return;
     }
+
+    // Clicking a placement cell moves the selected item there. The grid is
+    // drawn behind the items, so this only fires on bare floor — a click that
+    // lands on a table has already been handled as a selection above.
+    //
+    // This branch is why `placeSelectedAtCell` exists: it was written and
+    // tested with the first editor and then never called from anywhere, so the
+    // grid the renderer draws, the cells it tags with `data-plan-cell` and the
+    // state function that consumes them were three halves of a feature nobody
+    // could use.
+    if (!interactive()) return;
+    const cellEl = target.closest<SVGElement>('[data-plan-cell]');
+    if (!cellEl) return;
+    const ref = parsePlanCellRef(cellEl.getAttribute('data-plan-cell'));
+    if (!ref) return;
+    const centre = gridCellCenter(state.plan.width, state.plan.height, gridCols(), gridRows(), ref.col, ref.row);
+    if (centre) apply(placeSelectedAtCell(state, centre));
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
     const itemEl = (event.target as HTMLElement | null)?.closest<SVGElement>('[data-plan-item]');
     if (!itemEl) return;
     const id = itemEl.getAttribute('data-plan-item');
     if (!id) return;
+
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      apply(selectItem(state, id), false);
+      return;
+    }
+
+    // Arrow keys are the keyboard's drag. They are deliberately scoped to a
+    // FOCUSED item rather than to the editor as a whole, so arrowing through a
+    // rotation select or a number input still does what those controls do.
+    const nudge = NUDGE_KEYS[event.key];
+    if (!nudge) return;
+    if (!interactive() || state.mode === 'drawing') return;
     event.preventDefault();
-    apply(selectItem(state, id), false);
+    const selected = state.selectedItemId === id ? state : selectItem(state, id);
+    apply(nudgeSelected(selected, nudge[0], nudge[1], event.shiftKey ? COARSE_MOVE_STEP : DEFAULT_MOVE_STEP));
+  };
+
+  const releaseCapture = (pointerId: number): void => {
+    try {
+      if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
+    } catch {
+      // The pointer is already gone; there is nothing left to release.
+    }
+  };
+
+  const endDrag = (): DragSession | null => {
+    const session = drag;
+    drag = null;
+    if (session) {
+      releaseCapture(session.pointerId);
+      el.classList.remove('is-dragging');
+    }
+    return session;
+  };
+
+  /**
+   * Start of a drag.
+   *
+   * Two things here are load-bearing and neither is obvious.
+   *
+   * FIRST, the capture goes on `el`, not on the table. `render()` replaces
+   * `el.innerHTML` wholesale, so every node inside it — including the group the
+   * pointer went down on — is a different object after any state change. `el`
+   * is the only node that survives, so it is the only node that can hold a
+   * capture for the length of a gesture.
+   *
+   * SECOND, selection is applied BEFORE the group is looked up, because
+   * selecting re-renders and would otherwise hand the drag a detached node that
+   * moves nothing anyone can see.
+   *
+   * The gate on `availability.kind === 'ready'` is the same gate the form
+   * controls carry. It is NOT weakened for dragging: a plan that could not be
+   * read must not be edited, because a position saved against a plan the
+   * operator was never shown is how a stored layout gets silently overwritten.
+   */
+  const onPointerDown = (event: PointerEvent): void => {
+    // A click always follows a pointerdown, so clearing here bounds the
+    // suppression to the gesture that armed it. Without this a drag whose
+    // trailing click never arrives — the re-render on pointerup detaches the
+    // node the click was aimed at, and browsers differ on what happens then —
+    // would leave the flag set and silently swallow the operator's NEXT click.
+    suppressNextClick = false;
+    if (drag || !event.isPrimary) return;
+    if (!interactive() || state.mode === 'drawing') return;
+    const target = event.target as Element | null;
+    if (!target || target.closest('[data-plan-action]')) return;
+
+    const itemEl = target.closest<SVGGraphicsElement>('[data-plan-item]');
+    const id = itemEl?.getAttribute('data-plan-item');
+    if (!id) return;
+
+    if (state.selectedItemId !== id) apply(selectItem(state, id), false);
+
+    const group = el.querySelector<SVGGraphicsElement>(`[data-plan-item="${cssEscape(id)}"]`);
+    const item = state.plan.items.find((i) => i.id === id);
+    const toPlan = planPointMapper(el);
+    if (!group || !item || !toPlan) return;
+
+    try {
+      el.setPointerCapture(event.pointerId);
+    } catch {
+      // Without capture the gesture would be lost the moment the pointer left
+      // the table, which is worse than not starting one.
+      return;
+    }
+
+    drag = {
+      pointerId: event.pointerId,
+      itemId: id,
+      group,
+      originalTransform: itemTransform(item.x, item.y, item.rotationDeg),
+      rotationDeg: item.rotationDeg,
+      bounds: rotatedShapeBounds(item.shape, item.rotationDeg),
+      itemStart: { x: item.x, y: item.y },
+      clientStart: { x: event.clientX, y: event.clientY },
+      planStart: toPlan(event.clientX, event.clientY),
+      toPlan,
+      moved: false,
+      lastPosition: null,
+    };
+  };
+
+  /**
+   * The whole point of this handler is what it does NOT do: it never calls
+   * `apply`, so it never re-renders. It writes one attribute on one live node.
+   *
+   * Going through the state machine per move would mean an `innerHTML` swap of
+   * the entire editor — every control, every list row — for each of the ~60
+   * events a second a drag produces, destroying and restoring focus each time.
+   * The state machine is told once, on pointerup.
+   */
+  const onPointerMove = (event: PointerEvent): void => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.moved) {
+      if (!hasPassedDragThreshold(event.clientX - drag.clientStart.x, event.clientY - drag.clientStart.y)) return;
+      drag.moved = true;
+      el.classList.add('is-dragging');
+    }
+    event.preventDefault();
+    const candidate = dragCandidate({
+      itemStart: drag.itemStart,
+      pointerStart: drag.planStart,
+      pointerNow: drag.toPlan(event.clientX, event.clientY),
+    });
+    const next = clampItemOrigin(candidate, drag.bounds, state.plan.width, state.plan.height);
+    drag.lastPosition = next;
+    // The same function the renderer uses, so the committed re-render below
+    // produces a byte-identical transform and the table does not jump.
+    drag.group.setAttribute('transform', itemTransform(next.x, next.y, drag.rotationDeg));
+  };
+
+  const onPointerUp = (event: PointerEvent): void => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const session = endDrag();
+    if (!session?.moved || !session.lastPosition) return;
+    suppressNextClick = true;
+    // `setSelectedPosition` moves whatever is selected, so this checks that it
+    // is still the thing that was dragged. Nothing in the current code can move
+    // the selection mid-gesture, but the failure it would cause is a table
+    // silently jumping to another table's drop point — worth one comparison.
+    if (state.selectedItemId !== session.itemId) {
+      session.group.setAttribute('transform', session.originalTransform);
+      return;
+    }
+    // ONE state change for the whole gesture: one dirty flag, one onChange.
+    apply(setSelectedPosition(state, session.lastPosition));
+  };
+
+  /**
+   * The gesture was taken away — a system swipe, a second finger, the browser
+   * deciding this was a scroll after all. Put the table back where it was
+   * rather than committing a position the operator never finished choosing.
+   */
+  const onPointerCancel = (event: PointerEvent): void => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const session = endDrag();
+    if (session?.moved) session.group.setAttribute('transform', session.originalTransform);
   };
 
   const onChangeEvent = (event: Event): void => {
@@ -221,6 +466,13 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
   el.addEventListener('click', onClick);
   el.addEventListener('keydown', onKeyDown);
   el.addEventListener('change', onChangeEvent);
+  el.addEventListener('pointerdown', onPointerDown);
+  // Move, up and cancel are bound to `el` rather than to the window because the
+  // capture taken in `onPointerDown` retargets them here for the length of the
+  // gesture — including when the pointer leaves the element entirely.
+  el.addEventListener('pointermove', onPointerMove);
+  el.addEventListener('pointerup', onPointerUp);
+  el.addEventListener('pointercancel', onPointerCancel);
   render();
 
   return {
@@ -249,9 +501,14 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
     },
     render,
     destroy() {
+      endDrag();
       el.removeEventListener('click', onClick);
       el.removeEventListener('keydown', onKeyDown);
       el.removeEventListener('change', onChangeEvent);
+      el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointermove', onPointerMove);
+      el.removeEventListener('pointerup', onPointerUp);
+      el.removeEventListener('pointercancel', onPointerCancel);
       el.innerHTML = '';
     },
   };
@@ -300,19 +557,33 @@ function readParams(root: HTMLElement, widthField: string, heightField: string, 
 }
 
 /**
- * Turns a click anywhere on the plan into plan coordinates.
+ * Builds a screen→plan converter, inverting the SVG's screen matrix once.
  *
- * Uses the SVG's own screen matrix rather than arithmetic over the bounding
- * rect: the plan is drawn with preserveAspectRatio, so the letterboxing offset
- * is not something the caller can compute from width and height alone.
+ * The matrix rather than arithmetic over the bounding rect: the plan is drawn
+ * with preserveAspectRatio, so the letterboxing offset is not something the
+ * caller can compute from width and height alone.
+ *
+ * Callers that convert repeatedly — a drag — hold the returned function for the
+ * whole gesture instead of asking again per event; `getScreenCTM()` forces
+ * layout. The cached matrix is only valid while the SVG does not move under the
+ * pointer, which is exactly the invariant a re-render-free drag maintains.
  */
-function planPointFromEvent(root: HTMLElement, event: MouseEvent): Point | null {
+function planPointMapper(root: HTMLElement): ((clientX: number, clientY: number) => Point) | null {
   const svg = root.querySelector('svg');
   if (!svg) return null;
   const matrix = svg.getScreenCTM();
   if (!matrix) return null;
-  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-  return { x: point.x, y: point.y };
+  const inverse = matrix.inverse();
+  return (clientX: number, clientY: number): Point => {
+    const point = new DOMPoint(clientX, clientY).matrixTransform(inverse);
+    return { x: point.x, y: point.y };
+  };
+}
+
+/** One-shot conversion, for the paths that convert a single click. */
+function planPointFromEvent(root: HTMLElement, event: MouseEvent): Point | null {
+  const toPlan = planPointMapper(root);
+  return toPlan ? toPlan(event.clientX, event.clientY) : null;
 }
 
 /**

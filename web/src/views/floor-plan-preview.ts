@@ -15,6 +15,7 @@
 import type { Table } from '../data.ts';
 import {
   emptyPlan,
+  escapeText,
   layoutBenchesPerEdge,
   layoutSeats,
   outlinePoints,
@@ -96,15 +97,77 @@ export function renderLocalFloorPlanPreviewHtml(tables: Table[], venueSlug: stri
 
   return `
     <section class="floor-plan-preview">
-      <div class="floor-plan-preview-head">
-        <h3>Floor plan</h3>
-        <a class="btn btn-secondary btn-sm" href="/manage/venue/${encodeURIComponent(venueSlug)}/floor-plan">
-          📐 Open floor plan editor
-        </a>
-      </div>
+      ${previewHeadHtml(venueSlug)}
       <p class="floor-plan-preview-label" data-floor-plan-label>${DEMO_DATA_LABEL}</p>
       ${empty}
       <div class="floor-plan-preview-canvas">${svg}</div>
     </section>
   `;
+}
+
+/** The label on a plan that came back from the venue's own Space record. */
+export const STORED_PLAN_LABEL = 'Saved floor plan — the layout stored on this venue’s Space';
+
+/** What the panel says when a venue is registered but has never saved a layout. */
+export const STORED_PLAN_EMPTY_MESSAGE =
+  'No layout saved for this venue yet. Open the editor to place your tables where they really stand.';
+
+export interface StoredPlanMeta {
+  /** ISO timestamp the record carries. Empty when it has never been written. */
+  updatedAt?: string;
+}
+
+/**
+ * The same panel, drawn from the plan the BACKEND holds.
+ *
+ * This replaces the browser-local preview outright whenever the read succeeds,
+ * including when the stored plan turns out to be empty. That is the honest
+ * ordering: once this browser can see the venue's real record, showing demo
+ * furniture in its place would be strictly less true than showing an empty room
+ * and saying so. `REQ: single-writer-layout` is why the two are never mixed —
+ * the editor is the only writer, and a panel that blended a shared record with
+ * a per-browser list would be showing a layout that exists nowhere.
+ */
+export function renderStoredFloorPlanHtml(plan: Plan, venueSlug: string, meta: StoredPlanMeta = {}): string {
+  const count = plan.items.length;
+  const svg = renderPlanSvg(plan, {
+    title: `Saved layout of ${count} ${count === 1 ? 'table' : 'tables'}`,
+  });
+  const empty = count === 0 ? `<p class="floor-plan-preview-empty">${STORED_PLAN_EMPTY_MESSAGE}</p>` : '';
+  const saved = meta.updatedAt ? ` (last saved ${escapeText(meta.updatedAt)})` : '';
+
+  return `
+    <section class="floor-plan-preview is-stored">
+      ${previewHeadHtml(venueSlug)}
+      <p class="floor-plan-preview-label is-stored" data-floor-plan-label>${STORED_PLAN_LABEL}${saved}</p>
+      ${empty}
+      <div class="floor-plan-preview-canvas">${svg}</div>
+    </section>
+  `;
+}
+
+/**
+ * The venue HAS a stored plan and this build cannot read it.
+ *
+ * Shown ABOVE the browser-local preview rather than instead of it, because both
+ * facts are true at once and the operator needs both: the tables in the picture
+ * are this browser's, and there is a real record behind it that this build is
+ * refusing to guess at. The recovery is a deploy, not a retry.
+ */
+export function renderUnreadablePlanNoticeHtml(detail: string): string {
+  return (
+    '<p class="floor-plan-preview-label is-unreadable" data-floor-plan-unreadable>' +
+    'This venue has a saved floor plan that this build cannot read, so the picture below is ' +
+    `this browser’s table list instead. (${escapeText(detail)})</p>`
+  );
+}
+
+function previewHeadHtml(venueSlug: string): string {
+  return `
+      <div class="floor-plan-preview-head">
+        <h3>Floor plan</h3>
+        <a class="btn btn-secondary btn-sm" href="/manage/venue/${encodeURIComponent(venueSlug)}/floor-plan">
+          📐 Open floor plan editor
+        </a>
+      </div>`;
 }
