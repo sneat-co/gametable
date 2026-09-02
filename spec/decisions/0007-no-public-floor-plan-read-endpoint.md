@@ -97,11 +97,15 @@ space's plan to every caller, not just the ones with a portal page.
 
 ### Serve the plan through the existing public summary endpoint
 
-`GET .../summary` is already reachable and already feeds public surfaces. It
-loses on the grounds recorded in `REQ: single-writer-layout`: that endpoint
-answers with The Gathering's hardcoded pilot tables for **any** space id, so
-routing a real layout through it would put one venue's furniture on another
-venue's page — the precise failure the editor was written to avoid.
+`GET .../summary` **was** reachable and fed public surfaces; it no longer is.
+It lost on the grounds recorded in `REQ: single-writer-layout`: the endpoint
+answered with The Gathering's hardcoded pilot tables for **any** space id, so
+routing a real layout through it would have put one venue's furniture on
+another venue's page — the precise failure the editor was written to avoid.
+The W4′ venue-bot-route security fix then deleted the route entirely
+(`backend/v0.5.0`) rather than authenticate a lie, so this alternative is
+doubly closed: there is now no endpoint here to route a plan through even if
+the objection above were answered.
 
 ### Render the portal's floor plan from browser-local table data
 

@@ -180,7 +180,7 @@ row in the same pull request as the work it describes, or it will drift again.
 
 | Task | Status | Evidence |
 |---|---|---|
-| 1 Release chain | complete | No `replace` blocks in `backend/go.mod`; `backend/v0.3.0` tagged; sneat-go pins it. |
+| 1 Release chain | complete | No `replace` blocks in `backend/go.mod`. Tag history moved on since this row was written: `backend/v0.1.0` → `v0.4.0` (the last of those, per `spec/decisions/0006`, added `GET`/`PUT .../floor_plan`), and the W4′ venue-bot-route security fix — squashed as `feat(backend)!:` for the exported break it carries — cuts `backend/v0.5.0` on merge. `sneat-go` still pins `v0.3.0`; bumping past a tag is the batched propagation checkpoint's job, not this task's. |
 | 2 Ecosystem docs | in_progress | backstage has `spec/features/gametable/` + `spec/ideas/gametable.md`. **`TOP-PRIORITIES.md` was never repointed** — it still lists SneatBot / GameBoard+CommittedMe / WhatsApp. |
 | 3 Honest copy | complete | Demo banner at `web/src/views/venue-portal.ts:183`. |
 | 4 Real Space | in_progress | `web/src/real-venue-state.ts` provisions via `create_space`. Not verified against production — no venue is bootstrapped yet. |
@@ -198,10 +198,17 @@ Also verified closed: both CORS prerequisites merged in the correct order
 (competios #79 before sneat-go #998) and confirmed live — `api.sneat.cloud`
 answers `gametable.space` with `Vary: Origin, ..., Accept` intact.
 
-**Merged is not live.** `.github/workflows/gametable-ci.yml` sets
-`disable-version-bumping: true` deliberately, so no `backend/vX.Y.Z` tag is
-cut on merge. A backend change reaches production only when someone tags it
-and bumps the pin in sneat-go.
+**Merged now cuts a tag; that still isn't the same as live.** This section
+originally said `.github/workflows/gametable-ci.yml` set
+`disable-version-bumping: true` deliberately, so no `backend/vX.Y.Z` tag was
+cut on merge — true when written, and stale since. PR #55 (`0c14520`, "ci: cut
+a backend tag on every merge to main") turned it off per `spec/decisions/0006`:
+every merge to `main` touching `backend/` now cuts `backend/vX.Y.Z`
+automatically, with git-cliff's conventional-commit rules deciding the bump (a
+`feat` or a `!` breaking-change subject bumps minor). What is still a
+deliberate human checkpoint is the other half — no consumer (`sneat-go`,
+`sneat-bots`) bumps its own pin or redeploys on its own, so a cut tag remains
+necessary but not sufficient for a backend change to reach production.
 
 ## Tasks
 

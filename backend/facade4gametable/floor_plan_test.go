@@ -272,7 +272,7 @@ func TestGetVenueFloorPlan_RefusesAStoredVersionItCannotRead(t *testing.T) {
 	// Written through a bare struct with no Validate method, because the real
 	// DBO refuses to serialise an unknown version — which is the point: only a
 	// build that understood version 2 could have written this record.
-	moduleKey := coretypes.NewSpaceModuleKey(testSpaceID, floorPlanModuleID)
+	moduleKey := coretypes.NewSpaceModuleKey(testSpaceID, venueModuleID)
 	future := &rawFloorPlanRecord{
 		SchemaVersion: models4gametable.FloorPlanSchemaVersion + 1,
 		UpdatedAt:     "2099-01-01T00:00:00Z",
@@ -295,9 +295,9 @@ func TestSentinelSurvivesTheWorkerChain(t *testing.T) {
 	ctx, _ := newFloorPlanTestSpace(t, testMember)
 	sentinel := errors.New("probe sentinel")
 
-	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(userCtx(ctx, testMember), testSpaceID, floorPlanModuleID,
+	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(userCtx(ctx, testMember), testSpaceID, venueModuleID,
 		new(models4gametable.VenueFloorPlanDbo),
-		func(_ facade.ContextWithUser, _ dal.ReadwriteTransaction, _ *floorPlanWorkerParams) error {
+		func(_ facade.ContextWithUser, _ dal.ReadwriteTransaction, _ *venueModuleWorkerParams) error {
 			return fmt.Errorf("%w: wrapped by the worker", sentinel)
 		})
 

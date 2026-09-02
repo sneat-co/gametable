@@ -207,6 +207,17 @@ requires. It becomes visible when a consumer pins `backend/v0.4.0` (cut by
 `spec/decisions/0006`) and deploys. This task is complete; the value is deferred,
 and saying so is the point.
 
+**`/summary`'s `200` above is a snapshot of that day's deployed pin, not a
+standing route.** It had no caller anywhere — not in this repository, not in
+`sneat-bots`, not in `sneat-go` — and it answered with The Gathering's
+compiled-in tables for any space id, which is exactly what `REQ:
+single-writer-layout` already forbade the editor from seeding itself off. The
+W4′ venue-bot-route security fix deletes it from source entirely rather than
+authenticate a lie; squashed as `feat(backend)!:` for the exported break it
+carries alongside it, merging that change cuts `backend/v0.5.0` — the first
+tag without `/summary` in it. Once a consumer bumps past `v0.4.0` and
+redeploys, that second row reads `404` too.
+
 ### Task 7: The dashboard draws the venue's own stored plan
 
 **Id:** task-7

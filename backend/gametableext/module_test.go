@@ -1,17 +1,11 @@
 package gametableext
 
 import (
-	"bytes"
-	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
-	"github.com/sneat-co/gametable/backend/models4gametable"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/extension"
-	"github.com/sneat-co/sneat-go-core/facade"
-	"github.com/sneat-co/sneat-go-core/sneatcoretesting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -23,70 +17,40 @@ func TestGametableExtension_Initialization(t *testing.T) {
 	assert.NotNil(t, GetSharedTelegramService())
 }
 
-func TestGetVenueSummary_Endpoint(t *testing.T) {
-	_ = Extension()
-
-	req := httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/space-gathering-limerick/summary", nil)
-	w := httptest.NewRecorder()
-
-	handleGetVenueSummary(w, req)
-
-	resp := w.Result()
-	defer func() { _ = resp.Body.Close() }()
-
-	assert.Equal(t, http.StatusOK, resp.StatusCode)
-
-	var payload struct {
-		Venue      models4gametable.VenueSpaceSpec        `json:"venue"`
-		Tables     []models4gametable.TableAssetSpec      `json:"tables"`
-		Games      []models4gametable.GameAssetSpec       `json:"games"`
-		Happenings []models4gametable.GamingHappeningSpec `json:"happenings"`
-	}
-
-	err := json.NewDecoder(resp.Body).Decode(&payload)
-	require.NoError(t, err)
-	assert.Equal(t, "The Gathering", payload.Venue.Title)
-	assert.NotEmpty(t, payload.Tables)
-	assert.NotEmpty(t, payload.Games)
-	assert.NotEmpty(t, payload.Happenings)
-}
-
-func TestTelegramBot_StatusAndDisconnect(t *testing.T) {
-	_ = Extension()
-
-	// Bot settings are persisted through facade.GetSneatDB now, so the request
-	// context must carry a database. One shared db across the three steps, so
-	// they see each other's writes exactly as a real request sequence would.
-	db := sneatcoretesting.NewMemoryDB()
-	withDB := func(r *http.Request) *http.Request {
-		return r.WithContext(facade.WithSneatDB(r.Context(), db))
-	}
-
-	// 1. Initial status -> not configured
-	reqStatus := httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/space-gathering-limerick/telegram_bot/status", nil)
-	wStatus := httptest.NewRecorder()
-	handleGetTelegramBotStatus(wStatus, withDB(reqStatus))
-	assert.Equal(t, http.StatusOK, wStatus.Code)
-
-	var statusResp models4gametable.TelegramBotStatusResponse
-	err := json.NewDecoder(wStatus.Body).Decode(&statusResp)
-	require.NoError(t, err)
-	assert.False(t, statusResp.Connected)
-
-	// 2. Connect with invalid token -> Bad Request
-	connectReqBody, _ := json.Marshal(models4gametable.TelegramConnectRequest{
-		BotToken: "invalid_token_123",
+// GET /summary is DELETED, and this is the test that says so on purpose.
+//
+// What used to stand here asserted that an unauthenticated GET returned 200
+// with "The Gathering" in the body — for the space id
+// `space-gathering-limerick`, but equally for any other, because
+// botapp.FacadeVenueBotService ignores the space id it is given and answers
+// from the compiled-in pilot spec. The route had no caller anywhere in this
+// repository, in the Angular app or in sneat-bots, and the floor plan feature
+// spec already forbids seeding from it. Securing it would have preserved a
+// route whose only honest answer for every venue but one is "somebody else's
+// furniture", so it is gone instead.
+//
+// The venue bot walkthrough that also stood here (status -> connect ->
+// disconnect, all unauthenticated, all 200) is replaced by
+// telegram_bot_routes_test.go, which asserts authentication and membership on
+// each of the three.
+func TestRegisterRoutes_HasNoVenueSummaryRoute(t *testing.T) {
+	var registered []string
+	registerRoutes(func(method, path string, handler http.HandlerFunc) {
+		require.NotNil(t, handler)
+		registered = append(registered, method+" "+path)
 	})
-	reqConn := httptest.NewRequest(http.MethodPost, "/v0/gametable/spaces/space-gathering-limerick/telegram_bot/connect", bytes.NewReader(connectReqBody))
-	wConn := httptest.NewRecorder()
-	handleConnectTelegramBot(wConn, withDB(reqConn))
-	assert.Equal(t, http.StatusBadRequest, wConn.Code)
 
-	// 3. Disconnect
-	reqDis := httptest.NewRequest(http.MethodPost, "/v0/gametable/spaces/space-gathering-limerick/telegram_bot/disconnect", nil)
-	wDis := httptest.NewRecorder()
-	handleDisconnectTelegramBot(wDis, withDB(reqDis))
-	assert.Equal(t, http.StatusOK, wDis.Code)
+	assert.ElementsMatch(t, []string{
+		"POST /v0/gametable/spaces/:spaceId/telegram_bot/connect",
+		"GET /v0/gametable/spaces/:spaceId/telegram_bot/status",
+		"POST /v0/gametable/spaces/:spaceId/telegram_bot/disconnect",
+		"GET /v0/gametable/spaces/:spaceId/floor_plan",
+		"PUT /v0/gametable/spaces/:spaceId/floor_plan",
+	}, registered)
+
+	for _, route := range registered {
+		assert.NotContains(t, route, "summary")
+	}
 }
 
 // TestExtension_DeclaresSpaceProfile proves the venue registration profile
