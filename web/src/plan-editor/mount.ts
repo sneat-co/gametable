@@ -54,22 +54,42 @@ import { validatePlan, type Plan, type Point, type SeatKind } from './model.ts';
 import type { PresetId, PresetParams } from './presets.ts';
 import { itemTransform, parsePlanCellRef } from './render.ts';
 
-/** Arrow keys, as (dx, dy) in move steps. The keyboard half of dragging. */
-const NUDGE_KEYS: Readonly<Record<string, readonly [number, number]>> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
+/**
+ * Arrow keys, as (dx, dy) in move steps. The keyboard half of dragging.
+ *
+ * A Map rather than an object literal so a lookup cannot walk the prototype:
+ * `event.key` is attacker-adjacent input, and `{}['constructor']` is truthy.
+ */
+const NUDGE_KEYS = new Map<string, readonly [number, number]>([
+  ['ArrowLeft', [-1, 0]],
+  ['ArrowRight', [1, 0]],
+  ['ArrowUp', [0, -1]],
+  ['ArrowDown', [0, 1]],
+]);
+
+/**
+ * How long after a committed drag a click is ignored, in milliseconds.
+ *
+ * Only the synthesised click of the gesture that just ended should fall inside
+ * this, and that one arrives in the same task. It is a deadline rather than a
+ * flag so that a click which never arrives cannot leave the suppression armed.
+ */
+const CLICK_SUPPRESSION_MS = 250;
 
 /**
  * Everything one drag needs to keep going without asking the DOM again.
  *
  * The screen matrix is inverted ONCE, at pointerdown, and reused for every
  * move: `getScreenCTM()` forces layout, and doing that per pointermove is how a
- * drag turns into a slideshow on a phone. The cache is correct because a drag
- * deliberately does not re-render — the one thing that could move the SVG under
- * the pointer is the thing this design avoids.
+ * drag turns into a slideshow on a phone.
+ *
+ * What the cache needs is that the SVG neither MOVES nor RESIZES under the
+ * pointer. A re-render would do both, and every path to one abandons the drag
+ * first (`cancelDrag`). A wheel or trackpad scroll would do the first, and is
+ * NOT prevented by pointer capture — `touch-action: none` only covers touch.
+ * A viewport resize would do the second, which is worse, because a changed
+ * scale skews the gesture rather than merely offsetting it. Neither has been
+ * observed; both are recorded as open questions on the feature.
  */
 interface DragSession {
   pointerId: number;
@@ -139,8 +159,17 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
    * pointerup lands on whatever is under the pointer — a placement cell, which
    * would move the table a second time, or the floor in drawing mode, which
    * would leave a stray vertex behind every drag.
+   *
+   * A DEADLINE rather than a flag, because a flag only clears when something
+   * clears it. The trailing click often never arrives — the `render()` inside
+   * the pointerup handler destroys the node it was aimed at — and a sticky flag
+   * would then be consumed by the operator's next click, whatever that was.
+   * Worse, a click can arrive with no pointer event in front of it at all: a
+   * button activated with Enter or Space dispatches one. So the flag would
+   * silently eat a keyboard-triggered Save, which is the exact mixed-input
+   * operator the accessibility work is for. A deadline expires on its own.
    */
-  let suppressNextClick = false;
+  let suppressClicksUntil = 0;
 
   const gridCols = (): number => options.view.gridCols ?? DEFAULT_GRID_COLS;
   const gridRows = (): number => options.view.gridRows ?? DEFAULT_GRID_ROWS;
@@ -167,8 +196,8 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
   };
 
   const onClick = (event: Event): void => {
-    if (suppressNextClick) {
-      suppressNextClick = false;
+    if (event.timeStamp <= suppressClicksUntil) {
+      suppressClicksUntil = 0;
       return;
     }
     const target = event.target as HTMLElement | null;
@@ -183,7 +212,10 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
     const itemEl = target.closest<SVGElement>('[data-plan-item]');
     if (itemEl) {
       const id = itemEl.getAttribute('data-plan-item');
-      if (id) apply(selectItem(state, id), false);
+      // Re-selecting what is already selected would swap the whole editor's
+      // markup for no change. A tap already selects on pointerdown, so without
+      // this every tap costs two full renders.
+      if (id && id !== state.selectedItemId) apply(selectItem(state, id), false);
       return;
     }
 
@@ -212,6 +244,16 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
+    // Escape abandons a drag in progress. Browsers do not fire `pointercancel`
+    // for it, so without this the only two ways out of a gesture past the
+    // threshold are "commit" and "commit" — an operator who realises mid-drag
+    // that they grabbed the wrong table has no way to change their mind.
+    if (event.key === 'Escape' && drag) {
+      event.preventDefault();
+      cancelDrag();
+      return;
+    }
+
     const itemEl = (event.target as HTMLElement | null)?.closest<SVGElement>('[data-plan-item]');
     if (!itemEl) return;
     const id = itemEl.getAttribute('data-plan-item');
@@ -226,8 +268,13 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
     // Arrow keys are the keyboard's drag. They are deliberately scoped to a
     // FOCUSED item rather than to the editor as a whole, so arrowing through a
     // rotation select or a number input still does what those controls do.
-    const nudge = NUDGE_KEYS[event.key];
+    const nudge = NUDGE_KEYS.get(event.key);
     if (!nudge) return;
+    // Shift is ours (the coarse step). The other three modifiers belong to the
+    // browser and the operating system: Alt+Left and Cmd+Left are Back, and
+    // Ctrl/Cmd+Up/Down are document and line navigation. Swallowing those would
+    // take away Back and quietly dirty the plan in its place.
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (!interactive() || state.mode === 'drawing') return;
     event.preventDefault();
     const selected = state.selectedItemId === id ? state : selectItem(state, id);
@@ -253,6 +300,41 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
   };
 
   /**
+   * Abandons a live drag and puts the item back, committing nothing.
+   *
+   * Called from every path that can pull the ground out from under a gesture:
+   * a host re-render (`setPlan`, `setAvailability`, `setSaving`, `setConflict`,
+   * `markSaved`, an explicit `render()`), a capture the browser took back, and
+   * Escape. Each of those replaces `el.innerHTML`, which detaches the node the
+   * drag is writing to — so the operator would see the table freeze under a
+   * still-moving pointer, and the release would then commit that position into
+   * whatever plan had arrived in the meantime. After `setPlan`, that is a
+   * stale drag's coordinates written into a freshly loaded plan: precisely the
+   * "a position saved against a plan the operator was never shown" failure the
+   * availability gate exists to prevent, arriving by a different door.
+   */
+  const cancelDrag = (): void => {
+    const session = endDrag();
+    if (session?.moved) session.group.setAttribute('transform', session.originalTransform);
+  };
+
+  /**
+   * The browser took the capture back — the capture element was disconnected,
+   * something else claimed the pointer, the UA interrupted the gesture.
+   *
+   * Without this the matching `pointerup` is retargeted away from `el` and
+   * never reaches `onPointerUp`, so `drag` stays non-null forever. Every later
+   * `onPointerDown` then returns at its `if (drag)` guard and dragging is dead
+   * for the rest of the session, with no error and no way to recover short of
+   * a reload.
+   */
+  const onLostCapture = (event: Event): void => {
+    const pointerId = (event as PointerEvent).pointerId;
+    if (!drag || pointerId !== drag.pointerId) return;
+    cancelDrag();
+  };
+
+  /**
    * Start of a drag.
    *
    * Two things here are load-bearing and neither is obvious.
@@ -273,12 +355,6 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
    * operator was never shown is how a stored layout gets silently overwritten.
    */
   const onPointerDown = (event: PointerEvent): void => {
-    // A click always follows a pointerdown, so clearing here bounds the
-    // suppression to the gesture that armed it. Without this a drag whose
-    // trailing click never arrives — the re-render on pointerup detaches the
-    // node the click was aimed at, and browsers differ on what happens then —
-    // would leave the flag set and silently swallow the operator's NEXT click.
-    suppressNextClick = false;
     if (drag || !event.isPrimary) return;
     if (!interactive() || state.mode === 'drawing') return;
     const target = event.target as Element | null;
@@ -291,6 +367,15 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
     if (state.selectedItemId !== id) apply(selectItem(state, id), false);
 
     const group = el.querySelector<SVGGraphicsElement>(`[data-plan-item="${cssEscape(id)}"]`);
+    // Focus explicitly, because the re-render above ran BEFORE the browser's
+    // own mousedown focusing would have. `captureFocus` reads
+    // `document.activeElement` at that moment — still `<body>` — so it restores
+    // nothing, and the node the browser was about to focus no longer exists.
+    // Without this, dragging a table with a mouse leaves focus on the document,
+    // and the advertised "drag it, then arrow-key it" needs a trip through the
+    // whole tab order first. `preventScroll` so grabbing a table at the edge of
+    // a scrolled page does not jump the viewport out from under the gesture.
+    group?.focus?.({ preventScroll: true });
     const item = state.plan.items.find((i) => i.id === id);
     const toPlan = planPointMapper(el);
     if (!group || !item || !toPlan) return;
@@ -372,15 +457,23 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
     if (!drag || event.pointerId !== drag.pointerId) return;
     const session = endDrag();
     if (!session?.moved || !session.lastPosition) return;
-    suppressNextClick = true;
+    // Armed even on the refusal paths below: the gesture happened, so the click
+    // behind it must not be read as a fresh one whatever the outcome. A short
+    // deadline rather than a flag — see the note on `suppressClicksUntil`.
+    suppressClicksUntil = event.timeStamp + CLICK_SUPPRESSION_MS;
+
     // Re-checked here as well as in `onPointerMove`, because a release with no
-    // move in between never passes through that handler.
-    if (!interactive()) return;
-    // `setSelectedPosition` moves whatever is selected, so this checks that it
-    // is still the thing that was dragged. Nothing in the current code can move
-    // the selection mid-gesture, but the failure it would cause is a table
-    // silently jumping to another table's drop point — worth one comparison.
-    if (state.selectedItemId !== session.itemId) {
+    // move in between never passes through that handler. `availability` is a
+    // mutable closure the host flips asynchronously: a Save that rejects while
+    // the operator is mid-drag calls `setAvailability(unavailable)`, and
+    // without this the release would still write a position into a plan the
+    // editor has just declared unwritable.
+    //
+    // `setSelectedPosition` moves whatever is SELECTED, so the identity check
+    // is here too. Nothing in the current code can move the selection
+    // mid-gesture, but the failure it would cause is one table silently jumping
+    // to another table's drop point.
+    if (!interactive() || state.mode === 'drawing' || state.selectedItemId !== session.itemId) {
       session.group.setAttribute('transform', session.originalTransform);
       return;
     }
@@ -395,8 +488,7 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
    */
   const onPointerCancel = (event: PointerEvent): void => {
     if (!drag || event.pointerId !== drag.pointerId) return;
-    const session = endDrag();
-    if (session?.moved) session.group.setAttribute('transform', session.originalTransform);
+    cancelDrag();
   };
 
   const onChangeEvent = (event: Event): void => {
@@ -496,33 +588,46 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
   el.addEventListener('pointermove', onPointerMove);
   el.addEventListener('pointerup', onPointerUp);
   el.addEventListener('pointercancel', onPointerCancel);
+  el.addEventListener('lostpointercapture', onLostCapture);
   render();
 
+  // EVERY host-facing entry point abandons a live drag first. Each of them
+  // re-renders, which detaches the node the drag is moving; a gesture that
+  // survived one would commit a position computed against a plan, an
+  // availability or a saved-state that no longer exists.
   return {
     getPlan: () => state.plan,
     setPlan(plan: Plan) {
+      cancelDrag();
       apply(loadPlan(state, plan), false);
       conflict = false;
       render();
     },
     setAvailability(next: EditorAvailability) {
+      cancelDrag();
       availability = next;
       render();
     },
     setSaving(next: boolean) {
+      cancelDrag();
       saving = next;
       render();
     },
     setConflict(next: boolean) {
+      cancelDrag();
       conflict = next;
       render();
     },
     markSaved() {
+      cancelDrag();
       state = markSaved(state);
       conflict = false;
       render();
     },
-    render,
+    render() {
+      cancelDrag();
+      render();
+    },
     destroy() {
       endDrag();
       el.removeEventListener('click', onClick);
@@ -532,6 +637,7 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
       el.removeEventListener('pointermove', onPointerMove);
       el.removeEventListener('pointerup', onPointerUp);
       el.removeEventListener('pointercancel', onPointerCancel);
+      el.removeEventListener('lostpointercapture', onLostCapture);
       el.innerHTML = '';
     },
   };

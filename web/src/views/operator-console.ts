@@ -8,8 +8,8 @@ import { Table, GameItem, GamingEvent, CompetitionItem } from '../data.ts';
 import { exportToTRF } from '../contracts/competios.ts';
 import {
   renderLocalFloorPlanPreviewHtml,
-  renderStoredFloorPlanHtml,
-  renderUnreadablePlanNoticeHtml,
+  storedPlanPanelAction,
+  type StoredPlanRead,
 } from './floor-plan-preview.ts';
 import { FloorPlanUnreadableError, fetchVenueFloorPlan } from '../api/floor-plan-api.ts';
 import { resolveVenueSpaceId } from '../venue-space.ts';
@@ -1263,39 +1263,91 @@ function venueForBilling(): { slug: string; plan?: string; subscription?: VenueS
  *    because it is the one the browser actually knows about: there is a record,
  *    and this build will not guess at it.
  */
+/**
+ * What the last stored-plan read said, per venue slug, for this page load.
+ *
+ * `attachOperatorEvents` is re-invoked from a dozen places in this file —
+ * adding a table, archiving one, switching tab, switching space — and each
+ * re-render paints the browser-local preview back into the panel. Without a
+ * cache, every one of those actions fires `list_manageable` plus a floor-plan
+ * GET, and the operator watches the panel flicker stored -> demo -> stored on
+ * every table edit.
+ *
+ * Read once per venue per page load. The dashboard is a read-only view and the
+ * editor is the live one, so a value that predates a colleague's save by a few
+ * minutes is acceptable here — and the panel prints the record's own
+ * `last saved` stamp, so it never claims to be more current than it is.
+ */
+const storedPlanReads = new Map<string, StoredPlanRead>();
+
 export function refreshStoredFloorPlan(space: Pick<SpaceItem, 'slug' | 'name'>): Promise<void> {
-  /**
-   * The panel, but ONLY if it is still this venue's panel.
-   *
-   * `attachOperatorEvents` runs again on every space switch, tab switch and
-   * login, and each run starts another of these. Switching venue while a read
-   * is in flight would otherwise let the slower answer land in the newer
-   * venue's panel — one venue's furniture drawn on another venue's page, under
-   * a label that says it is stored and real. Matching the slug on the node
-   * turns that race into a no-op, whichever request wins.
-   */
-  const panelFor = (slug: string): HTMLElement | null => {
-    const found = document.getElementById(FLOOR_PLAN_PANEL_ID);
-    return found && found.dataset.venueSlug === slug ? found : null;
-  };
+  const cached = storedPlanReads.get(space.slug);
+  if (cached) {
+    applyStoredPlanRead(cached, space.slug);
+    return Promise.resolve();
+  }
+  if (!floorPlanPanelFor(space.slug)) return Promise.resolve();
 
-  if (!panelFor(space.slug)) return Promise.resolve();
-
-  return resolveVenueSpaceId(space.slug, space.name)
-    .then((resolution) => {
-      if (resolution.kind !== 'resolved') return undefined;
-      return fetchVenueFloorPlan(resolution.spaceId).then((loaded) => {
-        const target = panelFor(space.slug);
-        if (!target) return;
-        target.innerHTML = renderStoredFloorPlanHtml(loaded.plan, space.slug, { updatedAt: loaded.updatedAt });
-      });
+  return readStoredFloorPlan(space)
+    .then((read) => {
+      storedPlanReads.set(space.slug, read);
+      applyStoredPlanRead(read, space.slug);
     })
     .catch((err: unknown) => {
-      if (!(err instanceof FloorPlanUnreadableError)) return;
-      const target = panelFor(space.slug);
-      if (!target || target.querySelector('[data-floor-plan-unreadable]')) return;
-      target.insertAdjacentHTML('afterbegin', renderUnreadablePlanNoticeHtml(err.detail));
+      // Only genuinely unexpected failures reach here — `readStoredFloorPlan`
+      // turns every KNOWN outcome into a `StoredPlanRead`. Deliberately not
+      // cached and deliberately not silent: the say-nothing policy covers
+      // transport failures, not programming errors, and swallowing a TypeError
+      // from the renderer would leave a bug with no symptom at all.
+      console.warn('[gametable] stored floor plan refresh failed unexpectedly', err);
     });
+}
+
+/** The panel, but ONLY if it is still this venue's panel. */
+function floorPlanPanelFor(slug: string): HTMLElement | null {
+  const found = document.getElementById(FLOOR_PLAN_PANEL_ID);
+  return found && found.dataset.venueSlug === slug ? found : null;
+}
+
+/**
+ * Turns a venue into one of the four honest outcomes, throwing for none of
+ * them. The space id is resolved through `resolveVenueSpaceId` and never taken
+ * from `getActiveSpace().id`, which hands out browser-minted `space-${slug}`
+ * values no backend has heard of.
+ */
+function readStoredFloorPlan(space: Pick<SpaceItem, 'slug' | 'name'>): Promise<StoredPlanRead> {
+  return resolveVenueSpaceId(space.slug, space.name).then((resolution) => {
+    if (resolution.kind !== 'resolved') return { kind: 'unresolved' as const };
+    return fetchVenueFloorPlan(resolution.spaceId).then(
+      (loaded): StoredPlanRead => ({ kind: 'loaded', plan: loaded.plan, updatedAt: loaded.updatedAt }),
+      (err: unknown): StoredPlanRead =>
+        err instanceof FloorPlanUnreadableError
+          ? { kind: 'unreadable', detail: err.detail }
+          : { kind: 'unreachable' },
+    );
+  });
+}
+
+/**
+ * Writes the decision to the DOM — and re-checks the venue before it does.
+ *
+ * Node existence is not the guard that matters. Every re-render creates a fresh
+ * panel with the same id, so `getElementById` alone would happily let venue A's
+ * in-flight answer land in venue B's panel after a space switch, labelled as
+ * B's stored layout and linking to A's editor. Matching the slug stamped on the
+ * node makes that race a no-op whichever request wins.
+ */
+function applyStoredPlanRead(read: StoredPlanRead, slug: string): void {
+  const target = floorPlanPanelFor(slug);
+  if (!target) return;
+  const action = storedPlanPanelAction(read, slug);
+  if (action.kind === 'replace') {
+    target.innerHTML = action.html;
+    return;
+  }
+  if (action.kind === 'notice' && !target.querySelector('[data-floor-plan-unreadable]')) {
+    target.insertAdjacentHTML('afterbegin', action.html);
+  }
 }
 
 export function attachOperatorEvents(): void {

@@ -232,8 +232,47 @@ A successful read of an EMPTY plan still replaces the preview. Once this browser
 can see the venue's real record, showing demo furniture in its place would be
 strictly less true than showing an empty room and saying no layout is saved yet.
 
+The read is cached per venue slug for the page load, and every DOM write
+re-checks the slug stamped on the panel. Both are consequences of
+`attachOperatorEvents` being re-invoked from a dozen places in the console:
+without the cache, adding a table fires two authenticated requests and flickers
+the panel stored → demo → stored; without the slug check, switching venue while
+a read is in flight lets one venue's layout land on another venue's page, under
+a label saying it is stored and real.
+
 The public venue portal is deliberately NOT part of this task; see the two
 decisions under *Open Questions*.
+
+### Task 8: Adversarial review of tasks 6 and 7
+
+**Id:** task-8
+**Repository:** sneat-co/gametable
+**Verifies:** table-space-management/floor-plan-editor#ac:the-editor-offers-no-gesture-it-cannot-perform
+**Depends-On:** 6, 7
+**Status:** complete
+
+`mount.ts` is untestable here by construction — the repo runs vitest in the node
+environment with no jsdom, deliberately, and this plan's *Approach* explains
+why. So the DOM layer is reviewed by reading rather than by running, and that
+review is a task rather than an afterthought.
+
+It earned its place. Beyond the two cross-venue and gate-timing defects found
+during implementation, it turned up: the availability gate being checked at
+pointerdown but not at commit, so a Save that failed mid-drag left the release
+writing into a plan the editor had just declared unwritable; no handle method
+cancelling a live drag, so `setPlan` could take a stale gesture's coordinates
+into a freshly loaded plan; no `lostpointercapture` handler, which would have
+disabled dragging for the rest of a session with no visible cause; a sticky
+click-suppression flag that could swallow a keyboard-activated Save; arrow keys
+consuming Alt+Left and Cmd+Left, i.e. Back; a reshape that skipped the clamp
+rotation had just gained; and a "keyboard reaches the same lattice as a drag"
+claim in three artifacts that was false — the nudge was relative where the drag
+snapped absolutely — guarded by a test that asserted 300 + 30 is a multiple of
+10 and would have passed with the parity permanently broken.
+
+The last one is the reason this is written down. A wrong test is worse than no
+test: it converts an unverified claim into a verified-looking one, and three
+spec artifacts had already been written on the strength of it.
 
 ## Open Questions
 

@@ -13,7 +13,7 @@
 // a state machine that saw sixty moves a second would produce sixty renders and
 // sixty `onChange` callbacks for one operator gesture.
 
-import { DEFAULT_MOVE_STEP, snapRotation } from './geometry.ts';
+import { DEFAULT_MOVE_STEP, snapRotation, snapToGrid } from './geometry.ts';
 import {
   emptyPlan,
   type Plan,
@@ -173,7 +173,12 @@ function mutateSelected(state: EditorState, update: (item: PlanItem) => PlanItem
   if (!state.selectedItemId) return withMessage(state, 'error', 'Select an item first.');
   const result = updateItem(state.plan, state.selectedItemId, update);
   if (!result.ok) return withMessage(state, 'error', result.reason);
-  return { ...state, plan: result.value, dirty: true, message: note ?? null };
+  // `updateItem` hands back the same plan when the update changed nothing, and
+  // a plan that did not change is not unsaved work. Marking it dirty anyway
+  // would put "Unsaved changes" and an enabled Save on a table an operator
+  // pushed against a wall and could not move further.
+  const dirty = state.dirty || result.value !== state.plan;
+  return { ...state, plan: result.value, dirty, message: note ?? null };
 }
 
 /**
@@ -217,7 +222,32 @@ export function nudgeSelected(state: EditorState, dx: number, dy: number, step =
   const item = selectedItem(state);
   if (!item) return withMessage(state, 'error', 'Select an item first.');
   if (dx === 0 && dy === 0) return state;
-  return setSelectedPosition(state, { x: item.x + dx * step, y: item.y + dy * step });
+
+  // The nudge is SNAPPED, not merely added, and that is what makes the parity
+  // claim true rather than nearly true. A drag snaps the absolute position, so
+  // it always lands on a multiple of the step; a relative nudge would preserve
+  // whatever offset the item started with. Those are two different lattices,
+  // and items routinely start off-lattice: a placement cell on the default 8x6
+  // grid over an 800-unit floor puts a table at y = 66.67, and an item clamped
+  // against a wall sits wherever its own outline stops it. Snapping here means
+  // the first press lands on the lattice and every press after it stays there —
+  // the same positions a drag can reach, which is the whole point.
+  const moved = setSelectedPosition(state, {
+    x: snapToGrid(item.x + dx * step, step),
+    y: snapToGrid(item.y + dy * step, step),
+  });
+
+  // Arrow keys change nothing an assistive technology can see: the item's
+  // accessible name is its label and seat count, and no position appears in it.
+  // Without a message a screen-reader user pressing an arrow gets silence, and
+  // cannot tell a move from a table already against the wall. The view already
+  // renders `message` in an `aria-live` region.
+  const after = selectedItem(moved);
+  if (!after) return moved;
+  return {
+    ...moved,
+    message: { kind: 'info', text: `${after.label} at ${Math.round(after.x)}, ${Math.round(after.y)}.` },
+  };
 }
 
 export function renameSelected(state: EditorState, label: string): EditorState {
@@ -228,12 +258,23 @@ export function setSelectedStatus(state: EditorState, status: string): EditorSta
   return mutateSelected(state, (item) => ({ ...item, status }));
 }
 
+/**
+ * Both reshape paths re-apply the position for the same reason
+ * `setSelectedRotation` does: a bigger outline covers more floor. Typing a
+ * width of 400 into a table standing against the right wall would otherwise
+ * push half of it through — a state no drag, nudge or cell click could produce,
+ * reached by the one route that did not re-clamp.
+ */
 export function setSelectedPreset(state: EditorState, preset: PresetId, params: PresetParams = {}): EditorState {
-  return mutateSelected(state, (item) => setItemShape(item, shapeFromPreset(preset, params)));
+  return mutateSelected(state, (item) =>
+    setItemPosition(setItemShape(item, shapeFromPreset(preset, params)), { x: item.x, y: item.y }, state.plan),
+  );
 }
 
 export function setSelectedShape(state: EditorState, shape: ShapeSpec): EditorState {
-  return mutateSelected(state, (item) => setItemShape(item, shape));
+  return mutateSelected(state, (item) =>
+    setItemPosition(setItemShape(item, shape), { x: item.x, y: item.y }, state.plan),
+  );
 }
 
 export function setSelectedSeatCount(state: EditorState, count: number): EditorState {

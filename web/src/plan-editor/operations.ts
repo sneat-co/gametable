@@ -180,9 +180,14 @@ export function setItemShape(item: PlanItem, shape: ShapeSpec, options: SeatLayo
  * position, so an existing layout is shown as it was saved.
  */
 export function setItemPosition(item: PlanItem, position: Point, plan?: Plan): PlanItem {
-  if (!plan) return { ...item, x: position.x, y: position.y };
-  const clamped = clampItemOrigin(position, itemOutlineBounds(item), plan.width, plan.height);
-  return { ...item, x: clamped.x, y: clamped.y };
+  const next = plan ? clampItemOrigin(position, itemOutlineBounds(item), plan.width, plan.height) : position;
+  // The SAME object back when nothing moved, so callers can tell a move from a
+  // non-move by identity. It matters because a table pinned against a wall
+  // answers every further nudge with its current position: without this, held
+  // arrow keys would mark a plan dirty and fire a change notification per
+  // repeat for a table that has not moved a unit.
+  if (next.x === item.x && next.y === item.y) return item;
+  return { ...item, x: next.x, y: next.y };
 }
 
 /** The item's turned outline, as offsets from its origin. */
@@ -308,7 +313,13 @@ export function replaceItem(plan: Plan, item: PlanItem): OpResult<Plan> {
 export function updateItem(plan: Plan, id: string, update: (item: PlanItem) => PlanItem): OpResult<Plan> {
   const existing = plan.items.find((i) => i.id === id);
   if (!existing) return fail(`no item "${id}" on this plan`);
-  return replaceItem(plan, update(existing));
+  const updated = update(existing);
+  // An update that returned its own argument changed nothing, so the plan is
+  // handed back unchanged rather than as a new object that merely looks new.
+  // Everything downstream compares plans by identity to decide whether there is
+  // anything to save.
+  if (updated === existing) return ok(plan);
+  return replaceItem(plan, updated);
 }
 
 export function removeItem(plan: Plan, id: string): OpResult<Plan> {

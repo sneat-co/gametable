@@ -245,6 +245,15 @@ describe('the grid cell reference', () => {
       expect(parsePlanCellRef(bad), String(bad)).toBeNull();
     }
   });
+
+  it('refuses the values `Number` would have been happy to accept', () => {
+    // `Number('')` is 0, so a bare comma would have parsed as cell (0, 0);
+    // `Number('0x2')` is 2, so "0x2,0" would have parsed as cell (2, 0).
+    // Either one moves a table to somewhere nobody clicked.
+    for (const bad of [',', '0,', ',0', '0x2,0', '1e1,0', ' 1,2', '1,2 ', '+1,2', '1, 2', 'Infinity,0']) {
+      expect(parsePlanCellRef(bad), JSON.stringify(bad)).toBeNull();
+    }
+  });
 });
 
 describe('itemTransform', () => {

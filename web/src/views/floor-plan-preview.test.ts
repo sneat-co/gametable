@@ -3,10 +3,12 @@ import {
   DEMO_DATA_LABEL,
   STORED_PLAN_EMPTY_MESSAGE,
   STORED_PLAN_LABEL,
+  formatSavedAt,
   planFromLocalTables,
   renderLocalFloorPlanPreviewHtml,
   renderStoredFloorPlanHtml,
   renderUnreadablePlanNoticeHtml,
+  storedPlanPanelAction,
 } from './floor-plan-preview.ts';
 import { createItemFromPreset, emptyPlan, type Plan } from '../plan-editor/index.ts';
 import type { Table } from '../data.ts';
@@ -137,7 +139,7 @@ describe('renderStoredFloorPlanHtml', () => {
 
   it('names when it was last saved, when the record says', () => {
     expect(renderStoredFloorPlanHtml(storedPlan(), 'x', { updatedAt: '2026-09-01T10:00:00Z' })).toContain(
-      'last saved 2026-09-01T10:00:00Z',
+      `last saved ${formatSavedAt('2026-09-01T10:00:00Z')}`,
     );
     expect(renderStoredFloorPlanHtml(storedPlan(), 'x', { updatedAt: '' })).not.toContain('last saved');
   });
@@ -153,6 +155,57 @@ describe('renderStoredFloorPlanHtml', () => {
     expect(renderStoredFloorPlanHtml(storedPlan(), 'the-gathering')).toContain(
       'href="/manage/venue/the-gathering/floor-plan"',
     );
+  });
+});
+
+describe('formatSavedAt', () => {
+  it('turns a record timestamp into something an operator reads', () => {
+    const shown = formatSavedAt('2026-09-01T10:00:00Z');
+    expect(shown).not.toBe('2026-09-01T10:00:00Z');
+    expect(shown).toMatch(/2026/);
+  });
+
+  it('hands back an unparseable value untouched rather than inventing a date', () => {
+    expect(formatSavedAt('not a timestamp')).toBe('not a timestamp');
+    expect(formatSavedAt('')).toBe('');
+  });
+});
+
+describe('storedPlanPanelAction — the honesty rules, without a DOM', () => {
+  const plan = (): Plan => ({
+    ...emptyPlan(1200, 800),
+    items: [createItemFromPreset('tbl-1', 'square', { x: 200, y: 200 })],
+  });
+
+  it('replaces the demo preview when the venue’s own record was read', () => {
+    const action = storedPlanPanelAction({ kind: 'loaded', plan: plan(), updatedAt: '' }, 'the-gathering');
+    expect(action.kind).toBe('replace');
+    expect(action.kind === 'replace' && action.html).toContain(STORED_PLAN_LABEL);
+  });
+
+  it('replaces it for an EMPTY stored plan too', () => {
+    // Once this browser can see the real record, demo furniture in its place
+    // would be less true than an empty room and a sentence.
+    const action = storedPlanPanelAction(
+      { kind: 'loaded', plan: emptyPlan(1200, 800), updatedAt: '' },
+      'the-gathering',
+    );
+    expect(action.kind).toBe('replace');
+    expect(action.kind === 'replace' && action.html).toContain(STORED_PLAN_EMPTY_MESSAGE);
+  });
+
+  it('keeps the labelled demo preview when nothing was learned about the layout', () => {
+    // "Not registered in this browser" and "could not check which venues you
+    // manage" are facts about the session. A transport failure is a missing
+    // route, a CORS rejection or a dead network, indistinguishable from here.
+    expect(storedPlanPanelAction({ kind: 'unresolved' }, 'x')).toEqual({ kind: 'keep' });
+    expect(storedPlanPanelAction({ kind: 'unreachable' }, 'x')).toEqual({ kind: 'keep' });
+  });
+
+  it('speaks up for the one failure the browser genuinely knows about', () => {
+    const action = storedPlanPanelAction({ kind: 'unreadable', detail: 'unknown outline kind' }, 'x');
+    expect(action.kind).toBe('notice');
+    expect(action.kind === 'notice' && action.html).toContain('cannot read');
   });
 });
 

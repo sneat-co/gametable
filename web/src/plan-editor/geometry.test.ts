@@ -384,6 +384,17 @@ describe('gridCellCenter', () => {
     expect(gridCellCenter(400, 200, 4, 2, 1.5, 0)).toBeNull();
     expect(gridCellCenter(400, 200, 0, 2, 0, 0)).toBeNull();
   });
+
+  it('refuses a grid that is not made of numbers', () => {
+    // `NaN <= 0` is false, so a bare range check lets NaN through, and every
+    // downstream comparison is false for NaN too — it would be stored as a
+    // position. The grid size comes from caller-supplied view options.
+    expect(gridCellCenter(400, 200, NaN, 2, 0, 0)).toBeNull();
+    expect(gridCellCenter(400, 200, 4, NaN, 0, 0)).toBeNull();
+    expect(gridCellCenter(NaN, 200, 4, 2, 0, 0)).toBeNull();
+    expect(gridCellCenter(400, Infinity, 4, 2, 0, 0)).toBeNull();
+    expect(gridCellCenter(400, 200, 2.5, 2, 0, 0)).toBeNull();
+  });
 });
 
 describe('rotatedShapeBounds', () => {
@@ -429,6 +440,21 @@ describe('clampItemOrigin', () => {
 
   it('centres an outline that cannot fit at all', () => {
     expect(clampItemOrigin({ x: -900, y: 900 }, square120, 100, 100)).toEqual({ x: 50, y: 50 });
+  });
+
+  it('never passes a non-number through to a stored position', () => {
+    // Every branch of a naive clamp returns NaN for a NaN input: Math.min and
+    // Math.max propagate it, and so does the `lo > hi` oversized-item test.
+    // This is the last thing between a bad number and the record.
+    for (const value of [NaN, Infinity, -Infinity]) {
+      const clamped = clampItemOrigin({ x: value, y: value }, square120, 1000, 600);
+      expect(Number.isFinite(clamped.x), String(value)).toBe(true);
+      expect(Number.isFinite(clamped.y), String(value)).toBe(true);
+    }
+    const badBounds = { minX: NaN, minY: 0, maxX: NaN, maxY: 0 };
+    const out = clampItemOrigin({ x: 400, y: 300 }, badBounds, 1000, 600);
+    expect(Number.isFinite(out.x)).toBe(true);
+    expect(Number.isFinite(out.y)).toBe(true);
   });
 
   it('uses the turned outline, so a 45-degree table stops further out', () => {

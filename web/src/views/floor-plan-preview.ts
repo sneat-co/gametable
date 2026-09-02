@@ -134,7 +134,7 @@ export function renderStoredFloorPlanHtml(plan: Plan, venueSlug: string, meta: S
     title: `Saved layout of ${count} ${count === 1 ? 'table' : 'tables'}`,
   });
   const empty = count === 0 ? `<p class="floor-plan-preview-empty">${STORED_PLAN_EMPTY_MESSAGE}</p>` : '';
-  const saved = meta.updatedAt ? ` (last saved ${escapeText(meta.updatedAt)})` : '';
+  const saved = meta.updatedAt ? ` (last saved ${escapeText(formatSavedAt(meta.updatedAt))})` : '';
 
   return `
     <section class="floor-plan-preview is-stored">
@@ -160,6 +160,71 @@ export function renderUnreadablePlanNoticeHtml(detail: string): string {
     'This venue has a saved floor plan that this build cannot read, so the picture below is ' +
     `this browser’s table list instead. (${escapeText(detail)})</p>`
   );
+}
+
+/**
+ * The record's `updatedAt` as something an operator reads rather than parses.
+ *
+ * Falls back to the raw value when it is not a timestamp this runtime
+ * understands: showing the record's own string is honest, and inventing a date
+ * for an unparseable one is not. Still escaped by the caller either way.
+ */
+export function formatSavedAt(updatedAt: string): string {
+  const at = new Date(updatedAt);
+  if (Number.isNaN(at.getTime())) return updatedAt;
+  return at.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/** What a stored-plan read produced, without any DOM in the picture. */
+export type StoredPlanRead =
+  | { kind: 'unresolved' }
+  | { kind: 'loaded'; plan: Plan; updatedAt: string }
+  | { kind: 'unreadable'; detail: string }
+  | { kind: 'unreachable' };
+
+/** What the dashboard panel should do about it. */
+export type StoredPlanPanelAction =
+  | { kind: 'keep' }
+  | { kind: 'replace'; html: string }
+  | { kind: 'notice'; html: string };
+
+/**
+ * The honesty rules for the dashboard's floor plan panel, as a pure function.
+ *
+ * Pulled out of the DOM handler so the rules themselves can be asserted in the
+ * node test environment this repo runs — the handler around it then has nothing
+ * left in it but "find the node, write the string", which is the part no test
+ * here could cover anyway.
+ *
+ *  * `unresolved` keeps the panel. "This venue is not registered in this
+ *    browser" and "I could not check which venues you manage" are facts about
+ *    the SESSION, not about the venue's layout.
+ *  * `unreachable` keeps it too. A missing route, a CORS rejection and a dead
+ *    network reach a browser as the same opaque failure, so there is nothing
+ *    here that could be said without inventing it.
+ *  * `unreadable` is the one failure the browser genuinely knows something
+ *    about: the backend answered, there IS a record, and this build will not
+ *    guess at it. That earns a notice above the picture saying so.
+ *  * `loaded` replaces — including an EMPTY plan. Once this browser can see the
+ *    venue's real record, leaving demo furniture in its place would be strictly
+ *    less true than an empty room and a sentence.
+ */
+export function storedPlanPanelAction(read: StoredPlanRead, venueSlug: string): StoredPlanPanelAction {
+  switch (read.kind) {
+    case 'loaded':
+      return { kind: 'replace', html: renderStoredFloorPlanHtml(read.plan, venueSlug, { updatedAt: read.updatedAt }) };
+    case 'unreadable':
+      return { kind: 'notice', html: renderUnreadablePlanNoticeHtml(read.detail) };
+    case 'unresolved':
+    case 'unreachable':
+      return { kind: 'keep' };
+  }
 }
 
 function previewHeadHtml(venueSlug: string): string {

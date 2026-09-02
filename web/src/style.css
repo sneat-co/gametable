@@ -3862,7 +3862,12 @@ ion-card-content {
 
 /* The class the mount element carries for the length of a gesture. It is on
    the mount rather than on the editor section because the section is replaced
-   on every render and the mount is not. */
+   on every render and the mount is not.
+
+   The mount itself is in the list because under pointer capture the cursor is
+   still taken from whatever the pointer is physically over — so once a drag
+   leaves the SVG, only a rule on an ancestor keeps the grabbing cursor. */
+.is-dragging,
 .is-dragging .plan-item[tabindex],
 .is-dragging .plan-svg {
   cursor: grabbing;
@@ -4017,11 +4022,15 @@ ion-card-content {
   color: var(--text-muted);
 }
 
+/* The item list is the ≥44px, full-width route to selecting any item on the
+   plan — the one that does not depend on how big a table happens to be drawn.
+   Scoped to the item-name button: `.plan-editor-list button` would also catch
+   a per-row action button and stretch it. */
 .plan-editor-list li {
   display: flex;
 }
 
-.plan-editor-list button {
+.plan-editor-list button[data-plan-action='select-item'] {
   flex: 1 1 auto;
   text-align: left;
 }

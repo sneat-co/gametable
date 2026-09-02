@@ -102,13 +102,18 @@ export function planCellRef(col: number, row: number): string {
   return `${col},${row}`;
 }
 
+/**
+ * Matched before `Number` is allowed anywhere near the value, because `Number`
+ * is far more generous than this format is: `Number('')` is 0, so `","` would
+ * parse as cell (0, 0), and `Number('0x2')` is 2, so `"0x2,0"` would parse as
+ * cell (2, 0). Both would move a table somewhere nobody clicked.
+ */
+const PLAN_CELL_REF = /^\d+,\d+$/;
+
 export function parsePlanCellRef(value: string | null | undefined): { col: number; row: number } | null {
-  if (!value) return null;
-  const parts = value.split(',');
-  if (parts.length !== 2) return null;
-  const col = Number(parts[0]);
-  const row = Number(parts[1]);
-  if (!Number.isInteger(col) || !Number.isInteger(row) || col < 0 || row < 0) return null;
+  if (!value || !PLAN_CELL_REF.test(value)) return null;
+  const [col, row] = value.split(',').map(Number);
+  if (!Number.isSafeInteger(col) || !Number.isSafeInteger(row)) return null;
   return { col, row };
 }
 

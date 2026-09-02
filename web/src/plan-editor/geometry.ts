@@ -460,7 +460,15 @@ export function placementGrid(width: number, height: number, cols: number, rows:
   return cells;
 }
 
-/** The cell a `col,row` reference names, or null when it is off the grid. */
+/**
+ * The cell a `col,row` reference names, or null when it is off the grid.
+ *
+ * Every input is checked, including the ones that come from the host's own
+ * options rather than from a parsed attribute. `NaN <= 0` is FALSE, so a
+ * `gridCols` of NaN would sail past a bare range check, return `{x: NaN, y:
+ * NaN}`, and — because `lo > hi` is also false for NaN — be stored as an item
+ * position. A refusal is the only safe answer to a number that is not one.
+ */
 export function gridCellCenter(
   width: number,
   height: number,
@@ -469,13 +477,21 @@ export function gridCellCenter(
   col: number,
   row: number,
 ): Point | null {
-  if (cols <= 0 || rows <= 0) return null;
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return null;
+  if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols <= 0 || rows <= 0) return null;
   if (!Number.isInteger(col) || !Number.isInteger(row)) return null;
   if (col < 0 || row < 0 || col >= cols || row >= rows) return null;
   return { x: (width / cols) * (col + 0.5), y: (height / rows) * (row + 0.5) };
 }
 
-/** Clamps a point into the floor extent so an item cannot be placed off-plan. */
+/**
+ * Clamps a point into the floor extent.
+ *
+ * Part of this module's public geometry surface, kept for hosts that lay out
+ * something with no outline to speak of. GameTable itself no longer calls it:
+ * `setItemPosition` clamps the item's rotated outline instead, because clamping
+ * an ORIGIN into the floor still leaves half a table through the wall.
+ */
 export function clampToPlan(p: Point, width: number, height: number): Point {
   return {
     x: Math.min(Math.max(p.x, 0), width),
@@ -518,7 +534,15 @@ export function clampItemOrigin(position: Point, bounds: Bounds, width: number, 
   };
 }
 
+/**
+ * `Math.min`/`Math.max` propagate NaN silently, and so does the `lo > hi`
+ * comparison that handles an oversized outline — every branch of a naive clamp
+ * returns NaN for a NaN input. A clamp is the last thing between a bad number
+ * and a stored position, so it refuses to pass one through.
+ */
 function clampAxis(value: number, lo: number, hi: number): number {
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return Number.isFinite(value) ? value : 0;
+  if (!Number.isFinite(value)) return lo > hi ? (lo + hi) / 2 : lo;
   if (lo > hi) return (lo + hi) / 2;
   return Math.min(Math.max(value, lo), hi);
 }
