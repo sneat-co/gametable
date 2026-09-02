@@ -295,6 +295,13 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
     const toPlan = planPointMapper(el);
     if (!group || !item || !toPlan) return;
 
+    // A non-invertible screen matrix — an SVG with no laid-out size — inverts
+    // to all-NaN rather than throwing, and NaN propagates silently all the way
+    // into a saved position. Check the first conversion and decline the drag if
+    // it is not a real point.
+    const planStart = toPlan(event.clientX, event.clientY);
+    if (!Number.isFinite(planStart.x) || !Number.isFinite(planStart.y)) return;
+
     try {
       el.setPointerCapture(event.pointerId);
     } catch {
@@ -312,7 +319,7 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
       bounds: rotatedShapeBounds(item.shape, item.rotationDeg),
       itemStart: { x: item.x, y: item.y },
       clientStart: { x: event.clientX, y: event.clientY },
-      planStart: toPlan(event.clientX, event.clientY),
+      planStart,
       toPlan,
       moved: false,
       lastPosition: null,
@@ -330,6 +337,15 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
    */
   const onPointerMove = (event: PointerEvent): void => {
     if (!drag || event.pointerId !== drag.pointerId) return;
+    // The host can revoke `ready` mid-gesture — a save that came back 409, a
+    // reload that found an unreadable record. That already re-rendered, so the
+    // group being moved is detached and the operator is looking at a plan they
+    // may no longer edit. Abandon the gesture rather than let it reach the
+    // state machine on pointerup.
+    if (!interactive()) {
+      endDrag();
+      return;
+    }
     if (!drag.moved) {
       if (!hasPassedDragThreshold(event.clientX - drag.clientStart.x, event.clientY - drag.clientStart.y)) return;
       drag.moved = true;
@@ -342,6 +358,10 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
       pointerNow: drag.toPlan(event.clientX, event.clientY),
     });
     const next = clampItemOrigin(candidate, drag.bounds, state.plan.width, state.plan.height);
+    // Belt and braces against the same NaN path: the matrix was finite at
+    // pointerdown, but a resize mid-gesture could make it singular, and the
+    // last finite position is a better thing to commit than a NaN one.
+    if (!Number.isFinite(next.x) || !Number.isFinite(next.y)) return;
     drag.lastPosition = next;
     // The same function the renderer uses, so the committed re-render below
     // produces a byte-identical transform and the table does not jump.
@@ -353,6 +373,9 @@ export function mountPlanEditor(el: HTMLElement, options: MountPlanEditorOptions
     const session = endDrag();
     if (!session?.moved || !session.lastPosition) return;
     suppressNextClick = true;
+    // Re-checked here as well as in `onPointerMove`, because a release with no
+    // move in between never passes through that handler.
+    if (!interactive()) return;
     // `setSelectedPosition` moves whatever is selected, so this checks that it
     // is still the thing that was dragged. Nothing in the current code can move
     // the selection mid-gesture, but the failure it would cause is a table

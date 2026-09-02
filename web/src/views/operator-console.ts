@@ -578,7 +578,7 @@ export function renderOperatorConsoleView(venueSlugOrSpaceId?: string, tabId?: s
                waits on a network call, and never claims to be the venue's real
                layout before it is. The editor behind the button is the only
                thing that writes a layout to the backend record. -->
-          <div id="${FLOOR_PLAN_PANEL_ID}">
+          <div id="${FLOOR_PLAN_PANEL_ID}" data-venue-slug="${activeSpace.slug}">
             ${renderLocalFloorPlanPreviewHtml(tables, activeSpace.slug)}
           </div>
 
@@ -1264,24 +1264,35 @@ function venueForBilling(): { slug: string; plan?: string; subscription?: VenueS
  *    and this build will not guess at it.
  */
 export function refreshStoredFloorPlan(space: Pick<SpaceItem, 'slug' | 'name'>): Promise<void> {
-  const panel = document.getElementById(FLOOR_PLAN_PANEL_ID);
-  if (!panel) return Promise.resolve();
+  /**
+   * The panel, but ONLY if it is still this venue's panel.
+   *
+   * `attachOperatorEvents` runs again on every space switch, tab switch and
+   * login, and each run starts another of these. Switching venue while a read
+   * is in flight would otherwise let the slower answer land in the newer
+   * venue's panel — one venue's furniture drawn on another venue's page, under
+   * a label that says it is stored and real. Matching the slug on the node
+   * turns that race into a no-op, whichever request wins.
+   */
+  const panelFor = (slug: string): HTMLElement | null => {
+    const found = document.getElementById(FLOOR_PLAN_PANEL_ID);
+    return found && found.dataset.venueSlug === slug ? found : null;
+  };
+
+  if (!panelFor(space.slug)) return Promise.resolve();
 
   return resolveVenueSpaceId(space.slug, space.name)
     .then((resolution) => {
       if (resolution.kind !== 'resolved') return undefined;
       return fetchVenueFloorPlan(resolution.spaceId).then((loaded) => {
-        // Re-read the node: the operator may have switched tab, switched space
-        // or logged out while this was in flight, and every one of those
-        // re-renders `#app-root` from scratch.
-        const target = document.getElementById(FLOOR_PLAN_PANEL_ID);
+        const target = panelFor(space.slug);
         if (!target) return;
         target.innerHTML = renderStoredFloorPlanHtml(loaded.plan, space.slug, { updatedAt: loaded.updatedAt });
       });
     })
     .catch((err: unknown) => {
       if (!(err instanceof FloorPlanUnreadableError)) return;
-      const target = document.getElementById(FLOOR_PLAN_PANEL_ID);
+      const target = panelFor(space.slug);
       if (!target || target.querySelector('[data-floor-plan-unreadable]')) return;
       target.insertAdjacentHTML('afterbegin', renderUnreadablePlanNoticeHtml(err.detail));
     });
