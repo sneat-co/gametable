@@ -1,7 +1,6 @@
 package gametableext
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -15,8 +14,9 @@ import (
 	"github.com/strongo/validation"
 )
 
-// The floor plan routes are VERIFIED requests, unlike the four venue-bot
-// routes above them in this package.
+// The floor plan routes are VERIFIED requests. So, since this stream, are the
+// venue bot routes next door in telegram_bot_routes.go — they were not, and
+// this comment used to say so.
 //
 // Two things ride on going through apicore.VerifyRequest*:
 //  1. authentication. dal4spaceus authorizes a NON-EMPTY userID against the
@@ -67,7 +67,7 @@ func handleGetVenueFloorPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	spaceID, err := extractSpaceIDFromPath(r.URL.Path)
 	if err != nil {
-		writeFloorPlanError(w, r, http.StatusBadRequest, "bad_request", err.Error())
+		writeRouteError(w, r, http.StatusBadRequest, "bad_request", err.Error())
 		return
 	}
 	plan, err := facade4gametable.GetVenueFloorPlan(ctx, spaceID)
@@ -86,7 +86,7 @@ func handlePutVenueFloorPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	spaceID, err := extractSpaceIDFromPath(r.URL.Path)
 	if err != nil {
-		writeFloorPlanError(w, r, http.StatusBadRequest, "bad_request", err.Error())
+		writeRouteError(w, r, http.StatusBadRequest, "bad_request", err.Error())
 		return
 	}
 	saved, err := facade4gametable.SaveVenueFloorPlan(ctx, spaceID, request)
@@ -103,15 +103,15 @@ func handlePutVenueFloorPlan(w http.ResponseWriter, r *http.Request) {
 func returnFloorPlanError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case facade4gametable.IsFloorPlanConflict(err):
-		writeFloorPlanError(w, r, http.StatusConflict, "floor_plan_conflict", err.Error())
+		writeRouteError(w, r, http.StatusConflict, "floor_plan_conflict", err.Error())
 	case errors.Is(err, facade.ErrUnauthorized):
-		writeFloorPlanError(w, r, http.StatusForbidden, "forbidden", err.Error())
+		writeRouteError(w, r, http.StatusForbidden, "forbidden", err.Error())
 	case dalrecord.IsNotFound(err):
 		// The space itself is not there. That is a fact about the URL, not a
 		// fault in the request body or the caller's membership.
-		writeFloorPlanError(w, r, http.StatusNotFound, "not_found", "no such venue space")
+		writeRouteError(w, r, http.StatusNotFound, "not_found", "no such venue space")
 	case validation.IsBadRequestError(err):
-		writeFloorPlanError(w, r, http.StatusBadRequest, "bad_request", err.Error())
+		writeRouteError(w, r, http.StatusBadRequest, "bad_request", err.Error())
 	default:
 		// A 500 is an unclassified internal fault, and its error text is the
 		// one thing here that has not been shaped for an audience. It can carry
@@ -119,35 +119,7 @@ func returnFloorPlanError(w http.ResponseWriter, r *http.Request, err error) {
 		// so it is logged and not returned. The classified branches above are
 		// deliberate messages and are safe to send.
 		logus.Errorf(r.Context(), "floor plan request failed: %v", err)
-		writeFloorPlanError(w, r, http.StatusInternalServerError, "internal_error",
+		writeRouteError(w, r, http.StatusInternalServerError, "internal_error",
 			"the floor plan request could not be completed")
 	}
-}
-
-// writeFloorPlanError writes the error response itself rather than going
-// through apicore.ReturnStatus.
-//
-// ReturnStatus IGNORES the status code it is given whenever err is non-nil: it
-// hands the error to httpserver.HandleError, which derives its own status and
-// only ever produces 400, 401 or 500. There is no route through it to a 409,
-// and the editor's whole reload-on-conflict behaviour hangs off that code.
-//
-// The Origin echoed here was already checked against the extension's known
-// hosts by apicore.VerifyRequest before this handler ran — an unacceptable
-// origin never reaches this line. Echoing it is what lets the browser read the
-// error instead of reporting an opaque CORS failure.
-func writeFloorPlanError(w http.ResponseWriter, r *http.Request, statusCode int, code, message string) {
-	if origin := r.Header.Get("Origin"); origin != "" {
-		if header := w.Header(); header.Get("Access-Control-Allow-Origin") == "" {
-			header.Set("Access-Control-Allow-Origin", origin)
-		}
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(statusCode)
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"error": map[string]string{
-			"code":    code,
-			"message": message,
-		},
-	})
 }

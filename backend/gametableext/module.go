@@ -3,11 +3,8 @@
 package gametableext
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"sync"
 
@@ -15,11 +12,9 @@ import (
 	"github.com/sneat-co/gametable/backend/dal4gametable"
 	"github.com/sneat-co/gametable/backend/facade4gametable"
 	"github.com/sneat-co/gametable/backend/models4gametable"
-	"github.com/sneat-co/sneat-go-core/apicore"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/extension"
 	"github.com/sneat-co/sneat-go-core/facade"
-	"github.com/strongo/logus"
 )
 
 // ExtensionID is the canonical extension ID for GameTable.
@@ -124,13 +119,21 @@ func Extension() extension.Config {
 	)
 }
 
+// registerRoutes wires GameTable's HTTP surface. Every route on it verifies the
+// request and checks the caller's membership of the venue Space it names;
+// nothing here is anonymous.
+//
+// GET /v0/gametable/spaces/:spaceId/summary IS DELETED, not secured. It had no
+// caller anywhere — not in web/, not in the Angular app, not in sneat-bots —
+// and it answered with The Gathering's compiled-in pilot tables, games and
+// happenings for ANY space id, because botapp.FacadeVenueBotService ignores the
+// space id it is given. Securing it would have kept a route whose only possible
+// honest answer for every venue but one is "somebody else's furniture"; the
+// floor plan feature spec already forbids seeding from it for exactly that
+// reason. The bot delivery layer still uses the VenueBotService methods behind
+// it — what is gone is the way to reach them over HTTP.
 func registerRoutes(handle extension.HTTPHandleFunc) {
-	handle(http.MethodPost, "/v0/gametable/spaces/:spaceId/telegram_bot/connect", handleConnectTelegramBot)
-	handle(http.MethodGet, "/v0/gametable/spaces/:spaceId/telegram_bot/status", handleGetTelegramBotStatus)
-	handle(http.MethodPost, "/v0/gametable/spaces/:spaceId/telegram_bot/disconnect", handleDisconnectTelegramBot)
-	handle(http.MethodGet, "/v0/gametable/spaces/:spaceId/summary", handleGetVenueSummary)
-	// Floor plan routes live in floor_plan_routes.go — unlike the four above,
-	// they verify the request (authentication + CORS) before doing anything.
+	registerTelegramBotRoutes(handle)
 	registerFloorPlanRoutes(handle)
 }
 
@@ -146,107 +149,4 @@ func extractSpaceIDFromPath(path string) (coretypes.SpaceID, error) {
 		}
 	}
 	return "", errors.New("spaceId missing in URL path")
-}
-
-func handleConnectTelegramBot(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	spaceID, err := extractSpaceIDFromPath(r.URL.Path)
-	if err != nil {
-		apicore.ReturnStatus(ctx, w, r, http.StatusBadRequest, err)
-		return
-	}
-
-	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<16))
-	if err != nil {
-		apicore.ReturnStatus(ctx, w, r, http.StatusBadRequest, err)
-		return
-	}
-
-	var req models4gametable.TelegramConnectRequest
-	if err := json.Unmarshal(body, &req); err != nil {
-		apicore.ReturnStatus(ctx, w, r, http.StatusBadRequest, fmt.Errorf("invalid json request: %w", err))
-		return
-	}
-
-	if req.BotToken == "" {
-		apicore.ReturnStatus(ctx, w, r, http.StatusBadRequest, errors.New("botToken is required"))
-		return
-	}
-
-	webhookBaseURL := "https://sneat-go-dot-sneat-co.ew.r.appspot.com"
-
-	resp, err := telegramService.ValidateAndConnectBot(ctx, spaceID, req.BotToken, webhookBaseURL)
-	if err != nil {
-		logus.Errorf(ctx, "failed to connect telegram bot for space %s: %v", spaceID, err)
-		apicore.ReturnStatus(ctx, w, r, http.StatusBadRequest, err)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(resp)
-}
-
-func handleGetTelegramBotStatus(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	spaceID, err := extractSpaceIDFromPath(r.URL.Path)
-	if err != nil {
-		apicore.ReturnStatus(ctx, w, r, http.StatusBadRequest, err)
-		return
-	}
-
-	resp, err := telegramService.GetBotStatus(ctx, spaceID)
-	if err != nil {
-		apicore.ReturnStatus(ctx, w, r, http.StatusInternalServerError, err)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(resp)
-}
-
-func handleDisconnectTelegramBot(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	spaceID, err := extractSpaceIDFromPath(r.URL.Path)
-	if err != nil {
-		apicore.ReturnStatus(ctx, w, r, http.StatusBadRequest, err)
-		return
-	}
-
-	if err := telegramService.DisconnectBot(ctx, spaceID); err != nil {
-		apicore.ReturnStatus(ctx, w, r, http.StatusInternalServerError, err)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{
-		"status":  "disconnected",
-		"spaceID": string(spaceID),
-	})
-}
-
-func handleGetVenueSummary(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	spaceID, err := extractSpaceIDFromPath(r.URL.Path)
-	if err != nil {
-		apicore.ReturnStatus(ctx, w, r, http.StatusBadRequest, err)
-		return
-	}
-
-	summary, err := sharedVenueBotSvc.GetVenueSummary(ctx, spaceID)
-	if err != nil || summary == nil {
-		apicore.ReturnStatus(ctx, w, r, http.StatusNotFound, errors.New("venue space not found"))
-		return
-	}
-
-	tables, _ := sharedVenueBotSvc.ListTables(ctx, spaceID)
-	games, _ := sharedVenueBotSvc.ListGames(ctx, spaceID)
-	happenings, _ := sharedVenueBotSvc.ListHappenings(ctx, spaceID)
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"venue":      summary,
-		"tables":     tables,
-		"games":      games,
-		"happenings": happenings,
-	})
 }
