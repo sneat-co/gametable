@@ -1,0 +1,12 @@
+# web/ is the existing public Vite app (npm/package-lock.json, its own
+# node_modules) and is intentionally excluded from this pnpm/Nx workspace —
+# see pnpm-workspace.yaml and .github/workflows/gametable-ci.yml for the
+# same rule stated for the package manager and CI job split.
+#
+# The @nx/vitest plugin (added to enable `nx test` on gametable-app and
+# ext-gametable-runtime) scans the whole repo tree for vite.config.ts /
+# vitest.config.ts files to infer targets, regardless of pnpm workspace
+# membership. Without this line it tries to evaluate web/vite.config.ts,
+# which imports 'vite' from web's own (uninstalled-here) node_modules and
+# fails the entire Nx project graph with "Cannot find package 'vite'".
+web/

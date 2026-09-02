@@ -18,6 +18,12 @@
         "outputPath": "dist/apps/gametable-app",
         "browser": "apps/gametable-app/src/main.ts",
         "tsConfig": "apps/gametable-app/tsconfig.app.json",
+        // Explicit (not just implicit-by-omission): this app is zoneless
+        // (see provideZonelessChangeDetection() in app.config.ts). Without
+        // this, @angular/build:unit-test's generated test bootstrap always
+        // tries `await import('zone.js/testing')`, which fails outright
+        // because zone.js isn't a dependency here at all.
+        "polyfills": [],
         "assets": [
           {
             "glob": "**/*",
@@ -70,6 +76,13 @@
     },
     "lint": {
       "executor": "@nx/eslint:lint"
+    },
+    "test": {
+      "executor": "@angular/build:unit-test",
+      "options": {
+        "watch": false,
+        "runnerConfig": "apps/gametable-app/vitest.config.ts"
+      }
     }
   }
 }

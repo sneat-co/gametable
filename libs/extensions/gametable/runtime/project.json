@@ -10,6 +10,20 @@
   "targets": {
     "lint": {
       "executor": "@nx/eslint:lint"
+    },
+    "test": {
+      // @nx/angular:unit-test derives its Angular compile options from a
+      // sibling "build" target, which this project intentionally has none of
+      // (it's path-mapped straight to src, not packaged — see provide-
+      // gametable.ts's doc comment). Run vitest directly instead, same as
+      // this repo's vitest.config.ts already configures; specs bring their
+      // own `import '@angular/compiler'` for JIT template compilation.
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+      "options": {
+        "cwd": "libs/extensions/gametable/runtime",
+        "command": "vitest run"
+      }
     }
   }
 }
