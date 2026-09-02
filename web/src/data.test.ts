@@ -460,7 +460,13 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     expect(settingsHtml).toContain('The Gathering');
     expect(settingsHtml).toContain('Connect Your Venue Bot');
     expect(settingsHtml).toContain('tab-content-settings');
-    expect(settingsHtml).toContain('https://t.me/TheGatheringVenueBot');
+    // This used to assert `https://t.me/TheGatheringVenueBot` was in the markup
+    // — a link this view drew for EVERY venue out of a hardcoded fallback, and
+    // a test that pinned the fabrication in place. The settings tab now renders
+    // the bot panel in its loading state and says nothing about a bot until the
+    // backend has answered for this venue's real Space id.
+    expect(settingsHtml).not.toContain('TheGatheringVenueBot');
+    expect(settingsHtml).toContain('telegram-bot-panel');
 
     // 2. Render calendar tab for The Gathering
     const calendarHtml = renderOperatorConsoleView('the-gathering', 'calendar');
