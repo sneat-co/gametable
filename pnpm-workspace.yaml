@@ -1,11 +1,12 @@
-# Mirrors sneat-co/togethered's pnpm-workspace.yaml conventions: pin the whole
-# @angular/* family and the whole @sneat/* family to one version each, so a
-# transitive dependency (a future @sneat/* extension import, or @angular/fire
-# if auth/backend wiring is added later) can never resolve a second, mismatched
-# copy of @angular/core or of any @sneat/* package. This workspace does not
-# yet depend on @sneat/* directly — the pins are a defensive default kept in
-# sync with the versions actually installed here (see package.json), ready for
-# when a dependency pulls one in.
+# Mirrors sneat-co/togethered's pnpm-workspace.yaml conventions for the
+# @angular/* family: pin it to one version each so a transitive dependency
+# (e.g. @angular/fire if auth/backend wiring is added later) can never resolve
+# a second, mismatched copy of @angular/core. This workspace does not (yet)
+# depend on any @sneat/* package directly, so — per the fleet-wide rule that
+# overrides exist only to fix a real, present dependency problem, never as a
+# defensive placeholder for a hypothetical future one — there is no @sneat/*
+# override block here. Add one only if/when a real @sneat/* version conflict
+# actually appears after a dependency is introduced.
 overrides:
   '@angular/cdk': 22.1.3
   '@angular/router': 22.1.3
@@ -16,34 +17,6 @@ overrides:
   '@angular/core': 22.1.3
   '@angular/common': 22.1.3
   '@angular/animations': 22.1.3
-  '@sneat/api-firebase-auth': 0.27.6
-  '@sneat/api-public': 0.27.6
-  '@sneat/api': 0.27.6
-  '@sneat/app-auth': 0.27.6
-  '@sneat/app-ionic': 0.27.6
-  '@sneat/app-public': 0.27.6
-  '@sneat/app': 0.27.6
-  '@sneat/auth-core': 0.27.6
-  '@sneat/auth-models': 0.27.6
-  '@sneat/auth-ui': 0.27.6
-  '@sneat/components': 0.27.6
-  '@sneat/core-public': 0.27.6
-  '@sneat/core': 0.27.6
-  '@sneat/data': 0.27.6
-  '@sneat/datagrid': 0.27.6
-  '@sneat/dto': 0.27.6
-  '@sneat/extension-calendarius-contract': 0.26.4
-  '@sneat/extension-calendarius-internal': 0.26.4
-  '@sneat/extension-calendarius-shared': 0.26.4
-  '@sneat/grid': 0.27.6
-  '@sneat/logging': 0.27.6
-  '@sneat/space-components': 0.27.6
-  '@sneat/space-models': 0.27.6
-  '@sneat/space-nav-ionic': 0.27.6
-  '@sneat/space-nav-router': 0.27.6
-  '@sneat/space-services': 0.27.6
-  '@sneat/ui': 0.27.6
-  '@sneat/wizard': 0.27.6
   '@angular/compiler': 22.1.3
 # Bound workspace-member discovery to the real source packages (root + libs).
 # Without this, pnpm globs every package.json — including dist/ build copies —
