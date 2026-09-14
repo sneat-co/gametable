@@ -441,7 +441,7 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
 
   it('should support Google Analytics GA4 measurement ID and tracking helpers', async () => {
     const { GA_MEASUREMENT_ID, initGoogleAnalytics, trackPageView, trackEvent } = await import('./analytics.ts');
-    expect(GA_MEASUREMENT_ID).toBe('G-RTDZXGH29W');
+    expect(GA_MEASUREMENT_ID).toBe('G-9J8QVB3R87');
     expect(typeof initGoogleAnalytics).toBe('function');
     expect(typeof trackPageView).toBe('function');
     expect(typeof trackEvent).toBe('function');
