@@ -22,10 +22,12 @@ github.com/sneat-co/bookius/backend v0.8.0 h1:gCsb4qJRVJlV0jGusjXBElrz19ODA5gKcz
 github.com/sneat-co/bookius/backend v0.8.0/go.mod h1:BKIOYfhMgyXCPqBXX0nznMtOTrAS0NsaKlhnafzA8AM=
 github.com/sneat-co/bookius/backend v0.8.1 h1:SQiePIef34eOJ6tO8m104Ge4FMciI8wWWHCKMOREXjA=
 github.com/sneat-co/bookius/backend v0.8.1/go.mod h1:BKIOYfhMgyXCPqBXX0nznMtOTrAS0NsaKlhnafzA8AM=
+github.com/sneat-co/bookius/backend v0.8.3/go.mod h1:p+NeOZeJVhiBnb6KcaDoliIjz6aemLmzWoBr/uIuL6M=
 github.com/sneat-co/calendarius/backend v0.6.2 h1:MrdIDmWnkywGJYkACtuGA4AqRJPNU2XH97C22plnEyw=
 github.com/sneat-co/calendarius/backend v0.6.2/go.mod h1:nvuYFB+HHh7qy6kXM2U0aPk5cd0KWvn0fk/cj4oq+yY=
 github.com/sneat-co/sneat-core-modules v0.65.13 h1:vWRVd2pDQoyq3G2jpFCYLl+OMQlF84OacuXNLaMijPI=
 github.com/sneat-co/sneat-core-modules v0.65.13/go.mod h1:1Av8i15j4Cn+QR6d+1t911BQBaXrOgaHyVKoJ3yEKrM=
+github.com/sneat-co/sneat-core-modules v0.75.7/go.mod h1:eXceHUjPDuuuyUG2muQHpGhckGDDOyvUjgTxkXZnR5o=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.4.1 h1:pyzKacfAWIYsnmIT/jRu3v7ebSzzohfaqYFA0i/9C4M=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.4.1/go.mod h1:hhRmH/myvpynoK/eQCHsHZSu6XJQK5TDlkc5QoelR3U=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.27.3 h1:Y7B4MOvk6uJGa5Vh/oVrcLTbawcQAWOPNc2NPzVONCo=
@@ -46,6 +48,8 @@ github.com/strongo/delaying v0.2.3 h1:hoocochAXXaP7nfw9JpFSOBc60yB9euJmpqQuDsqpA
 github.com/strongo/delaying v0.2.3/go.mod h1:6PnWp2IL3UDo7tQyFVIOxBiIiHSj0eVZ6VfrleGNjzA=
 github.com/strongo/logus v0.4.3 h1:hAT2VNAj41SXta7A2bRPmk/RgWXAO930faHga5Fc58w=
 github.com/strongo/logus v0.4.3/go.mod h1:seJ+rxoeqfq1mS8LHlVfmS3ZfO+aTzeX0eW+zvpkH8U=
+github.com/strongo/logus v0.4.4 h1:zv0t1tSCE1pHEOpmZnlwKRDb8pfxaCeP/Hk2PCj6swg=
+github.com/strongo/logus v0.4.4/go.mod h1:mVugDWLg/FXFiNAunrt+gvuEJtsSeCgwosU22FV1myY=
 github.com/strongo/random v0.0.1 h1:OZHJBb/3uEa7OX8L2Dv2pLnSeewRmXMyTACoeto6O8I=
 github.com/strongo/random v0.0.1/go.mod h1:/pSI+SjBNLBkjljNtVdYr6ERddA+LqSa87o0/s+9iuU=
 github.com/strongo/slice v0.3.6 h1:rB5bvpnaZYMb/mUWRLwxcE7yiCxvE/AI9frf0qrEw24=
