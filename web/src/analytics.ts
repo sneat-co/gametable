@@ -1,7 +1,8 @@
 // Google Analytics 4 & Telemetry for GameTable.space
-// Associated with Sneat-Co Google Analytics property (G-RTDZXGH29W)
+// Dedicated GameTable property (554136121) in the Sneat account — previously
+// this reported into sneat.app's property (G-RTDZXGH29W).
 
-export const GA_MEASUREMENT_ID = 'G-RTDZXGH29W';
+export const GA_MEASUREMENT_ID = 'G-9J8QVB3R87';
 
 declare global {
   interface Window {
