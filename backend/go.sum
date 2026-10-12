@@ -37,6 +37,7 @@ github.com/sneat-co/sneat-core-modules v0.75.7/go.mod h1:eXceHUjPDuuuyUG2muQHpGh
 github.com/sneat-co/sneat-core-modules v0.76.3/go.mod h1:7X5IPI34heKszDcT5sKoJflzGg+CePtRvkUyi8wl1q8=
 github.com/sneat-co/sneat-core-modules v0.80.3/go.mod h1:M4E/lvgA5KPmSbt6eMW3FyboXwQ3B8dBbUyefXqtUEA=
 github.com/sneat-co/sneat-core-modules v0.81.1/go.mod h1:tMOGlUIs7vZu3LkUFmC/hL0oJbTUrTQEcSP/pfNoeWc=
+github.com/sneat-co/sneat-core-modules v0.97.3/go.mod h1:RILsR2LWtyHoXbBDKDsjNPbEv6n0fxwU2U717o9zTH0=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.4.1 h1:pyzKacfAWIYsnmIT/jRu3v7ebSzzohfaqYFA0i/9C4M=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.4.1/go.mod h1:hhRmH/myvpynoK/eQCHsHZSu6XJQK5TDlkc5QoelR3U=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.27.3 h1:Y7B4MOvk6uJGa5Vh/oVrcLTbawcQAWOPNc2NPzVONCo=
@@ -61,6 +62,8 @@ github.com/strongo/logus v0.4.4 h1:zv0t1tSCE1pHEOpmZnlwKRDb8pfxaCeP/Hk2PCj6swg=
 github.com/strongo/logus v0.4.4/go.mod h1:mVugDWLg/FXFiNAunrt+gvuEJtsSeCgwosU22FV1myY=
 github.com/strongo/logus v0.4.6 h1:SL0rsN9joNauT9uyQB7bjbWZtdGSDFKmFBDBqjjfSAE=
 github.com/strongo/logus v0.4.6/go.mod h1:mVugDWLg/FXFiNAunrt+gvuEJtsSeCgwosU22FV1myY=
+github.com/strongo/logus v0.4.7 h1:d36JbfN59k4NassuKebrooTJSm/Cvw4xzWPu2WCwlFc=
+github.com/strongo/logus v0.4.7/go.mod h1:9NEL4hzCy5DLmOjd/T5hHcNYDtU69A0JB6XQP9HrdEM=
 github.com/strongo/random v0.0.1 h1:OZHJBb/3uEa7OX8L2Dv2pLnSeewRmXMyTACoeto6O8I=
 github.com/strongo/random v0.0.1/go.mod h1:/pSI+SjBNLBkjljNtVdYr6ERddA+LqSa87o0/s+9iuU=
 github.com/strongo/random v0.0.2 h1:lnISBL6GM6xkWCJDRZRoOXaOUoytg76IyWkx6CLUHKg=
