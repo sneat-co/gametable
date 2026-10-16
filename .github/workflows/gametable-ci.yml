@@ -67,7 +67,7 @@ jobs:
               - 'web/**'
               - '.github/workflows/**'
             # The Angular app is assembled into web/dist and shipped by the
-            # same Worker, so an app change is also a deploy trigger.
+            # same assets deploy, so an app change is also a deploy trigger.
             admin:
               - 'apps/**'
               - 'libs/**'
@@ -332,7 +332,7 @@ jobs:
           echo "Built entry bundle: $entry"
 
           # 1. The asset itself has to be reachable — and it has to be the
-          #    asset, not the SPA fallback. The Worker answers an unknown path
+          #    asset, not the SPA fallback. The assets SPA fallback answers an unknown path
           #    with 200 text/html, so a status-code check alone reports success
           #    for a bundle that was never uploaded. Assert the content type.
           asset_type=""
@@ -347,7 +347,7 @@ jobs:
           case "$asset_type" in
             *javascript*) ;;
             *)
-              echo "::error title=Entry bundle not served::https://gametable.space${entry} returned content-type '$asset_type', not JavaScript — the Worker is falling back to index.html, so that bundle is not deployed."
+              echo "::error title=Entry bundle not served::https://gametable.space${entry} returned content-type '$asset_type', not JavaScript — the SPA fallback is serving index.html, so that bundle is not deployed."
               exit 1
               ;;
           esac

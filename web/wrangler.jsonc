@@ -4,13 +4,16 @@
   "account_id": "01c8a86fc1064f063eb5dd9d101d7001",
   "compatibility_date": "2026-06-23",
   "workers_dev": true,
-  "main": "worker.js",
+  // Assets-only: no `main`, so static requests never invoke a Worker.
+  // Unknown paths fall back to /index.html (the public Vite app's SPA routes:
+  // /v/..., /venues, /operator, ...). Redirects live in public/_redirects.
   "assets": {
     "directory": "./dist",
-    "binding": "ASSETS",
-    "run_worker_first": true,
-    "not_found_handling": "none"
+    "not_found_handling": "single-page-application"
   },
+  // www.gametable.space -> gametable.space (301) is a zone Single Redirect
+  // rule, not Worker code. Keep the www custom domain so the hostname resolves
+  // and reaches that rule.
   "routes": [
     { "pattern": "gametable.space", "custom_domain": true },
     { "pattern": "www.gametable.space", "custom_domain": true }
