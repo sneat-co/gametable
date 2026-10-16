@@ -1,14 +1,17 @@
 import type { Route } from '@angular/router';
 import { gametableRoutes } from '@sneat/extension-gametable';
 
+// Deep links into these top-level routes are rewritten to the Angular shell by
+// web/public/_redirects (no Worker). Adding a new top-level route? Add a
+// matching /app/<route>/* rule there.
 export const appRoutes: Route[] = [
   {
     // Register a venue — the unified space-registration wizard (sneat-specs
     // decision 0006): form first, sign-in at the commit point with the
     // visitor's data still on screen, then plan, then onboarding. Served at
-    // gametable.space/app/register/*; the worker redirects the old /register
-    // front door here. Deliberately unguarded — a sign-in wall before the
-    // form is where registrations die.
+    // gametable.space/app/register/*; the old /register front door redirects
+    // here (a client-side redirect in web/src/router.ts). Deliberately
+    // unguarded — a sign-in wall before the form is where registrations die.
     path: 'register',
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'start' },

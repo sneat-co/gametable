@@ -32,4 +32,9 @@ if (!existsSync(join(webDir, 'dist'))) {
 rmSync(dest, { recursive: true, force: true });
 cpSync(source, dest, { recursive: true });
 
+// Deep-link shell for the Angular routes: public/_redirects rewrites them to
+// /app-shell. It lives outside /app/ so the rewrite target does not match the
+// rewrite rules themselves.
+cpSync(join(dest, 'index.html'), join(webDir, 'dist', 'app-shell.html'));
+
 console.log(`[copy-app-dist] copied ${source} -> ${dest}`);

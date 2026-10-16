@@ -1,0 +1,25 @@
+# Static redirects/rewrites, evaluated by Cloudflare before assets. They replace
+# the retired worker.js, so the site is served without any Worker invocation.
+#
+# NOT here, on purpose:
+#  - /register -> /app/register (skipped when ?slug= is present): _redirects
+#    cannot match query strings, so it is a client-side redirect in
+#    src/router.ts (plainRegisterRedirectTarget).
+#  - www.gametable.space -> gametable.space: host matching is impossible here;
+#    it is a zone Single Redirect rule.
+
+# The Angular app moved from /admin to /app (query string is preserved).
+/admin /app 301
+/admin/* /app/:splat 301
+
+# Angular app (apps/gametable-app, mounted at /app) deep links. The static-assets
+# SPA fallback is the public app's /index.html, so the Angular routes get their
+# own shell here: dist/app-shell.html, a copy of dist/app/index.html made by
+# scripts/copy-app-dist.mjs. (Targets /app-shell, not /app/index.html, which
+# Cloudflare rejects as a redirect loop; and these are per-route, not /app/*,
+# because /app/* would also shadow the app's real JS/CSS files.)
+# KEEP IN SYNC with the top-level routes of apps/gametable-app (app.routes.ts
+# and libs/extensions/gametable gametable.routes.ts): register, venue.
+/app/register /app-shell 200
+/app/register/* /app-shell 200
+/app/venue/* /app-shell 200

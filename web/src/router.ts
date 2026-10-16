@@ -24,7 +24,7 @@ import { applyThemeForPath } from './theme.ts';
 import { applyPageMeta } from './page-meta.ts';
 import { getVenueBySlug } from './venue-registry.ts';
 import { attachThemeToggle, attachNavToggle } from './components/layout.ts';
-import { FLOOR_PLAN_ROUTE, MANAGE_VENUE_TAB_ROUTE } from './route-patterns.ts';
+import { FLOOR_PLAN_ROUTE, MANAGE_VENUE_TAB_ROUTE, plainRegisterRedirectTarget } from './route-patterns.ts';
 
 export function handleRoute(): void {
   const path = window.location.pathname;
@@ -125,7 +125,13 @@ export function handleRoute(): void {
     return;
   }
 
-  // 3. Match /register, /register-venue, or /venues/register
+  // 3. Match /register, /register-venue, or /venues/register. Without ?slug=
+  // these moved into the Angular app (see plainRegisterRedirectTarget).
+  const registerRedirect = plainRegisterRedirectTarget(path, window.location.search);
+  if (registerRedirect) {
+    window.location.replace(registerRedirect);
+    return;
+  }
   if (
     path === '/register' ||
     path === '/register/' ||
