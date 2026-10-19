@@ -16,6 +16,8 @@ github.com/dal-go/record v0.1.3 h1:K85k/kSX08lTefMiMmPpC12nmCY2TVJk7+ZyC5PD9XU=
 github.com/dal-go/record v0.1.3/go.mod h1:quwsVJTT0f6y3Mhx+yHpTobY7luX1M6kyO6fdJ/AFYE=
 github.com/dal-go/record v0.1.4 h1:21IJNlUASNw9TytcB5V5a2jHQKa1pycr//dGvj8zNH8=
 github.com/dal-go/record v0.1.4/go.mod h1:PuoOCH74/Vf+pIVWSdrMg7OdUmlSlPgj68yJ+gM42To=
+github.com/dal-go/record v0.1.5 h1:lkPxiJA7S2oE5tA0WUayezd+lmaiEekrEcGz/HRhzLg=
+github.com/dal-go/record v0.1.5/go.mod h1:PuoOCH74/Vf+pIVWSdrMg7OdUmlSlPgj68yJ+gM42To=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/mschoch/smat v0.2.0 h1:8imxQsjDm8yFEAVBe7azKmKSgzSkZXDuKkSq9374khM=
 github.com/mschoch/smat v0.2.0/go.mod h1:kc9mz7DoBKqDyiRL7VZN8KvXQMWeTaVnttLRXOlotKw=
@@ -38,6 +40,7 @@ github.com/sneat-co/sneat-core-modules v0.76.3/go.mod h1:7X5IPI34heKszDcT5sKoJfl
 github.com/sneat-co/sneat-core-modules v0.80.3/go.mod h1:M4E/lvgA5KPmSbt6eMW3FyboXwQ3B8dBbUyefXqtUEA=
 github.com/sneat-co/sneat-core-modules v0.81.1/go.mod h1:tMOGlUIs7vZu3LkUFmC/hL0oJbTUrTQEcSP/pfNoeWc=
 github.com/sneat-co/sneat-core-modules v0.97.3/go.mod h1:RILsR2LWtyHoXbBDKDsjNPbEv6n0fxwU2U717o9zTH0=
+github.com/sneat-co/sneat-core-modules v0.99.3/go.mod h1:5aDhRhc1qzQnpaUvWZYGqLIl2kCm/LOyUBKDgJ+gCe8=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.4.1 h1:pyzKacfAWIYsnmIT/jRu3v7ebSzzohfaqYFA0i/9C4M=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.4.1/go.mod h1:hhRmH/myvpynoK/eQCHsHZSu6XJQK5TDlkc5QoelR3U=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.27.3 h1:Y7B4MOvk6uJGa5Vh/oVrcLTbawcQAWOPNc2NPzVONCo=
