@@ -3,55 +3,74 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/sneat-co/gametable/backend/facade4gametable"
 	"github.com/sneat-co/gametable/backend/models4gametable"
+	"github.com/sneat-co/sneat-go-core/coretypes"
 )
 
-func main() {
-	fmt.Println("🎲 GameTable.space Pilot Provisioning Tool")
-	fmt.Println("===========================================")
+var (
+	exitFunc           = os.Exit
+	defaultProvisioner pilotProvisioner
+)
 
-	ctx := context.Background()
-	rig := facade4gametable.NewInMemoryTestRig()
-	facade := facade4gametable.NewFacade(rig, rig, rig)
+type pilotProvisioner interface {
+	ProvisionVenuePilot(ctx context.Context, actorUserID string, spaceID coretypes.SpaceID, pilotSpec models4gametable.VenuePilotSpec) (models4gametable.VenuePilotResult, error)
+}
+
+func main() {
+	if err := run(context.Background(), os.Stdout, os.Stderr, defaultProvisioner); err != nil {
+		exitFunc(1)
+	}
+}
+
+func run(ctx context.Context, stdout, stderr io.Writer, prov pilotProvisioner) error {
+	_, _ = fmt.Fprintln(stdout, "🎲 GameTable.space Pilot Provisioning Tool")
+	_, _ = fmt.Fprintln(stdout, "===========================================")
+
+	if prov == nil {
+		rig := facade4gametable.NewInMemoryTestRig()
+		prov = facade4gametable.NewFacade(rig, rig, rig)
+	}
 
 	pilotSpec := models4gametable.GetTheGatheringPilotSpec()
 
-	fmt.Printf("📍 Venue: %s (%s, %s)\n", pilotSpec.Venue.Title, pilotSpec.Venue.City, pilotSpec.Venue.CountryID)
-	fmt.Printf("🔗 Slug: https://gametable.space/v/%s\n", pilotSpec.Venue.Slug)
-	fmt.Printf("🏢 Space ID: %s\n", pilotSpec.Venue.SpaceID)
-	fmt.Printf("🪑 Physical Tables: %d\n", len(pilotSpec.Tables))
-	fmt.Printf("📦 Library Games: %d\n", len(pilotSpec.Games))
-	fmt.Printf("📅 Weekly & Special Happenings: %d\n", len(pilotSpec.Happenings))
-	fmt.Println("-------------------------------------------")
+	_, _ = fmt.Fprintf(stdout, "📍 Venue: %s (%s, %s)\n", pilotSpec.Venue.Title, pilotSpec.Venue.City, pilotSpec.Venue.CountryID)
+	_, _ = fmt.Fprintf(stdout, "🔗 Slug: https://gametable.space/v/%s\n", pilotSpec.Venue.Slug)
+	_, _ = fmt.Fprintf(stdout, "🏢 Space ID: %s\n", pilotSpec.Venue.SpaceID)
+	_, _ = fmt.Fprintf(stdout, "🪑 Physical Tables: %d\n", len(pilotSpec.Tables))
+	_, _ = fmt.Fprintf(stdout, "📦 Library Games: %d\n", len(pilotSpec.Games))
+	_, _ = fmt.Fprintf(stdout, "📅 Weekly & Special Happenings: %d\n", len(pilotSpec.Happenings))
+	_, _ = fmt.Fprintln(stdout, "-------------------------------------------")
 
 	// The Space is registered by the platform (POST /v0/spaces/register_space,
 	// driven by gametableext's registration profile); this tool only fills an
 	// already-registered venue with its content. The pilot spec names the Space
 	// it seeds.
-	result, err := facade.ProvisionVenuePilot(ctx, pilotSpec.Venue.OperatorUserID, pilotSpec.Venue.SpaceID, pilotSpec)
+	result, err := prov.ProvisionVenuePilot(ctx, pilotSpec.Venue.OperatorUserID, pilotSpec.Venue.SpaceID, pilotSpec)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "❌ Error provisioning pilot: %v\n", err)
-		os.Exit(1)
+		_, _ = fmt.Fprintf(stderr, "❌ Error provisioning pilot: %v\n", err)
+		return err
 	}
 
-	fmt.Println("✅ Successfully provisioned via Go Facades:")
-	fmt.Printf("   • Sneat Space: %s (registered via /v0/spaces/register_space)\n", result.SpaceID)
-	fmt.Printf("   • Table Assets: %d (via facade4assetus)\n", result.TableCount)
-	fmt.Printf("   • Game Assets: %d (via facade4assetus)\n", result.GameCount)
-	fmt.Printf("   • Happenings Created: %d (via facade4calendarius.CreateHappening)\n", len(result.HappeningIDs))
+	_, _ = fmt.Fprintln(stdout, "✅ Successfully provisioned via Go Facades:")
+	_, _ = fmt.Fprintf(stdout, "   • Sneat Space: %s (registered via /v0/spaces/register_space)\n", result.SpaceID)
+	_, _ = fmt.Fprintf(stdout, "   • Table Assets: %d (via facade4assetus)\n", result.TableCount)
+	_, _ = fmt.Fprintf(stdout, "   • Game Assets: %d (via facade4assetus)\n", result.GameCount)
+	_, _ = fmt.Fprintf(stdout, "   • Happenings Created: %d (via facade4calendarius.CreateHappening)\n", len(result.HappeningIDs))
 
-	fmt.Println("\n📅 Provisioned Happenings Breakdown:")
+	_, _ = fmt.Fprintln(stdout, "\n📅 Provisioned Happenings Breakdown:")
 	for i, h := range pilotSpec.Happenings {
 		recurrence := "Weekly"
 		if !h.IsRecurring {
 			recurrence = fmt.Sprintf("Single Date (%s)", h.SingleDate)
 		}
-		fmt.Printf("   [%d] %s (%s, %s-%s) — Max %d players, %d tables\n",
+		_, _ = fmt.Fprintf(stdout, "   [%d] %s (%s, %s-%s) — Max %d players, %d tables\n",
 			i+1, h.Title, recurrence, h.StartTime, h.EndTime, h.MaxSeats, len(h.AllocatedTableIDs))
 	}
 
-	fmt.Println("\n🚀 Ready for pilot launch at https://gametable.space/v/the-gathering")
+	_, _ = fmt.Fprintln(stdout, "\n🚀 Ready for pilot launch at https://gametable.space/v/the-gathering")
+	return nil
 }

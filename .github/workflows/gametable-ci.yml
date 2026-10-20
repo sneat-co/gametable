@@ -187,10 +187,7 @@ jobs:
       working_directory: backend
       GOPRIVATE: github.com/sneat-co
       goprivate_git_host: github.com/sneat-co
-      # No min_test_coverage_percent: the input has no default, and without it
-      # the workflow runs plain `go test ./...` with no gate. backend/ measures
-      # 64.1% today; pick a floor deliberately rather than inheriting one that
-      # would fail this PR on unrelated grounds.
+      min_test_coverage_percent: 100
       #
       # VERSION BUMPING IS ON. The full argument is decision 0006 under
       # spec/decisions/. It was deliberately left off when this file was added,

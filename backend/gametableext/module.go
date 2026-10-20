@@ -41,6 +41,7 @@ var (
 	telegramService   *facade4gametable.TelegramIntegrationService
 	tableBookings     *facade4gametable.BookiusTableBookings
 	sharedVenueBotSvc botapp.VenueBotService
+	getPilotSpec      = models4gametable.GetTheGatheringPilotSpec
 )
 
 // GetSharedVenueBotService returns the singleton VenueBotService for bot profile handlers.
@@ -57,7 +58,7 @@ func GetSharedTelegramService() *facade4gametable.TelegramIntegrationService {
 
 func initSharedServices() {
 	repoOnce.Do(func() {
-		spec := models4gametable.GetTheGatheringPilotSpec()
+		spec := getPilotSpec()
 
 		// Nothing here may capture a dal.DB: this runs at extension
 		// construction, before the host has initialised its database, so

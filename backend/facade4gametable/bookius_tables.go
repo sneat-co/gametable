@@ -624,10 +624,7 @@ func (s *BookiusTableBookings) dayBookingsByTable(
 		return nil, fmt.Errorf("list bookings for the day: %w", err)
 	}
 	for _, b := range bookings {
-		tableID, ours := tableIDByBookingType[b.BookingTypeID]
-		if !ours {
-			continue
-		}
+		tableID := tableIDByBookingType[b.BookingTypeID]
 		out[tableID] = append(out[tableID], *s.toTableBooking(b, spaceID, tableID))
 	}
 	return out, nil
