@@ -55,12 +55,12 @@ jobs:
       admin: ${{ steps.filter.outputs.admin }}
       backend: ${{ steps.filter.outputs.backend }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: filter
         name: Select stacks from changed paths
-        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
             web:
@@ -91,13 +91,13 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           # Pinned exact rather than a bare '22': setup-node can serve a
           # runner-cached patch, and a reproducible toolchain is worth more
           # here than tracking the newest 22.x.
-          node-version: '22.23.2'
+          node-version: '24.22.0'
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install dependencies
@@ -118,16 +118,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           # Matches "packageManager" in package.json. A floating pnpm@11 has
           # previously self-installed a broken version mid-run across this
           # fleet, so this stays pinned and in sync by hand.
-          version: 11.20.0
-      - uses: actions/setup-node@v6
+          version: 12.14.0
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22.23.2'
+          node-version: '24.22.0'
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -152,7 +152,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Guard against local replace directives
         # backend/ is imported by sneat-bots and sneat-go. A local-path
         # `replace` makes the module unbuildable for both, and one has been
@@ -272,13 +272,13 @@ jobs:
     # called "production" the very first deploy would sit waiting for approval
     # instead of shipping. Add it once that policy is known.
     steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
-          version: 11.20.0
-      - uses: actions/setup-node@v6
+          version: 12.14.0
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22.23.2'
+          node-version: '24.22.0'
 
       # Both workspaces are installed with their own manager. The Angular build
       # runs from the root pnpm workspace; web/ builds from its own npm
