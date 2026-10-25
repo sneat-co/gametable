@@ -8,7 +8,6 @@ import (
 
 	"github.com/dal-go/dalgo/dal"
 	"github.com/dal-go/record"
-	"github.com/sneat-co/gametable/backend/const4gametable"
 	"github.com/sneat-co/gametable/backend/dal4gametable"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/sneatcoretesting"
@@ -141,7 +140,7 @@ func TestTelegramBotRepository_MoreBranches(t *testing.T) {
 	assert.Error(t, err)
 
 	// 3. listAll skips non-TelegramBotSettings records (dbo == nil)
-	nilDataRec := record.NewRecordWithData(record.NewKeyWithID(const4gametable.TelegramBotsCollection, "nil-data"), nil)
+	nilDataRec := record.NewRecordWithData(dal4gametable.NewTelegramBotKey("nil-data"), nil)
 	mockDBWithNilData := &mockDBWithErrors{
 		DB:     sneatcoretesting.NewMemoryDB(),
 		reader: &mockRecordsReader{records: []record.Record{nilDataRec}},

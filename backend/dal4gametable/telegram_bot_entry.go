@@ -10,9 +10,9 @@ import (
 // TelegramBotEntry is a venue's Telegram bot settings with its dalgo key.
 type TelegramBotEntry = record.DataWithID[string, *models4gametable.TelegramBotSettings]
 
-// NewTelegramBotKey builds the top-level key gametableTelegramBots/{spaceID}.
+// NewTelegramBotKey builds the global extension key ext/gametable/telegramBots/{spaceID}.
 func NewTelegramBotKey(spaceID coretypes.SpaceID) *record.Key {
-	return record.NewKeyWithID(const4gametable.TelegramBotsCollection, string(spaceID))
+	return record.NewKeyWithParentAndID(gametableKey(), const4gametable.TelegramBotsCollection, string(spaceID))
 }
 
 // NewTelegramBotEntry builds an empty bot-settings entry for the given Space.
