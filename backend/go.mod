@@ -3,7 +3,7 @@ module github.com/sneat-co/gametable/backend
 go 1.27.0
 
 require (
-	github.com/dal-go/dalgo v0.95.1
+	github.com/dal-go/dalgo v0.95.3
 	github.com/dal-go/record v0.1.5
 	github.com/sneat-co/bookius/backend v0.8.1
 	github.com/sneat-co/calendarius/backend v0.6.2
@@ -11,11 +11,11 @@ require (
 	github.com/sneat-co/sneat-go-core v0.71.14
 	github.com/stretchr/testify v1.12.1
 	github.com/strongo/logus v0.4.8
-	github.com/strongo/validation v0.0.16
+	github.com/strongo/validation v0.0.17
 )
 
 require (
-	github.com/RoaringBitmap/roaring/v2 v2.29.0 // indirect
+	github.com/RoaringBitmap/roaring/v2 v2.30.0 // indirect
 	github.com/alexsergivan/transliterator v1.0.1 // indirect
 	github.com/bits-and-blooms/bitset v1.24.6 // indirect
 	github.com/crediterra/money v0.4.2 // indirect
