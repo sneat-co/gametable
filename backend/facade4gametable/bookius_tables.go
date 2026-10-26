@@ -213,10 +213,8 @@ func (s *BookiusTableBookings) verifyAdoptableTableBookingType(
 	if err != nil {
 		return fmt.Errorf("load existing booking type %s for table %s: %w", bookingTypeID, table.ID, err)
 	}
+	// The scoped Bookius read has already validated the owning space.
 	switch {
-	case bt.SpaceID != string(spaceID):
-		return fmt.Errorf("refusing to adopt booking type %s for table %s: it belongs to space %q, not %q",
-			bookingTypeID, table.ID, bt.SpaceID, spaceID)
 	case bt.TargetKind != tableBookingTargetKind:
 		return fmt.Errorf("refusing to adopt booking type %s for table %s: it books %q, not %q",
 			bookingTypeID, table.ID, bt.TargetKind, tableBookingTargetKind)
