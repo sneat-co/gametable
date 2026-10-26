@@ -37,12 +37,14 @@ github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 h1:1EYB5IzjZawrrnELUi78f9fPu57Hu
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.3/go.mod h1:JXeL+ps8p7/KNMjDQk3TCwPpBy0wYklyWTfbkIzdIFU=
 github.com/sneat-co/bookius/backend v0.8.1 h1:SQiePIef34eOJ6tO8m104Ge4FMciI8wWWHCKMOREXjA=
 github.com/sneat-co/bookius/backend v0.8.1/go.mod h1:BKIOYfhMgyXCPqBXX0nznMtOTrAS0NsaKlhnafzA8AM=
+github.com/sneat-co/bookius/backend v0.8.3/go.mod h1:p+NeOZeJVhiBnb6KcaDoliIjz6aemLmzWoBr/uIuL6M=
 github.com/sneat-co/calendarius/backend v0.6.2 h1:MrdIDmWnkywGJYkACtuGA4AqRJPNU2XH97C22plnEyw=
 github.com/sneat-co/calendarius/backend v0.6.2/go.mod h1:nvuYFB+HHh7qy6kXM2U0aPk5cd0KWvn0fk/cj4oq+yY=
 github.com/sneat-co/ext-contactus/backend v0.1.7 h1:dnXn+3BOpVBTNW2E9GUOZFgVmpnfuuVd8FsXfvZsKRE=
 github.com/sneat-co/ext-contactus/backend v0.1.7/go.mod h1:YFOGBI3FvOC/ZBFY9Du1BJbgu4EGK/nmZusBVDm2giA=
 github.com/sneat-co/sneat-core-modules v0.65.13 h1:vWRVd2pDQoyq3G2jpFCYLl+OMQlF84OacuXNLaMijPI=
 github.com/sneat-co/sneat-core-modules v0.65.13/go.mod h1:1Av8i15j4Cn+QR6d+1t911BQBaXrOgaHyVKoJ3yEKrM=
+github.com/sneat-co/sneat-core-modules v0.102.3/go.mod h1:Bk4wVXzyTs4ex7yKOMytLxSBtW1PIzMlLrD5IOt1du8=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.4.1 h1:pyzKacfAWIYsnmIT/jRu3v7ebSzzohfaqYFA0i/9C4M=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.4.1/go.mod h1:hhRmH/myvpynoK/eQCHsHZSu6XJQK5TDlkc5QoelR3U=
 github.com/sneat-co/sneat-ext-contracts/calendarius v0.27.3 h1:Y7B4MOvk6uJGa5Vh/oVrcLTbawcQAWOPNc2NPzVONCo=
@@ -79,6 +81,8 @@ github.com/strongo/strongoapp v0.31.71 h1:OpYxRgO+HG0UE95OB3QT/URvAlBO7K7uYt6AeR
 github.com/strongo/strongoapp v0.31.71/go.mod h1:MHjMrmasfnM7grjmoB+v11mj966OU45UIvswfjKh40g=
 github.com/strongo/validation v0.0.16 h1:SHWiXNdiEzT25nZkqxdKPgTZrmRCgAilYb8oPjgeNOE=
 github.com/strongo/validation v0.0.16/go.mod h1:phG1QvHTDI46BtsJodTvTOWIHfw1cZlBLRcgvFClejs=
+github.com/strongo/validation v0.0.17 h1:xIYI58B+82ai7vBJc4wKpj2KLDFC9L/PpkzmSZHHRzU=
+github.com/strongo/validation v0.0.17/go.mod h1:95QitYgp3A+Yq5p5dpylCgFi6nglCIkUcF8pC7Xh3qw=
 go.uber.org/mock v0.6.0 h1:hyF9dfmbgIX5EfOdasqLsWD6xqpNZlXblLB/Dbnwv3Y=
 go.uber.org/mock v0.6.0/go.mod h1:KiVJ4BqZJaMj4svdfmHM0AUx4NJYO8ZNpPnZn1Z+BBU=
 go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=

@@ -11,7 +11,7 @@ require (
 	github.com/sneat-co/sneat-go-core v0.71.14
 	github.com/stretchr/testify v1.12.1
 	github.com/strongo/logus v0.4.8
-	github.com/strongo/validation v0.0.16
+	github.com/strongo/validation v0.0.17
 )
 
 require (
