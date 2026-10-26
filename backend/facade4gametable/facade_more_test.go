@@ -560,7 +560,7 @@ func TestBookiusTables_MoreBranches(t *testing.T) {
 	// 4a. Belongs to different space
 	err = adapterAdopting.verifyAdoptableTableBookingType(ctx, bookiusFresh, "space-different", spec.Tables[0], btPreExisting.ID)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "it belongs to space")
+	assert.ErrorIs(t, err, facade4bookius.ErrBookingTypeNotFound)
 
 	// 4b. GetBookingType fails
 	err = adapterAdopting.verifyAdoptableTableBookingType(ctx, bookiusFresh, spaceID, spec.Tables[0], "non-existent-bt")

@@ -44,12 +44,9 @@ func GetVenueFloorPlan(ctx facade.ContextWithUser, spaceID coretypes.SpaceID) (*
 	var decided error
 	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, spaceID, venueModuleID,
 		new(models4gametable.VenueFloorPlanDbo),
-		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *venueModuleWorkerParams) error {
+		func(_ facade.ContextWithUser, _ dal.ReadwriteTransaction, params *venueModuleWorkerParams) error {
 			decided = nil
-			if err := params.GetRecords(ctx, tx); err != nil {
-				decided = err
-				return fmt.Errorf("failed to read the gametable space module record: %w", err)
-			}
+			// The runner loaded and authorized this transaction snapshot before calling us.
 			// Nothing is marked as changed, so this transaction writes nothing.
 			plan, readErr := withDefaults(params.SpaceModuleEntry.Data)
 			if readErr != nil {
@@ -90,12 +87,9 @@ func SaveVenueFloorPlan(
 	var decided error
 	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, spaceID, venueModuleID,
 		new(models4gametable.VenueFloorPlanDbo),
-		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *venueModuleWorkerParams) error {
+		func(_ facade.ContextWithUser, _ dal.ReadwriteTransaction, params *venueModuleWorkerParams) error {
 			decided = nil
-			if err := params.GetRecords(ctx, tx); err != nil {
-				decided = err
-				return fmt.Errorf("failed to read the gametable space module record: %w", err)
-			}
+			// The runner loaded and authorized this transaction snapshot before calling us.
 			stored := params.SpaceModuleEntry.Data
 			if stored.UpdatedAt != request.ExpectedUpdatedAt {
 				decided = fmt.Errorf(

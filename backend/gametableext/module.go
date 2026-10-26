@@ -20,9 +20,9 @@ import (
 // ExtensionID is the canonical extension ID for GameTable.
 const ExtensionID = "gametable"
 
-// SlugNamespace is the slugs namespace GameTable claims public venue URLs in,
+// SlugKind is the slugs namespace GameTable claims public venue URLs in,
 // e.g. gametable.space/v/the-gathering.
-const SlugNamespace = "gametable:space"
+const SlugKind = "space"
 
 // SpaceRegistrationProfile declares what registering a gaming venue means.
 //
@@ -32,8 +32,8 @@ const SlugNamespace = "gametable:space"
 // posting type:"gametable" to create_space could only ever have been a 400.
 // See sneat-specs decision 0006.
 var SpaceRegistrationProfile = extension.SpaceRegistrationProfile{
-	SpaceType:     coretypes.SpaceTypeCompany,
-	SlugNamespace: SlugNamespace,
+	SpaceType: coretypes.SpaceTypeCompany,
+	SlugKind:  SlugKind,
 }
 
 var (

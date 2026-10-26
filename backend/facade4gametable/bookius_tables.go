@@ -209,14 +209,12 @@ func (s *BookiusTableBookings) verifyAdoptableTableBookingType(
 	table models4gametable.TableAssetSpec,
 	bookingTypeID string,
 ) error {
-	bt, err := bookius.GetBookingType(ctx, bookingTypeID)
+	bt, err := bookius.GetBookingType(ctx, string(spaceID), bookingTypeID)
 	if err != nil {
 		return fmt.Errorf("load existing booking type %s for table %s: %w", bookingTypeID, table.ID, err)
 	}
+	// The scoped Bookius read has already validated the owning space.
 	switch {
-	case bt.SpaceID != string(spaceID):
-		return fmt.Errorf("refusing to adopt booking type %s for table %s: it belongs to space %q, not %q",
-			bookingTypeID, table.ID, bt.SpaceID, spaceID)
 	case bt.TargetKind != tableBookingTargetKind:
 		return fmt.Errorf("refusing to adopt booking type %s for table %s: it books %q, not %q",
 			bookingTypeID, table.ID, bt.TargetKind, tableBookingTargetKind)
@@ -350,7 +348,7 @@ func (s *BookiusTableBookings) CancelReservation(
 	if err != nil {
 		return err
 	}
-	booking, err := bookius.GetBooking(ctx, bookingID)
+	booking, err := bookius.GetBooking(ctx, string(spaceID), bookingID)
 	if err != nil {
 		return err
 	}
@@ -366,7 +364,7 @@ func (s *BookiusTableBookings) CancelReservation(
 		return validation.NewErrBadRequestFieldValue("bookingId",
 			"booking does not belong to this space")
 	}
-	return bookius.CancelBooking(ctx, bookingID)
+	return bookius.CancelBooking(ctx, string(spaceID), bookingID)
 }
 
 // GetCustomerReservations returns a player's live table bookings at this venue.
@@ -377,7 +375,7 @@ func (s *BookiusTableBookings) GetCustomerReservations(
 	if err != nil {
 		return nil, err
 	}
-	bookings, err := bookius.ListBookingsByUser(ctx, userID)
+	bookings, err := bookius.ListBookingsByUser(ctx, string(spaceID), userID)
 	if err != nil {
 		return nil, err
 	}
@@ -428,7 +426,7 @@ func (s *BookiusTableBookings) GetTableBookingsForWindow(
 		return nil, err
 	}
 	// Start-only filter: see the ListBookingsForSlotRange trap in slot_grid.go.
-	bookings, err := bookius.ListBookingsForSlotRange(ctx, bookingTypeID, dayStart.Start, dayStart.End)
+	bookings, err := bookius.ListBookingsForSlotRange(ctx, string(spaceID), bookingTypeID, dayStart.Start, dayStart.End)
 	if err != nil {
 		return nil, err
 	}
@@ -619,7 +617,7 @@ func (s *BookiusTableBookings) dayBookingsByTable(
 		return nil, err
 	}
 	// Start-only filter: see the ListBookingsForSlotRange trap in slot_grid.go.
-	bookings, err := bookius.ListBookingsForSlotRangeByTypes(ctx, bookingTypeIDs, day.Start, day.End)
+	bookings, err := bookius.ListBookingsForSlotRangeByTypes(ctx, string(spaceID), bookingTypeIDs, day.Start, day.End)
 	if err != nil {
 		return nil, fmt.Errorf("list bookings for the day: %w", err)
 	}

@@ -73,8 +73,8 @@ func TestExtension_DeclaresSpaceProfile(t *testing.T) {
 	if declared.SpaceType != coretypes.SpaceTypeCompany {
 		t.Errorf("declared SpaceType = %q, want %q", declared.SpaceType, coretypes.SpaceTypeCompany)
 	}
-	if declared.SlugNamespace != SlugNamespace {
-		t.Errorf("declared SlugNamespace = %q, want %q", declared.SlugNamespace, SlugNamespace)
+	if declared.SlugKind != SlugKind {
+		t.Errorf("declared SlugKind = %q, want %q", declared.SlugKind, SlugKind)
 	}
 	if err := declared.Validate(); err != nil {
 		t.Errorf("declared profile is invalid: %v", err)
