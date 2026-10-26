@@ -46,6 +46,8 @@ github.com/sneat-co/bookius/backend v0.8.1/go.mod h1:BKIOYfhMgyXCPqBXX0nznMtOTrA
 github.com/sneat-co/bookius/backend v0.8.3/go.mod h1:p+NeOZeJVhiBnb6KcaDoliIjz6aemLmzWoBr/uIuL6M=
 github.com/sneat-co/bookius/backend v0.9.1-0.20261026092126-928bd133b6ac h1:bzp/rz+2GL1FdbMhR+44yIM7xGXW19Ga9CKT3zjIC8U=
 github.com/sneat-co/bookius/backend v0.9.1-0.20261026092126-928bd133b6ac/go.mod h1:t9s22+iegyYCqSh6PE5MLSf1HmcnzGJPpACwHUuO/8o=
+github.com/sneat-co/bookius/backend v0.9.1-0.20261026100625-ad6c39b90981 h1:Y9s2jUEhExmBQKlBIBMxu8E0nWJsum1c0wH2MoXMJ2Q=
+github.com/sneat-co/bookius/backend v0.9.1-0.20261026100625-ad6c39b90981/go.mod h1:h5tkStpsa+Yp9yoh8e4TAYbPmXsYnzggDNEB7TMaDA4=
 github.com/sneat-co/calendarius/backend v0.6.2 h1:MrdIDmWnkywGJYkACtuGA4AqRJPNU2XH97C22plnEyw=
 github.com/sneat-co/calendarius/backend v0.6.2/go.mod h1:nvuYFB+HHh7qy6kXM2U0aPk5cd0KWvn0fk/cj4oq+yY=
 github.com/sneat-co/ext-contactus/backend v0.1.7 h1:dnXn+3BOpVBTNW2E9GUOZFgVmpnfuuVd8FsXfvZsKRE=

@@ -189,7 +189,7 @@ func TestEnsureTableBookingTypes_OptsIntoTheBookiusOverlapGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 	bookius := facade4bookius.NewFacade(db, facade4bookius.Options{})
-	bt, err := bookius.GetBookingType(ctx, bookingTypeID)
+	bt, err := bookius.GetBookingType(ctx, string(testVenueSpace), bookingTypeID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,5 +419,35 @@ func TestGetCustomerFavourites_DegradesToEmptyWhenThePreferenceStoreFails(t *tes
 	}
 	if len(favs) != 0 {
 		t.Errorf("got %v, want an empty list", favs)
+	}
+}
+
+func TestCancelReservationRefusesSameSpaceNonTableBooking(t *testing.T) {
+	svc, db := newBookiusTablesWithDB(t)
+	if err := svc.EnsureTableBookingTypes(t.Context(), testVenueSpace); err != nil {
+		t.Fatal(err)
+	}
+	bookius := facade4bookius.NewFacade(db, facade4bookius.Options{})
+	typ, err := bookius.CreateBookingType(t.Context(), facade4bookius.CreateBookingTypeRequest{SpaceID: string(testVenueSpace), Title: "Room", Slug: "same-space-room", DurationMinutes: 180, TargetKind: "meeting-room"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	requested, err := venueSlot(svc.location, testBookableDate, gridSlotStart, gridSlotEnd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	booking, err := bookius.CreateBooking(t.Context(), facade4bookius.CreateBookingRequest{SpaceID: string(testVenueSpace), BookingTypeID: typ.ID, RequestedSlot: requested, UserID: "organizer", VisitorName: "Organizer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.CancelReservation(t.Context(), testVenueSpace, booking.ID, "organizer"); err == nil {
+		t.Fatal("table adapter cancelled another resource's booking")
+	}
+	stored, err := bookius.GetBooking(t.Context(), string(testVenueSpace), booking.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.State != booking.State {
+		t.Fatal("refused cancellation changed reservation")
 	}
 }
