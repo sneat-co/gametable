@@ -305,3 +305,51 @@ func TestSentinelSurvivesTheWorkerChain(t *testing.T) {
 	assert.True(t, errors.Is(err, sentinel),
 		"errors.Is no longer finds a worker sentinel through dal4spaceus/dalgo: %v", err)
 }
+
+type failedFloorPlanPreloadDB struct {
+	dal.DB
+	failure       error
+	reads, writes int
+}
+type failedFloorPlanPreloadTx struct {
+	dal.ReadwriteTransaction
+	db *failedFloorPlanPreloadDB
+}
+
+func (db *failedFloorPlanPreloadDB) RunReadwriteTransaction(ctx context.Context, worker dal.RWTxWorker, opts ...dal.TransactionOption) error {
+	return db.DB.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return worker(ctx, &failedFloorPlanPreloadTx{ReadwriteTransaction: tx, db: db})
+	}, opts...)
+}
+func (tx *failedFloorPlanPreloadTx) GetMulti(context.Context, []dalrecord.Record) error {
+	tx.db.reads++
+	return tx.db.failure
+}
+func (tx *failedFloorPlanPreloadTx) Set(ctx context.Context, r dalrecord.Record) error {
+	tx.db.writes++
+	return tx.ReadwriteTransaction.Set(ctx, r)
+}
+func (tx *failedFloorPlanPreloadTx) Insert(ctx context.Context, r dalrecord.Record, opts ...dal.InsertOption) error {
+	tx.db.writes++
+	return tx.ReadwriteTransaction.Insert(ctx, r, opts...)
+}
+func TestFloorPlanFailedPreloadNeverInvokesWorker(t *testing.T) {
+	ctx, base := newFloorPlanTestSpace(t, testMember)
+	sentinel := errors.New("transactional preload unavailable")
+	db := &failedFloorPlanPreloadDB{DB: base, failure: sentinel}
+	member := userCtx(facade.WithSneatDB(ctx, db), testMember)
+	if plan, err := GetVenueFloorPlan(member, testSpaceID); !errors.Is(err, sentinel) || plan != nil {
+		t.Fatalf("get escaped failed preload: %+v %v", plan, err)
+	}
+	if plan, err := SaveVenueFloorPlan(member, testSpaceID, samplePlanRequest("")); !errors.Is(err, sentinel) || plan != nil {
+		t.Fatalf("save escaped failed preload: %+v %v", plan, err)
+	}
+	called := false
+	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(member, testSpaceID, venueModuleID, new(models4gametable.VenueFloorPlanDbo), func(facade.ContextWithUser, dal.ReadwriteTransaction, *venueModuleWorkerParams) error {
+		called = true
+		return nil
+	})
+	if !errors.Is(err, sentinel) || called || db.writes != 0 || db.reads != 3 {
+		t.Fatalf("preload failure reached callback: called=%v writes=%d reads=%d err=%v", called, db.writes, db.reads, err)
+	}
+}

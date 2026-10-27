@@ -77,7 +77,7 @@ func TestTableBookingTypeStore(t *testing.T) {
 	require.NoError(t, err)
 
 	// Add dummy record that does not match TableBookingTypeRef
-	dummyKey := record.NewKeyWithID(const4gametable.TableBookingTypesCollection, "dummy:key")
+	dummyKey := dal4gametable.NewTableBookingTypeKey(spaceID, "dummy:key")
 	dummyRec := record.NewRecordWithData(dummyKey, &struct{}{}).SetError(nil)
 	err = db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
 		return tx.Set(ctx, dummyRec)

@@ -105,11 +105,11 @@ func (r *TelegramBotRepository) listAll(ctx context.Context) ([]models4gametable
 	if err != nil {
 		return nil, err
 	}
-	q := dal.From(dal.NewRootCollectionRef(const4gametable.TelegramBotsCollection, "")).
+	q := dal.From(dal.NewCollectionRef(const4gametable.TelegramBotsCollection, "", gametableKey())).
 		NewQuery().
 		SelectIntoRecord(func() record.Record {
 			return record.NewRecordWithData(
-				record.NewIncompleteKey(const4gametable.TelegramBotsCollection, reflect.String, nil),
+				record.NewIncompleteKey(const4gametable.TelegramBotsCollection, reflect.String, gametableKey()),
 				new(models4gametable.TelegramBotSettings),
 			).SetError(nil)
 		})

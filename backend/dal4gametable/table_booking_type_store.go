@@ -36,9 +36,9 @@ func NewTableBookingTypeStoreWithProvider(db DBProvider) *TableBookingTypeStore 
 // TableBookingTypeEntry is one table's BookingType reference with its key.
 type TableBookingTypeEntry = record.DataWithID[string, *models4gametable.TableBookingTypeRef]
 
-// NewTableBookingTypeKey builds gametableTableBookingTypes/{spaceID}:{tableID}.
+// NewTableBookingTypeKey builds spaces/{spaceID}/ext/gametable/tableBookingTypes/{spaceID}:{tableID}.
 func NewTableBookingTypeKey(spaceID coretypes.SpaceID, tableID string) *record.Key {
-	return record.NewKeyWithID(const4gametable.TableBookingTypesCollection, string(spaceID)+":"+tableID)
+	return record.NewKeyWithParentAndID(spaceGametableKey(spaceID), const4gametable.TableBookingTypesCollection, string(spaceID)+":"+tableID)
 }
 
 func newTableBookingTypeEntry(spaceID coretypes.SpaceID, tableID string) (entry TableBookingTypeEntry) {
@@ -91,11 +91,11 @@ func (s *TableBookingTypeStore) ListForSpace(ctx context.Context, spaceID corety
 	if err != nil {
 		return nil, err
 	}
-	q := dal.From(dal.NewRootCollectionRef(const4gametable.TableBookingTypesCollection, "")).
+	q := dal.From(dal.NewCollectionRef(const4gametable.TableBookingTypesCollection, "", spaceGametableKey(spaceID))).
 		NewQuery().
 		SelectIntoRecord(func() record.Record {
 			return record.NewRecordWithData(
-				record.NewIncompleteKey(const4gametable.TableBookingTypesCollection, reflect.String, nil),
+				record.NewIncompleteKey(const4gametable.TableBookingTypesCollection, reflect.String, spaceGametableKey(spaceID)),
 				new(models4gametable.TableBookingTypeRef),
 			).SetError(nil)
 		})

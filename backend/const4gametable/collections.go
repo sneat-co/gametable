@@ -6,17 +6,17 @@ package const4gametable
 
 const (
 	// TelegramBotsCollection stores one TelegramBotSettings per venue Space,
-	// keyed by SpaceID. These are venue bot *connections*: before they were
+	// keyed by SpaceID beneath ext/gametable. These are venue bot *connections*: before they were
 	// persisted they lived in a process-local map and died with every Cloud
 	// Run instance.
-	TelegramBotsCollection = "gametableTelegramBots"
+	TelegramBotsCollection = "telegramBots"
 
 	// CustomerPreferencesCollection stores one CustomerPreferenceRecord per
-	// (SpaceID, UserID) pair — a player's favourite tables at one venue.
-	CustomerPreferencesCollection = "gametableCustomerPreferences"
+	// (SpaceID, UserID) pair beneath spaces/{spaceID}/ext/gametable.
+	CustomerPreferencesCollection = "customerPreferences"
 )
 
 // TableBookingTypesCollection maps a venue's physical tables to the Bookius
 // BookingType that represents each one, keyed {spaceID}:{tableID}. Decision
 // 0005 makes one table one BookingType with capacity 1.
-const TableBookingTypesCollection = "gametableTableBookingTypes"
+const TableBookingTypesCollection = "tableBookingTypes"

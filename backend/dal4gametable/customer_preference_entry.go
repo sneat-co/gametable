@@ -18,9 +18,9 @@ func NewCustomerPreferenceID(spaceID coretypes.SpaceID, userID string) string {
 	return string(spaceID) + ":" + userID
 }
 
-// NewCustomerPreferenceKey builds the key gametableCustomerPreferences/{spaceID}:{userID}.
+// NewCustomerPreferenceKey builds the key spaces/{spaceID}/ext/gametable/customerPreferences/{spaceID}:{userID}.
 func NewCustomerPreferenceKey(spaceID coretypes.SpaceID, userID string) *record.Key {
-	return record.NewKeyWithID(const4gametable.CustomerPreferencesCollection, NewCustomerPreferenceID(spaceID, userID))
+	return record.NewKeyWithParentAndID(spaceGametableKey(spaceID), const4gametable.CustomerPreferencesCollection, NewCustomerPreferenceID(spaceID, userID))
 }
 
 // NewCustomerPreferenceEntry builds an empty preferences entry.
