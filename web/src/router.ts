@@ -255,6 +255,7 @@ export function initRouter(): void {
 
   document.body.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest('a');
+    if (target?.hasAttribute('data-document')) return;
     if (target && target.getAttribute('href')?.startsWith('/')) {
       const href = target.getAttribute('href')!;
       if (!href.startsWith('//') && !href.startsWith('http') && !href.startsWith('mailto:')) {
