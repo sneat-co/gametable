@@ -8,7 +8,7 @@ export default defineConfig({
     target: 'es2022',
     rollupOptions: {
       input: {
-        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        index: fileURLToPath(new URL('./index.html', import.meta.url)),
         techStack: fileURLToPath(new URL('./about/tech-stack/index.html', import.meta.url)),
       },
     },
