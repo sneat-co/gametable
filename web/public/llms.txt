@@ -1,0 +1,8 @@
+# GameTable.space
+
+GameTable.space helps local gaming venues manage tables, game libraries, game nights, and tournament experiences.
+
+- Home: https://gametable.space/
+- Tech stack: https://gametable.space/about/tech-stack/
+- Venues: https://gametable.space/venues
+- Pricing: https://gametable.space/pricing

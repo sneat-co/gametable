@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>How GameTable.space is built | GameTable.space</title>
+    <meta name="description" content="See how GameTable.space connects a fast venue website, table and game-night tools, and the shared Sneat platform for local gaming communities." />
+    <link rel="canonical" href="https://gametable.space/about/tech-stack/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="How GameTable.space is built | GameTable.space" />
+    <meta property="og:description" content="A look at the website and product tools behind GameTable.space." />
+    <meta property="og:url" content="https://gametable.space/about/tech-stack/" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "AboutPage",
+        "name": "How GameTable.space is built",
+        "url": "https://gametable.space/about/tech-stack/",
+        "description": "The website and product tools behind GameTable.space.",
+        "breadcrumb": {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://gametable.space/" },
+            { "@type": "ListItem", "position": 2, "name": "Tech stack", "item": "https://gametable.space/about/tech-stack/" }
+          ]
+        }
+      }
+    </script>
+    <style>
+      .stack-page { max-width: 760px; margin: 0 auto; padding: clamp(2rem, 7vw, 5rem) 1.5rem; line-height: 1.75; }
+      .stack-page h1 { font-size: clamp(2.2rem, 6vw, 3.5rem); line-height: 1.12; margin: .5rem 0 1.5rem; }
+      .stack-page h2 { font-size: 1.45rem; margin: 2.4rem 0 .7rem; }
+      .stack-page p { margin: 0 0 1.1rem; color: var(--text-muted); }
+      .stack-page a { color: var(--accent-green); text-decoration: underline; text-underline-offset: 3px; }
+      .stack-page .eyebrow { color: var(--accent-green); font: 700 .8rem var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+      .stack-page .back { margin-top: 2.5rem; }
+      .stack-header { border-bottom: 1px solid var(--border-subtle); padding: 1.1rem 1.5rem; }
+      .stack-header a { color: var(--text-main); font-weight: 800; text-decoration: none; }
+      .stack-header span { color: var(--accent-green); }
+      .stack-footer { padding: 1.6rem 1.5rem; }
+      .stack-footer a { color: var(--text-main); }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="stack-header"><div class="container"><a href="/">GameTable<span>.space</span></a></div></header>
+    <main id="main" class="stack-page">
+      <nav aria-label="Breadcrumb"><a href="/">Home</a> / Tech stack</nav>
+      <p class="eyebrow">About GameTable.space</p>
+      <h1>How GameTable.space is built</h1>
+      <p>A tech stack is the set of tools used to build and run a product. GameTable.space helps game stores, cafés, and clubs manage their physical tables, game library, and nights that bring players together.</p>
+
+      <h2>This website</h2>
+      <p>The public site uses TypeScript and Vite. Its venue pages and on-table QR companion share the same browser app, while this page is prebuilt HTML so its content is available directly at its URL. Cloudflare serves the built files as static assets.</p>
+
+      <h2>The product</h2>
+      <p>The browser experience uses Ionic components where controls need to work well on a phone in the venue. A companion Angular app handles signed-in flows. Typed contracts connect GameTable's table and game-night views with the wider Sneat platform, so a venue can use the capabilities it needs.</p>
+
+      <h2>Our tools used here</h2>
+      <p><a href="https://sneat.co">Sneat</a> supplies shared identity and space concepts. GameTable also defines contracts for <a href="https://competios.com">Competios</a> competitions and for Sneat's booking, calendar, and asset extensions; those contracts keep the gaming experience connected to its underlying venue data.</p>
+
+      <p><strong>Related projects:</strong> <a href="https://sneat.club">Sneat Club</a> and <a href="https://eventius.app">Eventius</a> work with communities and events in other settings.</p>
+      <p class="back"><a href="/">← Back to GameTable.space</a></p>
+    </main>
+    <footer class="stack-footer"><div class="container">© 2026 Sneat Co. · <a href="/venues">Explore venues</a></div></footer>
+  </body>
+</html>
