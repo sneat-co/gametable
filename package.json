@@ -1,7 +1,7 @@
 {
   "name": "@sneat/gametable-frontend",
   "version": "0.0.0",
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.21.0",
   "license": "MIT",
   "scripts": {
     "generate:palette": "node scripts/generate-primeng-palette.mjs",
