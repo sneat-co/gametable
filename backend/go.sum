@@ -54,6 +54,7 @@ github.com/sneat-co/bookius/backend v0.9.1-0.20261026100625-ad6c39b90981 h1:Y9s2
 github.com/sneat-co/bookius/backend v0.9.1-0.20261026100625-ad6c39b90981/go.mod h1:h5tkStpsa+Yp9yoh8e4TAYbPmXsYnzggDNEB7TMaDA4=
 github.com/sneat-co/bookius/backend v0.12.10/go.mod h1:C0dZQdIQLhvkp5a2rihjOqOCrAw8wo9xpWlFD4bO2/g=
 github.com/sneat-co/bookius/backend v0.12.13/go.mod h1:uOPNHu+jPecW9MNrPz5o4pcWlQiS7T5xXQo9vl1WP/U=
+github.com/sneat-co/bookius/backend v0.12.14/go.mod h1:jPN+uRSrsSXeg2bZiBngN3o/6BQQBqe/akfcoFqULQU=
 github.com/sneat-co/calendarius/backend v0.6.2 h1:MrdIDmWnkywGJYkACtuGA4AqRJPNU2XH97C22plnEyw=
 github.com/sneat-co/calendarius/backend v0.6.2/go.mod h1:nvuYFB+HHh7qy6kXM2U0aPk5cd0KWvn0fk/cj4oq+yY=
 github.com/sneat-co/ext-contactus/backend v0.1.7 h1:dnXn+3BOpVBTNW2E9GUOZFgVmpnfuuVd8FsXfvZsKRE=
@@ -69,6 +70,7 @@ github.com/sneat-co/sneat-core-modules v0.103.1-0.20261026093642-6df28ff2af78 h1
 github.com/sneat-co/sneat-core-modules v0.103.1-0.20261026093642-6df28ff2af78/go.mod h1:PNFh1zn8SHIA1TPYxV5DQycj9WjCBvHVaXjMXat3wao=
 github.com/sneat-co/sneat-core-modules v0.116.0/go.mod h1:U66jp6Vzjkp0dZpbsedUx8Art042BmFz8yE00u+IU/w=
 github.com/sneat-co/sneat-core-modules v0.120.4/go.mod h1:9zeXy28CKxukyPhbxFGC2aAcTbBL9jfnNbI6An3jVUQ=
+github.com/sneat-co/sneat-core-modules v0.120.6/go.mod h1:9zeXy28CKxukyPhbxFGC2aAcTbBL9jfnNbI6An3jVUQ=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.4.1 h1:pyzKacfAWIYsnmIT/jRu3v7ebSzzohfaqYFA0i/9C4M=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.4.1/go.mod h1:hhRmH/myvpynoK/eQCHsHZSu6XJQK5TDlkc5QoelR3U=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.4.3 h1:b0GFBMwx31Zjy/yGebsPUL4rq0TLryeyXpmURwKM38U=
@@ -111,6 +113,8 @@ github.com/strongo/i18n v0.8.25 h1:FI6nztorQJSzeLrfe8eEyluhF5WYItg3jIZOg5SrP2M=
 github.com/strongo/i18n v0.8.25/go.mod h1:r9AIpVBL37N0TbpIKlGglBRmcE4ITGSRXj7L+vyRezs=
 github.com/strongo/logus v0.4.8 h1:FjkugmpUrcCauhdivt+mLX+dBnb3YignxvUFQhXGoOc=
 github.com/strongo/logus v0.4.8/go.mod h1:hcWg+clT6ypw8lyvZZIxpf4DVMpdYbm5jRtFyMot0xQ=
+github.com/strongo/logus v0.4.9 h1:r2e5P96M3oqBCm1MyDrVSrixQaFaSIYnNJi6StFT/Ag=
+github.com/strongo/logus v0.4.9/go.mod h1:ylHN4tfT7HJVrC6gHje95QU1Yf8iF/9GfzMx0T0Y0Rs=
 github.com/strongo/random v0.0.3 h1:R4XNjyBvlqL5Mln0meQO9d/Wy1SSN8CpCJ8sKSkIifw=
 github.com/strongo/random v0.0.3/go.mod h1:V/TldevwaA3XYhJApc5kQUmpAVUZhoEcsdl5m1+emx4=
 github.com/strongo/slice v0.3.14 h1:eEBTkfLbEilgOixoB1coXAecTBMp77oq7d/QnVp1CRk=
