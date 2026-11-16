@@ -3,7 +3,7 @@ module github.com/sneat-co/gametable/backend
 go 1.27.0
 
 require (
-	github.com/dal-go/dalgo v0.102.1
+	github.com/dal-go/dalgo v0.102.4
 	github.com/dal-go/record v0.1.5
 	github.com/sneat-co/bookius/backend v0.9.1-0.20261026100625-ad6c39b90981
 	github.com/sneat-co/calendarius/backend v0.6.2
