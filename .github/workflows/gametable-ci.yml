@@ -97,7 +97,7 @@ jobs:
           # Pinned exact rather than a bare '22': setup-node can serve a
           # runner-cached patch, and a reproducible toolchain is worth more
           # here than tracking the newest 22.x.
-          node-version: '26.13.0'
+          node-version: '26.13.1'
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install dependencies
@@ -124,10 +124,10 @@ jobs:
           # Matches "packageManager" in package.json. A floating pnpm@11 has
           # previously self-installed a broken version mid-run across this
           # fleet, so this stays pinned and in sync by hand.
-          version: 12.18.0
+          version: 12.21.0
       - uses: actions/setup-node@v7
         with:
-          node-version: '26.13.0'
+          node-version: '26.13.1'
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -178,7 +178,7 @@ jobs:
     # This workflow owns the GOPRIVATE credential rewrite that fixes it, and
     # brings lint and the fleet's standard Go gates with it. competios calls it
     # the same way.
-    uses: strongo/cicd/.github/workflows/workflow.yml@d015321b71acdf578f853ae65998efcb7f2849bb # v1.14.8
+    uses: strongo/cicd/.github/workflows/workflow.yml@d0814eb1276ed093b4695a980a52fef043739e0b # v1.25.2
     permissions:
       contents: write
     secrets:
@@ -275,10 +275,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
         with:
-          version: 12.18.0
+          version: 12.21.0
       - uses: actions/setup-node@v7
         with:
-          node-version: '26.13.0'
+          node-version: '26.13.1'
 
       # Both workspaces are installed with their own manager. The Angular build
       # runs from the root pnpm workspace; web/ builds from its own npm
