@@ -67,8 +67,9 @@ func checkSpaceID(spaceID coretypes.SpaceID) error {
 // dal4spaceus.RunModuleSpaceWorkerWithUserCtx loads the Space and compares the
 // signed-in user against Space.Data.UserIDs before it opens a transaction, and
 // params.GetRecords compares them again inside it. A space that does not exist
-// comes back as a dalgo not-found, which the HTTP layer answers as 404 — a fact
-// about the URL, not about the caller's membership.
+// returns the same ErrNotSpaceMember refusal (wrapping facade.ErrUnauthorized)
+// as a space the caller is not in, so the HTTP layer answers 403 and does not
+// reveal whether a space exists (sneat-core-modules#416).
 //
 // The spaceId in the path is an untrusted lookup key and nothing more. Nothing
 // here trusts it for anything but naming the record to check.

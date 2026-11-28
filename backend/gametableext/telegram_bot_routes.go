@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 
-	dalrecord "github.com/dal-go/record"
 	"github.com/sneat-co/gametable/backend/facade4gametable"
 	"github.com/sneat-co/gametable/backend/models4gametable"
 	"github.com/sneat-co/sneat-go-core/apicore"
@@ -127,8 +126,9 @@ func handleDisconnectTelegramBot(w http.ResponseWriter, r *http.Request) {
 }
 
 // returnTelegramBotError maps a facade error onto a status the operator console
-// can act on: 403 means "you are not a member of this venue", 404 means "no such
-// venue", 400 means "that token is not a bot token".
+// can act on: 403 means "you are not a member of this venue" (including when
+// the space does not exist, so space existence is not revealed), 400 means
+// "that token is not a bot token".
 //
 // It goes through writeRouteError rather than apicore.ReturnStatus for the
 // reasons that function documents — chiefly that ReturnStatus flattens a 403
@@ -136,11 +136,10 @@ func handleDisconnectTelegramBot(w http.ResponseWriter, r *http.Request) {
 func returnTelegramBotError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, facade.ErrUnauthorized):
+		// Covers both non-members and unknown spaces: dal4spaceus returns
+		// ErrNotSpaceMember for a missing Space so the response does not reveal
+		// whether a Space exists (sneat-core-modules#416).
 		writeRouteError(w, r, http.StatusForbidden, "forbidden", err.Error())
-	case dalrecord.IsNotFound(err):
-		// The space itself is not there. That is a fact about the URL, not a
-		// fault in the request body or the caller's membership.
-		writeRouteError(w, r, http.StatusNotFound, "not_found", "no such venue space")
 	case validation.IsBadRequestError(err):
 		writeRouteError(w, r, http.StatusBadRequest, "bad_request", err.Error())
 	case errors.Is(err, facade4gametable.ErrTelegramRefused):

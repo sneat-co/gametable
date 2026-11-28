@@ -237,17 +237,18 @@ func TestHandleGetVenueFloorPlan_MissingSpaceIDIsBadRequest(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 }
 
-// A space that does not exist is a fact about the URL, not a bad body and not a
-// membership problem.
-func TestHandleGetVenueFloorPlan_UnknownSpaceIsNotFound(t *testing.T) {
+// A space that does not exist gets the same 403 refusal as a space the caller
+// is not a member of, so the response does not reveal whether a space exists
+// (dal4spaceus / sneat-core-modules#416).
+func TestHandleGetVenueFloorPlan_UnknownSpaceIsForbidden(t *testing.T) {
 	ctx := newVenueRouteSpace(t, venueRouteMember)
 	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteMember))
 
 	w := httptest.NewRecorder()
 	handleGetVenueFloorPlan(w, httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/no_such_venue/floor_plan", nil))
 
-	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
-	assert.Contains(t, w.Body.String(), "not_found")
+	assert.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "forbidden")
 }
 
 // A 500 is the one branch whose error text has not been shaped for an audience:
