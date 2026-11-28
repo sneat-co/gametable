@@ -64,12 +64,15 @@ func checkSpaceID(spaceID coretypes.SpaceID) error {
 //
 // It is the whole authorization decision for the venue bot routes, and it is
 // deliberately the SAME mechanism the floor plan uses rather than a second one:
-// dal4spaceus.RunModuleSpaceWorkerWithUserCtx loads the Space and compares the
-// signed-in user against Space.Data.UserIDs before it opens a transaction, and
-// params.GetRecords compares them again inside it. A space that does not exist
-// returns the same ErrNotSpaceMember refusal (wrapping facade.ErrUnauthorized)
-// as a space the caller is not in, so the HTTP layer answers 403 and does not
-// reveal whether a space exists (sneat-core-modules#416).
+// dal4spaceus.RunModuleSpaceWorkerWithUserCtx loads the Space before opening a
+// transaction, and params.RequireSpaceMember checks Space.Data.UserIDs inside
+// the transaction regardless of Space type (including SpaceTypeSystem, which
+// authorizeSpaceAccess and GetRecords otherwise exempt for any signed-in user).
+// A space that does not exist, an ordinary space the caller is not in, and a
+// system space the caller is not in all return the unwrapped ErrNotSpaceMember
+// refusal (via dal4spaceus.AsSpaceMemberRefusal, wrapping facade.ErrUnauthorized),
+// so the HTTP layer answers 403 with a byte-identical body and does not reveal
+// whether a space exists or its type (sneat-core-modules#416).
 //
 // The spaceId in the path is an untrusted lookup key and nothing more. Nothing
 // here trusts it for anything but naming the record to check.
@@ -82,9 +85,13 @@ func RequireVenueMember(ctx facade.ContextWithUser, spaceID coretypes.SpaceID) e
 	if err := checkSpaceID(spaceID); err != nil {
 		return err
 	}
-	return dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, spaceID, venueModuleID,
+	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, spaceID, venueModuleID,
 		new(models4gametable.VenueFloorPlanDbo),
 		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *venueModuleWorkerParams) error {
+			if err := params.RequireSpaceMember(ctx, tx); err != nil {
+				return err
+			}
 			return params.GetRecords(ctx, tx)
 		})
+	return dal4spaceus.AsSpaceMemberRefusal(err)
 }

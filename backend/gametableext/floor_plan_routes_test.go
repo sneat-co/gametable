@@ -237,6 +237,26 @@ func TestHandleGetVenueFloorPlan_MissingSpaceIDIsBadRequest(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 }
 
+func insertSystemRouteSpace(t *testing.T, ctx context.Context, spaceID coretypes.SpaceID, memberIDs ...string) {
+	t.Helper()
+	db, err := facade.GetSneatDB(ctx)
+	require.NoError(t, err)
+
+	space := dbo4spaceus.NewSpaceEntry(spaceID)
+	space.Data.Type = coretypes.SpaceTypeSystem
+	space.Data.Title = "System Space"
+	space.Data.Status = dbmodels.StatusActive
+	space.Data.UserIDs = memberIDs
+	space.Data.CreatedAt = time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+	space.Data.CreatedBy = memberIDs[0]
+	space.Data.IncreaseVersion(time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC), memberIDs[0])
+
+	require.NoError(t, space.Data.Validate())
+	require.NoError(t, db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return tx.Insert(ctx, space.Record)
+	}))
+}
+
 // A space that does not exist gets the same 403 refusal as a space the caller
 // is not a member of, so the response does not reveal whether a space exists
 // (dal4spaceus / sneat-core-modules#416).
@@ -249,6 +269,51 @@ func TestHandleGetVenueFloorPlan_UnknownSpaceIsForbidden(t *testing.T) {
 
 	assert.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
 	assert.Contains(t, w.Body.String(), "forbidden")
+}
+
+// A system Space is still member-gated on GameTable routes: a signed-in
+// non-member gets 403 with a body byte-identical to an unknown Space so neither
+// space existence nor space type leaks, and PUT writes nothing.
+func TestFloorPlanRoutes_SystemSpaceNonMemberMatchesUnknownSpace(t *testing.T) {
+	const systemSpaceID = coretypes.SpaceID("system_catalog")
+	const unknownSpaceID = coretypes.SpaceID("no_such_venue")
+
+	ctx := newVenueRouteSpace(t, venueRouteMember)
+	insertSystemRouteSpace(t, ctx, systemSpaceID, venueRouteMember)
+	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteOutsider))
+
+	t.Run("GET", func(t *testing.T) {
+		wSys := httptest.NewRecorder()
+		handleGetVenueFloorPlan(wSys, httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/"+string(systemSpaceID)+"/floor_plan", nil))
+
+		wUnknown := httptest.NewRecorder()
+		handleGetVenueFloorPlan(wUnknown, httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/"+string(unknownSpaceID)+"/floor_plan", nil))
+
+		assert.Equal(t, http.StatusForbidden, wSys.Code, wSys.Body.String())
+		assert.Equal(t, http.StatusForbidden, wUnknown.Code, wUnknown.Body.String())
+		assert.Equal(t, wUnknown.Body.String(), wSys.Body.String())
+	})
+
+	t.Run("PUT", func(t *testing.T) {
+		wSys := httptest.NewRecorder()
+		handlePutVenueFloorPlan(wSys, httptest.NewRequest(http.MethodPut, "/v0/gametable/spaces/"+string(systemSpaceID)+"/floor_plan", floorPlanPutBody(t, "")))
+
+		wUnknown := httptest.NewRecorder()
+		handlePutVenueFloorPlan(wUnknown, httptest.NewRequest(http.MethodPut, "/v0/gametable/spaces/"+string(unknownSpaceID)+"/floor_plan", floorPlanPutBody(t, "")))
+
+		assert.Equal(t, http.StatusForbidden, wSys.Code, wSys.Body.String())
+		assert.Equal(t, http.StatusForbidden, wUnknown.Code, wUnknown.Body.String())
+		assert.Equal(t, wUnknown.Body.String(), wSys.Body.String())
+
+		// Verify the refused PUT wrote nothing to the system Space.
+		stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteMember))
+		wCheck := httptest.NewRecorder()
+		handleGetVenueFloorPlan(wCheck, httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/"+string(systemSpaceID)+"/floor_plan", nil))
+		require.Equal(t, http.StatusOK, wCheck.Code, wCheck.Body.String())
+		var plan models4gametable.VenueFloorPlanDbo
+		require.NoError(t, json.NewDecoder(wCheck.Body).Decode(&plan))
+		assert.Empty(t, plan.Placements)
+	})
 }
 
 // A 500 is the one branch whose error text has not been shaped for an audience:
