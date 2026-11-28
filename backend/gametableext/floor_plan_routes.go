@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 
-	dalrecord "github.com/dal-go/record"
 	"github.com/sneat-co/gametable/backend/facade4gametable"
 	"github.com/sneat-co/gametable/backend/models4gametable"
 	"github.com/sneat-co/sneat-go-core/apicore"
@@ -105,11 +104,10 @@ func returnFloorPlanError(w http.ResponseWriter, r *http.Request, err error) {
 	case facade4gametable.IsFloorPlanConflict(err):
 		writeRouteError(w, r, http.StatusConflict, "floor_plan_conflict", err.Error())
 	case errors.Is(err, facade.ErrUnauthorized):
+		// Covers both non-members and unknown spaces: dal4spaceus returns
+		// ErrNotSpaceMember for a missing Space so the response does not reveal
+		// whether a Space exists (sneat-core-modules#416).
 		writeRouteError(w, r, http.StatusForbidden, "forbidden", err.Error())
-	case dalrecord.IsNotFound(err):
-		// The space itself is not there. That is a fact about the URL, not a
-		// fault in the request body or the caller's membership.
-		writeRouteError(w, r, http.StatusNotFound, "not_found", "no such venue space")
 	case validation.IsBadRequestError(err):
 		writeRouteError(w, r, http.StatusBadRequest, "bad_request", err.Error())
 	default:

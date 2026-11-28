@@ -44,9 +44,11 @@ func GetVenueFloorPlan(ctx facade.ContextWithUser, spaceID coretypes.SpaceID) (*
 	var decided error
 	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, spaceID, venueModuleID,
 		new(models4gametable.VenueFloorPlanDbo),
-		func(_ facade.ContextWithUser, _ dal.ReadwriteTransaction, params *venueModuleWorkerParams) error {
+		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *venueModuleWorkerParams) error {
 			decided = nil
-			// The runner loaded and authorized this transaction snapshot before calling us.
+			if err := params.RequireSpaceMember(ctx, tx); err != nil {
+				return err
+			}
 			// Nothing is marked as changed, so this transaction writes nothing.
 			plan, readErr := withDefaults(params.SpaceModuleEntry.Data)
 			if readErr != nil {
@@ -57,7 +59,7 @@ func GetVenueFloorPlan(ctx facade.ContextWithUser, spaceID coretypes.SpaceID) (*
 			return nil
 		})
 	if err != nil {
-		return nil, preferDecided(decided, err)
+		return nil, preferDecided(decided, dal4spaceus.AsSpaceMemberRefusal(err))
 	}
 	return result, nil
 }
@@ -87,9 +89,11 @@ func SaveVenueFloorPlan(
 	var decided error
 	err := dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, spaceID, venueModuleID,
 		new(models4gametable.VenueFloorPlanDbo),
-		func(_ facade.ContextWithUser, _ dal.ReadwriteTransaction, params *venueModuleWorkerParams) error {
+		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *venueModuleWorkerParams) error {
 			decided = nil
-			// The runner loaded and authorized this transaction snapshot before calling us.
+			if err := params.RequireSpaceMember(ctx, tx); err != nil {
+				return err
+			}
 			stored := params.SpaceModuleEntry.Data
 			if stored.UpdatedAt != request.ExpectedUpdatedAt {
 				decided = fmt.Errorf(
@@ -110,7 +114,7 @@ func SaveVenueFloorPlan(
 			return nil
 		})
 	if err != nil {
-		return nil, preferDecided(decided, err)
+		return nil, preferDecided(decided, dal4spaceus.AsSpaceMemberRefusal(err))
 	}
 	return saved, nil
 }

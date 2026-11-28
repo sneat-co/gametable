@@ -12,6 +12,7 @@ import (
 	"github.com/dal-go/dalgo/dal"
 	"github.com/sneat-co/gametable/backend/dal4gametable"
 	"github.com/sneat-co/gametable/backend/models4gametable"
+	"github.com/sneat-co/sneat-core-modules/spaceus/dal4spaceus"
 	"github.com/sneat-co/sneat-core-modules/spaceus/dbo4spaceus"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/facade"
@@ -141,6 +142,29 @@ func TestTelegramIntegrationService_RefusesANonMember(t *testing.T) {
 	err = service.DisconnectBot(outsider, testSpaceID)
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, facade.ErrUnauthorized), "disconnect: %v", err)
+}
+
+func TestTelegramIntegrationService_RefusesNonMemberOnSystemSpace(t *testing.T) {
+	const systemSpaceID = coretypes.SpaceID("system_catalog")
+	ctx, db := newFloorPlanTestSpace(t, testMember)
+	insertSystemTestSpace(t, ctx, db, systemSpaceID, testMember)
+
+	outsider := userCtx(ctx, testOutside)
+	client := &mockHTTPClient{getMeBody: getMeOK()}
+	service := newTelegramService(client)
+
+	_, err := service.ValidateAndConnectBot(outsider, systemSpaceID, testBotToken, "https://sneat.app")
+	require.ErrorIs(t, err, dal4spaceus.ErrNotSpaceMember)
+	assert.Equal(t, dal4spaceus.ErrNotSpaceMember.Error(), err.Error())
+	assert.Zero(t, client.calls, "a non-member's token must never reach Telegram")
+
+	_, err = service.GetBotStatus(outsider, systemSpaceID)
+	require.ErrorIs(t, err, dal4spaceus.ErrNotSpaceMember)
+	assert.Equal(t, dal4spaceus.ErrNotSpaceMember.Error(), err.Error())
+
+	err = service.DisconnectBot(outsider, systemSpaceID)
+	require.ErrorIs(t, err, dal4spaceus.ErrNotSpaceMember)
+	assert.Equal(t, dal4spaceus.ErrNotSpaceMember.Error(), err.Error())
 }
 
 // dal4spaceus SKIPS its membership check for an EMPTY user id, so without an

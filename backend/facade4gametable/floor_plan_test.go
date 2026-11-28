@@ -178,6 +178,46 @@ func TestGetVenueFloorPlan_RejectsNonMember(t *testing.T) {
 		"a non-member read must be unauthorized, got: %v", err)
 }
 
+func insertSystemTestSpace(t *testing.T, ctx context.Context, db dal.DB, spaceID coretypes.SpaceID, memberIDs ...string) {
+	t.Helper()
+	space := dbo4spaceus.NewSpaceEntry(spaceID)
+	space.Data.Type = coretypes.SpaceTypeSystem
+	space.Data.Title = "System Space"
+	space.Data.Status = dbmodels.StatusActive
+	space.Data.UserIDs = memberIDs
+	space.Data.CreatedAt = testCreatedAt()
+	space.Data.CreatedBy = memberIDs[0]
+	space.Data.IncreaseVersion(testCreatedAt(), memberIDs[0])
+
+	require.NoError(t, space.Data.Validate(), "the system test space itself must be valid")
+	require.NoError(t, db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return tx.Insert(ctx, space.Record)
+	}))
+}
+
+func TestVenueFloorPlan_RejectsNonMemberOnSystemSpace(t *testing.T) {
+	const systemSpaceID = coretypes.SpaceID("system_catalog")
+	ctx, db := newFloorPlanTestSpace(t, testMember)
+	insertSystemTestSpace(t, ctx, db, systemSpaceID, testMember)
+
+	outsider := userCtx(ctx, testOutside)
+
+	_, getErr := GetVenueFloorPlan(outsider, systemSpaceID)
+	require.ErrorIs(t, getErr, dal4spaceus.ErrNotSpaceMember)
+	assert.Equal(t, dal4spaceus.ErrNotSpaceMember.Error(), getErr.Error(),
+		"system space non-member read refusal must be unwrapped ErrNotSpaceMember")
+
+	_, saveErr := SaveVenueFloorPlan(outsider, systemSpaceID, samplePlanRequest(""))
+	require.ErrorIs(t, saveErr, dal4spaceus.ErrNotSpaceMember)
+	assert.Equal(t, dal4spaceus.ErrNotSpaceMember.Error(), saveErr.Error(),
+		"system space non-member write refusal must be unwrapped ErrNotSpaceMember")
+
+	// Nothing was written to the system space.
+	got, err := GetVenueFloorPlan(userCtx(ctx, testMember), systemSpaceID)
+	require.NoError(t, err)
+	assert.Empty(t, got.Placements)
+}
+
 func TestSaveVenueFloorPlan_RejectsOverCapPlan(t *testing.T) {
 	ctx, _ := newFloorPlanTestSpace(t, testMember)
 	member := userCtx(ctx, testMember)

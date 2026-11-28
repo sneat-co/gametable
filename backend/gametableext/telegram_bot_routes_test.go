@@ -294,8 +294,10 @@ func TestHandleGetTelegramBotStatus_MissingSpaceIDIsBadRequest(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 }
 
-// A space that does not exist is a fact about the URL, not a membership problem.
-func TestHandleGetTelegramBotStatus_UnknownSpaceIsNotFound(t *testing.T) {
+// A space that does not exist gets the same 403 refusal as a space the caller
+// is not a member of, so the response does not reveal whether a space exists
+// (dal4spaceus / sneat-core-modules#416).
+func TestHandleGetTelegramBotStatus_UnknownSpaceIsForbidden(t *testing.T) {
 	ctx := newVenueRouteSpace(t, venueRouteMember)
 	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteMember))
 	stubTelegramService(t, stubGetMeOK)
@@ -304,8 +306,72 @@ func TestHandleGetTelegramBotStatus_UnknownSpaceIsNotFound(t *testing.T) {
 	handleGetTelegramBotStatus(w,
 		httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/no_such_venue/telegram_bot/status", nil))
 
-	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
-	assert.Contains(t, w.Body.String(), "not_found")
+	assert.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "forbidden")
+}
+
+// A system Space is still member-gated on venue bot routes: a signed-in
+// non-member gets 403 with a body byte-identical to an unknown Space so neither
+// space existence nor space type leaks, and Telegram is never called.
+func TestTelegramBotRoutes_SystemSpaceNonMemberMatchesUnknownSpace(t *testing.T) {
+	const systemSpaceID = coretypes.SpaceID("system_catalog")
+	const unknownSpaceID = coretypes.SpaceID("no_such_venue")
+
+	ctx := newVenueRouteSpace(t, venueRouteMember)
+	insertSystemRouteSpace(t, ctx, systemSpaceID, venueRouteMember)
+	stubVerification(t, facade.NewContextWithUserID(ctx, venueRouteOutsider))
+
+	postConnectFor := func(spaceID coretypes.SpaceID) *http.Request {
+		body := connectBody(t, testBotToken)
+		r := httptest.NewRequest(http.MethodPost, "/v0/gametable/spaces/"+string(spaceID)+"/telegram_bot/connect", body)
+		r.ContentLength = int64(body.Len())
+		return r
+	}
+
+	t.Run("connect", func(t *testing.T) {
+		api := stubTelegramService(t, stubGetMeOK)
+
+		wSys := httptest.NewRecorder()
+		handleConnectTelegramBot(wSys, postConnectFor(systemSpaceID))
+
+		wUnknown := httptest.NewRecorder()
+		handleConnectTelegramBot(wUnknown, postConnectFor(unknownSpaceID))
+
+		assert.Equal(t, http.StatusForbidden, wSys.Code, wSys.Body.String())
+		assert.Equal(t, http.StatusForbidden, wUnknown.Code, wUnknown.Body.String())
+		assert.Equal(t, wUnknown.Body.String(), wSys.Body.String())
+		assert.Zero(t, api.calls, "a refused connect must not reach Telegram")
+	})
+
+	t.Run("status", func(t *testing.T) {
+		api := stubTelegramService(t, stubGetMeOK)
+
+		wSys := httptest.NewRecorder()
+		handleGetTelegramBotStatus(wSys, httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/"+string(systemSpaceID)+"/telegram_bot/status", nil))
+
+		wUnknown := httptest.NewRecorder()
+		handleGetTelegramBotStatus(wUnknown, httptest.NewRequest(http.MethodGet, "/v0/gametable/spaces/"+string(unknownSpaceID)+"/telegram_bot/status", nil))
+
+		assert.Equal(t, http.StatusForbidden, wSys.Code, wSys.Body.String())
+		assert.Equal(t, http.StatusForbidden, wUnknown.Code, wUnknown.Body.String())
+		assert.Equal(t, wUnknown.Body.String(), wSys.Body.String())
+		assert.Zero(t, api.calls)
+	})
+
+	t.Run("disconnect", func(t *testing.T) {
+		api := stubTelegramService(t, stubGetMeOK)
+
+		wSys := httptest.NewRecorder()
+		handleDisconnectTelegramBot(wSys, httptest.NewRequest(http.MethodPost, "/v0/gametable/spaces/"+string(systemSpaceID)+"/telegram_bot/disconnect", nil))
+
+		wUnknown := httptest.NewRecorder()
+		handleDisconnectTelegramBot(wUnknown, httptest.NewRequest(http.MethodPost, "/v0/gametable/spaces/"+string(unknownSpaceID)+"/telegram_bot/disconnect", nil))
+
+		assert.Equal(t, http.StatusForbidden, wSys.Code, wSys.Body.String())
+		assert.Equal(t, http.StatusForbidden, wUnknown.Code, wUnknown.Body.String())
+		assert.Equal(t, wUnknown.Body.String(), wSys.Body.String())
+		assert.Zero(t, api.calls)
+	})
 }
 
 // Telegram's own refusal reaches the operator, who is the only one who can fix
