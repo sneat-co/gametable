@@ -49,8 +49,8 @@ github.com/mschoch/smat v0.2.0/go.mod h1:kc9mz7DoBKqDyiRL7VZN8KvXQMWeTaVnttLRXOl
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/rogpeppe/go-internal v1.16.0 h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWbZV6S5g=
 github.com/rogpeppe/go-internal v1.16.0/go.mod h1:DrUVZyrJU+txYW5/1kwtXQSMFio52ZOxX7yM1VHvnxs=
-github.com/sneat-co/bookius/backend v0.12.35 h1:pwocR7XIpWLNnxKhwp7qNtoTXSBCLUHttycotlfy198=
-github.com/sneat-co/bookius/backend v0.12.35/go.mod h1:Noy7QeYJr9AFLl6631Y9oe+4HQAWoJo/Wr06dgKTEq4=
+github.com/sneat-co/bookius/backend v0.12.36 h1:tOg76TZPJsIj3hCnBaVxudc/pexJmzkEy+aOtuVQ6Qc=
+github.com/sneat-co/bookius/backend v0.12.36/go.mod h1:rFtjPXZyrAsiTRwwqd3VbQOQgrlXQVrHxA0g2v5FfBg=
 github.com/sneat-co/calendarius/backend v0.23.33 h1:st/Lf0A9N/1d0Ra8/Z0gNqBKpqLBKW+R6uPqtxm6xak=
 github.com/sneat-co/calendarius/backend v0.23.33/go.mod h1:Tkksju8bFybpgTFfjvmqhNTgiq65jxM5D6c+1CRjIUs=
 github.com/sneat-co/sneat-core-modules v0.141.2 h1:q0GDYA9aCyiblUVjB1xc6lQA1ktrjccHGD3eya6a1Vw=
@@ -63,8 +63,8 @@ github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf
 github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf1035b7e6/go.mod h1:aF74sNNs6PPD1tyoOU0XGPLTWaypLnY2xXDcGZKFqZA=
 github.com/sneat-co/sneat-ext-contracts/media v0.1.2 h1:xskxD0M5c3yiA/GPr12he3XJDbYogjOuB7yB0GDc1FI=
 github.com/sneat-co/sneat-ext-contracts/media v0.1.2/go.mod h1:h9Oe1tfafplZzHu8JhDNmyHkKKiYSP77qKPH6TAFj9k=
-github.com/sneat-co/sneat-go-core v0.89.4 h1:k5McizInn3w9+ar+70bD+6b5asl5dUQKhBr5tnqQohI=
-github.com/sneat-co/sneat-go-core v0.89.4/go.mod h1:/sDxMdLTFRxK5xSj1xiLOOvoyy7HEKGER5+Jzb9F+Ko=
+github.com/sneat-co/sneat-go-core v0.90.0 h1:/VKPx1pjdRCzI0QI4XZXFQ20xszJ5SHVNlj5axx+FtQ=
+github.com/sneat-co/sneat-go-core v0.90.0/go.mod h1:/sDxMdLTFRxK5xSj1xiLOOvoyy7HEKGER5+Jzb9F+Ko=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/testify v1.5.1/go.mod h1:5W2xD1RspED5o8YsWQXVCued0rvSQ+mT+I5cxcmMvtA=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
