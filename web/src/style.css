@@ -511,6 +511,27 @@ header#main-site-header {
   font-size: 0.85rem;
 }
 
+[data-sign-out][aria-disabled='true'] {
+  cursor: wait;
+  opacity: .7;
+}
+
+.sign-out-error {
+  flex-basis: 100%;
+  margin: 0;
+  padding: .5rem 1rem;
+  border-inline-start: 3px solid var(--accent-rose);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: .85rem;
+}
+
+.sign-out-error:empty {
+  position: absolute;
+  padding: 0;
+  border: 0;
+}
+
 /* Hero Section with Ambient Live Gaming Photography */
 .hero-section {
   padding: 5.5rem 0 4.5rem;

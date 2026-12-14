@@ -111,12 +111,23 @@ function setSneatAuthUser(user: FirebaseUser | null): SneatUser | null {
   return inMemoryAuthUser;
 }
 
-export async function logoutSneatUser(): Promise<void> {
-  try {
-    await fbSignOut(getFirebaseAuth());
-  } catch {
-    console.warn('Could not sign out. Please try again.');
-  }
+export function attachSneatLogoutEvents(): void {
+  const button = document.querySelector<HTMLButtonElement>('[data-sign-out]');
+  const feedback = document.getElementById('sign-out-error');
+  if (!button || !feedback) return;
+
+  button.onclick = async () => {
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    button.setAttribute('aria-disabled', 'true');
+    feedback.textContent = '';
+    try {
+      await fbSignOut(getFirebaseAuth());
+    } catch {
+      feedback.textContent = 'Sign-out didn’t finish. You may still be signed in. Try again.';
+    } finally {
+      button.removeAttribute('aria-disabled');
+    }
+  };
 }
 
 function removeLegacyBrowserProfile(): void {

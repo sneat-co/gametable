@@ -2,6 +2,7 @@ import type { SneatSignInActions } from "@sneat/auth-ui/web-component/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   attachSneatLoginEvents,
+  attachSneatLogoutEvents,
   getSneatAuthUser,
   initFirebaseAuthListener,
   renderSneatLoginView,
@@ -182,4 +183,53 @@ it("discards the legacy profile, restores the Firebase session, and clears it on
   expect(onUserChanged).toHaveBeenLastCalledWith(null, profile);
   expect(renderSneatLoginView()).toContain("<sneat-sign-in");
   expect(storage.setItem).not.toHaveBeenCalled();
+});
+
+it("announces failed sign-out and allows the same control to retry", async () => {
+  const buttonAttributes = new Map<string, string>();
+  const button = {
+    onclick: null as (() => Promise<void>) | null,
+    getAttribute: (name: string) => buttonAttributes.get(name),
+    setAttribute: (name: string, value: string) =>
+      buttonAttributes.set(name, value),
+    removeAttribute: (name: string) => buttonAttributes.delete(name),
+  };
+  const error = { textContent: "" };
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("document", {
+    querySelector: () => button,
+    getElementById: (id: string) => (id === "sign-out-error" ? error : null),
+  });
+  initFirebaseAuthListener();
+  const observe = firebase.onAuthStateChanged.mock.lastCall?.[1];
+  const user = { uid: "fixture-operator", displayName: "Fixture Operator" };
+  firebase.auth.currentUser = user;
+  observe(user);
+
+  firebase.signOut
+    .mockImplementationOnce(async () => {
+      // Firebase can clear its in-memory user before the durable session
+      // removal fails, and only notifies listeners after both steps succeed.
+      firebase.auth.currentUser = null;
+      throw new Error("fixture browser persistence detail");
+    })
+    .mockImplementationOnce(async () => observe(null));
+
+  attachSneatLogoutEvents();
+  const failingSignOut = button.onclick?.();
+  expect(buttonAttributes.get("aria-disabled")).toBe("true");
+  attachSneatLogoutEvents();
+  await button.onclick?.();
+  expect(firebase.signOut).toHaveBeenCalledOnce();
+  await failingSignOut;
+  expect(error.textContent).toBe(
+    "Sign-out didn’t finish. You may still be signed in. Try again.",
+  );
+  expect(buttonAttributes.has("aria-disabled")).toBe(false);
+  expect(getSneatAuthUser()?.uid).toBe(user.uid);
+
+  await button.onclick?.();
+  expect(firebase.signOut).toHaveBeenCalledTimes(2);
+  expect(error.textContent).toBe("");
+  expect(getSneatAuthUser()).toBeNull();
 });
