@@ -552,12 +552,7 @@ export function attachVenueRegisterEvents(): void {
 
   // Sign out button
   document.getElementById('reg-auth-signout-btn')?.addEventListener('click', () => {
-    logoutSneatUser();
-    const appRoot = document.getElementById('app-root');
-    if (appRoot) {
-      appRoot.innerHTML = renderVenueRegistrationView();
-      attachVenueRegisterEvents();
-    }
+    void logoutSneatUser();
   });
 
   const form = document.getElementById('venue-reg-form') as HTMLFormElement;

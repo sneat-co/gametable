@@ -57,6 +57,20 @@ Given an event on the console
 When staff clicks "Copy WhatsApp Link"
 Then formatted text with title, time, location, and short URL is copied to the clipboard.
 
+## Storage layout
+
+Firebase Auth owns the browser session and its persistence. The GameTable web
+app derives a display profile in each tab's memory from the current Firebase
+user and clears it when Firebase reports sign-out. The profile contains account
+display fields such as UID, email, and name. The registration draft stays in
+its existing session storage.
+
+At startup the web app removes the retired `localStorage` key
+`sneat_gametable_auth_user` when present. This cleanup adds zero server reads
+or writes.
+
+**Owner approval, 2026-12-14** — “Yes, remove the duplicate browser profile”.
+
 ## Open Questions
 
 None at this time.

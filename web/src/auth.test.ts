@@ -4,7 +4,7 @@ import {
   attachSneatLoginEvents,
   getSneatAuthUser,
   initFirebaseAuthListener,
-  logoutSneatUser,
+  renderSneatLoginView,
 } from "./auth";
 
 const firebase = vi.hoisted(() => ({
@@ -36,9 +36,10 @@ vi.mock("@sneat/auth-ui/web-component/browser", () => ({
   defineSneatSignIn: vi.fn(),
 }));
 
-afterEach(async () => {
+afterEach(() => {
+  firebase.auth.currentUser = null;
+  firebase.onAuthStateChanged.mock.lastCall?.[1](null);
   vi.unstubAllGlobals();
-  await logoutSneatUser();
   vi.clearAllMocks();
 });
 
@@ -61,7 +62,10 @@ it("blocks an abandoned sign-in and clears its session if Firebase already began
     firebase.auth.currentUser = null;
   });
   vi.stubGlobal("window", {});
-  vi.stubGlobal("document", { querySelector: () => form });
+  vi.stubGlobal("document", {
+    querySelector: () => form,
+    getElementById: () => null,
+  });
 
   initFirebaseAuthListener();
   attachSneatLoginEvents(success);
@@ -89,7 +93,7 @@ it("blocks an abandoned sign-in and clears its session if Firebase already began
   expect(getSneatAuthUser()).toBeNull();
 });
 
-it("sends credentials to Firebase and caches only the profile returned by Firebase", async () => {
+it("sends credentials to Firebase and keeps only its display profile in memory", async () => {
   const form: { actions?: SneatSignInActions; isConnected: boolean } = {
     isConnected: true,
   };
@@ -97,8 +101,15 @@ it("sends credentials to Firebase and caches only the profile returned by Fireba
     querySelector: () => form,
     getElementById: () => null,
   });
-  const cacheProfile = vi.fn();
-  vi.stubGlobal("localStorage", { setItem: cacheProfile });
+  const storage = {
+    getItem: vi.fn(() => null),
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+  };
+  vi.stubGlobal("window", { localStorage: storage });
+  vi.stubGlobal("localStorage", storage);
+  initFirebaseAuthListener();
+  firebase.onAuthStateChanged.mock.lastCall?.[1](null);
 
   const loginEmail = "Fixture@EXAMPLE.INVALID";
   const password = "fixture-password";
@@ -109,9 +120,9 @@ it("sends credentials to Firebase and caches only the profile returned by Fireba
     photoURL: null,
   };
   firebase.beforeAuthStateChanged.mockReturnValue(vi.fn());
-  firebase.signInWithEmailAndPassword.mockResolvedValue({
-    user,
-    token: "fixture-token",
+  firebase.signInWithEmailAndPassword.mockImplementation(async () => {
+    firebase.auth.currentUser = user;
+    return { user, token: "fixture-token" };
   });
   const success = vi.fn();
   attachSneatLoginEvents(success);
@@ -126,15 +137,49 @@ it("sends credentials to Firebase and caches only the profile returned by Fireba
     loginEmail,
     password,
   );
-  expect(cacheProfile).toHaveBeenCalledExactlyOnceWith(
-    "sneat_gametable_auth_user",
-    JSON.stringify({
-      uid: user.uid,
-      email: user.email,
-      displayName: user.displayName,
-      role: "venue_owner",
-      spaceIds: [],
-    }),
-  );
+  expect(getSneatAuthUser()).toStrictEqual({
+    uid: user.uid,
+    email: user.email,
+    displayName: user.displayName,
+    avatarUrl: undefined,
+    role: "venue_owner",
+    spaceIds: [],
+  });
+  expect(storage.setItem).not.toHaveBeenCalled();
+  expect(storage.removeItem).not.toHaveBeenCalled();
   expect(success).toHaveBeenCalledOnce();
+});
+
+it("discards the legacy profile, restores the Firebase session, and clears it on a cross-tab sign-out", () => {
+  const legacyKey = "sneat_gametable_auth_user";
+  const storage = {
+    getItem: vi.fn(() => JSON.stringify({ uid: "stale-operator" })),
+    removeItem: vi.fn(),
+    setItem: vi.fn(),
+  };
+  vi.stubGlobal("window", { localStorage: storage });
+  vi.stubGlobal("localStorage", storage);
+  const onUserChanged = vi.fn();
+  initFirebaseAuthListener(onUserChanged);
+  const observe = firebase.onAuthStateChanged.mock.lastCall?.[1];
+
+  expect(storage.getItem).toHaveBeenCalledExactlyOnceWith(legacyKey);
+  expect(storage.removeItem).toHaveBeenCalledExactlyOnceWith(legacyKey);
+  expect(getSneatAuthUser()).toBeNull();
+  expect(renderSneatLoginView()).toContain("Checking your sign-in…");
+  expect(renderSneatLoginView()).not.toContain("<sneat-sign-in");
+
+  const user = { uid: "restored-operator", displayName: "Restored Operator" };
+  firebase.auth.currentUser = user;
+  observe(user);
+  const profile = getSneatAuthUser();
+  expect(profile?.uid).toBe(user.uid);
+  expect(onUserChanged).toHaveBeenLastCalledWith(profile, null);
+
+  firebase.auth.currentUser = null;
+  observe(null);
+  expect(getSneatAuthUser()).toBeNull();
+  expect(onUserChanged).toHaveBeenLastCalledWith(null, profile);
+  expect(renderSneatLoginView()).toContain("<sneat-sign-in");
+  expect(storage.setItem).not.toHaveBeenCalled();
 });

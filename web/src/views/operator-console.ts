@@ -1272,6 +1272,12 @@ function applyStoredPlanRead(read: StoredPlanRead, slug: string): void {
 }
 
 export function attachOperatorEvents(): void {
+  // Clear existing timer interval
+  if (timerIntervalId) {
+    window.clearInterval(timerIntervalId);
+    timerIntervalId = undefined;
+  }
+
   // If not authenticated, attach login events
   if (!isSneatAuthenticated()) {
     attachSneatLoginEvents(() => {
@@ -1282,12 +1288,6 @@ export function attachOperatorEvents(): void {
       }
     });
     return;
-  }
-
-  // Clear existing timer interval
-  if (timerIntervalId) {
-    window.clearInterval(timerIntervalId);
-    timerIntervalId = undefined;
   }
 
   // Live timer tick every 5s for session countdowns
@@ -1302,12 +1302,7 @@ export function attachOperatorEvents(): void {
 
   // Logout handler
   document.getElementById('sneat-logout-btn')?.addEventListener('click', () => {
-    logoutSneatUser();
-    const appRoot = document.getElementById('app-root');
-    if (appRoot) {
-      appRoot.innerHTML = renderOperatorConsoleView();
-      attachOperatorEvents();
-    }
+    void logoutSneatUser();
   });
 
   // Space Selector Dropdown toggle

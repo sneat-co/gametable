@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   INITIAL_TABLES,
   INITIAL_GAMES,
@@ -22,12 +22,15 @@ import {
   getVenueTables,
   updateVenueTable,
 } from './venue-registry.ts';
-import {
-  isSneatAuthenticated,
-  loginWithSneatUser,
-  logoutSneatUser,
-  SneatUser,
-} from './auth.ts';
+import { isSneatAuthenticated, type SneatUser } from './auth.ts';
+
+const auth = vi.hoisted(() => ({ profile: null as SneatUser | null }));
+
+vi.mock('./auth.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./auth.ts')>()),
+  getSneatAuthUser: () => auth.profile,
+  isSneatAuthenticated: () => Boolean(auth.profile),
+}));
 
 const TEST_USER: SneatUser = {
   uid: 'usr_test_alex',
@@ -218,7 +221,7 @@ describe('Sneat Ecosystem Contracts & Exporters', () => {
 
 describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
   beforeEach(() => {
-    loginWithSneatUser(TEST_USER);
+    auth.profile = TEST_USER;
   });
 
   it('should return real venue data for canonical venues (The Gathering)', () => {
@@ -288,7 +291,7 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
 
   it('should require Sneat login before entering Dashboard / Operator console', () => {
     // Log out user
-    logoutSneatUser();
+    auth.profile = null;
     expect(isSneatAuthenticated()).toBe(false);
 
     // Render operator console while logged out
@@ -298,7 +301,7 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     expect(loggedOutHtml).not.toContain('sneat-ionic-app');
 
     // Log in user
-    loginWithSneatUser(TEST_USER);
+    auth.profile = TEST_USER;
     expect(isSneatAuthenticated()).toBe(true);
 
     // Render operator console while logged in
@@ -347,7 +350,7 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     const { renderVenueRegistrationView } = await import('./views/venue-register.ts');
     
     // 1. Logged out state
-    logoutSneatUser();
+    auth.profile = null;
     expect(isSneatAuthenticated()).toBe(false);
     const loggedOutHtml = renderVenueRegistrationView();
     expect(loggedOutHtml).toContain('Sign in to Register Your Venue');
@@ -356,7 +359,7 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     expect(loggedOutHtml).not.toContain('reg-venue-name');
 
     // 2. Logged in state
-    loginWithSneatUser(TEST_USER);
+    auth.profile = TEST_USER;
     expect(isSneatAuthenticated()).toBe(true);
     const loggedInHtml = renderVenueRegistrationView();
     expect(loggedInHtml).toContain('Register Your Gaming Venue');
@@ -450,7 +453,7 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
   });
 
   it('should support contextual routing by venue slug and tab (/manage/venue/:slug/:tab)', () => {
-    loginWithSneatUser(TEST_USER);
+    auth.profile = TEST_USER;
 
     // 1. Render settings tab for The Gathering
     const settingsHtml = renderOperatorConsoleView('the-gathering', 'settings');
@@ -551,7 +554,7 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     const { renderTablePrintView } = await import('./views/table-print.ts');
 
     // 1. Operator console has its own Ionic header, NO main-site-header
-    loginWithSneatUser(TEST_USER);
+    auth.profile = TEST_USER;
     const operatorHtml = renderOperatorConsoleView('the-gathering', 'overview');
     expect(operatorHtml).toContain('ion-header');
     expect(operatorHtml).not.toContain('id="main-site-header"');
@@ -728,7 +731,7 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
   });
 
   it('should render card titles as links, omit IDs on top of card titles, and render countdown timer for in-play tables', async () => {
-    loginWithSneatUser(TEST_USER);
+    auth.profile = TEST_USER;
 
     // Setup an in-play table with countdown deadline
     const slug = 'the-gathering';

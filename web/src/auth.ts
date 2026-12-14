@@ -51,20 +51,10 @@ export function getFirebaseAuth(): Auth {
   return cachedAuth;
 }
 
-const AUTH_STORAGE_KEY = 'sneat_gametable_auth_user';
 let inMemoryAuthUser: SneatUser | null = null;
+let restoringSession = false;
 
 export function getSneatAuthUser(): SneatUser | null {
-  if (typeof localStorage !== 'undefined') {
-    const stored = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (stored) {
-      try {
-        return JSON.parse(stored) as SneatUser;
-      } catch {
-        return null;
-      }
-    }
-  }
   return inMemoryAuthUser;
 }
 
@@ -115,40 +105,52 @@ export function updateHeaderAuthState(): void {
   container.innerHTML = renderHeaderAuthButtonHtml(user);
 }
 
-export function loginWithSneatUser(user: SneatUser): void {
-  inMemoryAuthUser = user;
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
-  }
+function setSneatAuthUser(user: FirebaseUser | null): SneatUser | null {
+  inMemoryAuthUser = user ? fromFirebaseUser(user) : null;
   updateHeaderAuthState();
+  return inMemoryAuthUser;
 }
 
 export async function logoutSneatUser(): Promise<void> {
-  inMemoryAuthUser = null;
-  if (typeof localStorage !== 'undefined') {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-  }
   try {
-    const auth = getFirebaseAuth();
-    await fbSignOut(auth);
+    await fbSignOut(getFirebaseAuth());
   } catch {
-    // ignore
+    console.warn('Could not sign out. Please try again.');
   }
-  updateHeaderAuthState();
 }
 
-export function initFirebaseAuthListener(onUserChanged?: (user: SneatUser | null) => void): void {
+function removeLegacyBrowserProfile(): void {
+  try {
+    const storage = window.localStorage;
+    const key = 'sneat_gametable_auth_user';
+    if (storage.getItem(key) !== null) storage.removeItem(key);
+  } catch {
+    // Firebase can still restore a session when localStorage is unavailable.
+  }
+}
+
+export function initFirebaseAuthListener(
+  onUserChanged?: (user: SneatUser | null, previousUser: SneatUser | null) => void,
+): void {
   if (typeof window === 'undefined') return;
+  removeLegacyBrowserProfile();
+  restoringSession = true;
+
+  const publish = (user: FirebaseUser | null): void => {
+    const previousUser = inMemoryAuthUser;
+    if (!restoringSession && !user && !previousUser) return;
+    restoringSession = false;
+    const profile = setSneatAuthUser(user);
+    onUserChanged?.(profile, previousUser);
+  };
+
   try {
     const auth = getFirebaseAuth();
-    onAuthStateChanged(auth, (fbUser: FirebaseUser | null) => {
-      if (fbUser && !signInPending && auth.currentUser === fbUser) {
-        const user = fromFirebaseUser(fbUser);
-        loginWithSneatUser(user);
-        onUserChanged?.(user);
-      }
+    onAuthStateChanged(auth, (user) => {
+      if (!signInPending && auth.currentUser === user) publish(user);
     });
   } catch (err) {
+    publish(null);
     console.warn('Firebase Auth state listener setup notice:', err);
   }
 }
@@ -193,11 +195,15 @@ export function renderSneatLoginView(redirectPathOrOptions?: string | {
         <h1 id="sneat-login-title">${title}</h1>
         <p>${subtitle}</p>
       </header>
-      <p data-sign-in-loading role="status">Loading sign-in…</p>
-      <sneat-sign-in providers="google.com" email data-redirect="${redirectPath}"></sneat-sign-in>
-      <a class="sneat-login-recovery" href="https://sneat.app/auth/forgot-password" target="_blank" rel="noopener">
-        Forgot password?
-      </a>
+      ${restoringSession
+        ? '<p data-session-restoring role="status">Checking your sign-in…</p>'
+        : `
+          <p data-sign-in-loading role="status">Loading sign-in…</p>
+          <sneat-sign-in providers="google.com" email data-redirect="${redirectPath}"></sneat-sign-in>
+          <a class="sneat-login-recovery" href="https://sneat.app/auth/forgot-password" target="_blank" rel="noopener">
+            Forgot password?
+          </a>
+        `}
     </section>
   `;
 }
@@ -232,7 +238,8 @@ export function attachSneatLoginEvents(onLoginSuccess?: () => void): void {
         return;
       }
 
-      loginWithSneatUser(fromFirebaseUser(user));
+      if (auth.currentUser !== user) return;
+      setSneatAuthUser(user);
       if (onLoginSuccess) {
         onLoginSuccess();
       } else {
