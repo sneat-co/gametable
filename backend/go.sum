@@ -51,8 +51,8 @@ github.com/rogpeppe/go-internal v1.16.0 h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWb
 github.com/rogpeppe/go-internal v1.16.0/go.mod h1:DrUVZyrJU+txYW5/1kwtXQSMFio52ZOxX7yM1VHvnxs=
 github.com/sneat-co/bookius/backend v0.12.42 h1:wasgQGIij2X6p8155nNposcGoL41JMUEKa+x23NhYg8=
 github.com/sneat-co/bookius/backend v0.12.42/go.mod h1:QsC9l48L06OSB/7e0TqmKvZv1RZhgkbinuyNKB/CGm4=
-github.com/sneat-co/calendarius/backend v0.23.41 h1:/2z2fhK21zPtL6YWxax+v5IUYA4CI/ldthx2lu/TEwQ=
-github.com/sneat-co/calendarius/backend v0.23.41/go.mod h1:PWHHr6cFZNcDzQzdRq6e7M1LwuqQ2jzIJsioOmjBuOY=
+github.com/sneat-co/calendarius/backend v0.23.42 h1:YtQpvnqIe3KGu+jtEkNu3R1Qh+YNFHrcwAYsug9u4OE=
+github.com/sneat-co/calendarius/backend v0.23.42/go.mod h1:HnDjsVH+yvKmxK3A6L2gV+tk601PQIJ0hLCWj1211xs=
 github.com/sneat-co/sneat-core-modules v0.142.7 h1:PYnGlk7xpEQ2w5+Pg8Hv/46r8OMjflXJAWG8rIyFF3U=
 github.com/sneat-co/sneat-core-modules v0.142.7/go.mod h1:JXsSs7V87/GpbYSnYhmGvNWmN90HLRcn+OfNgnOvGPQ=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.5.0 h1:5N4moQcKT3AIllWb7qjqtc8YckooTk8W7kLvUzHKku0=
