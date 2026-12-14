@@ -4151,3 +4151,45 @@ ion-card-content {
 .floor-plan-preview-canvas {
   max-width: 720px;
 }
+
+/* The operator and legacy venue registration sign-in routes share this panel. */
+.sneat-login-container {
+  width: min(30rem, calc(100% - 2rem));
+  margin: clamp(1.5rem, 7vw, 4rem) auto;
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-active);
+  border-radius: 1rem;
+  box-shadow: 0 1.25rem 3rem var(--shadow-strong);
+}
+.sneat-login-container header {
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+.sneat-login-container h1 {
+  margin-block: .75rem .4rem;
+  font-size: clamp(1.5rem, 5vw, 1.85rem);
+}
+.sneat-login-container p {
+  color: var(--text-muted);
+}
+.sneat-login-container sneat-sign-in {
+  --sneat-sign-in-accent: var(--accent-green);
+  --sneat-sign-in-accent-text: var(--bg-dark);
+  --sneat-sign-in-surface: var(--bg-card);
+  --sneat-sign-in-border: var(--border-active);
+  --sneat-sign-in-muted: var(--text-muted);
+  --sneat-sign-in-danger: var(--auth-error, #ff9a9e);
+  --sneat-sign-in-radius: .5rem;
+}
+:root[data-theme='light'] .sneat-login-container {
+  --auth-error: #912333;
+}
+.sneat-login-recovery {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--accent-green);
+  text-decoration: underline;
+}

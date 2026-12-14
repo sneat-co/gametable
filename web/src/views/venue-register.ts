@@ -76,9 +76,9 @@ export function renderVenueRegistrationView(): string {
     return `
       ${renderPublicHeaderHtml()}
       ${renderSneatLoginView({
-        badge: 'Step 1 of 2: Sneat Identity',
+        badge: 'Step 1 of 2',
         title: 'Sign in to Register Your Venue',
-        subtitle: 'Authenticate with your Sneat ID to create and own your venue space record in Firestore DB.',
+        subtitle: 'Use your Sneat account to own and manage this venue.',
         redirectPath: '/register',
       })}
       ${renderPublicFooterHtml()}

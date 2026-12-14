@@ -293,10 +293,8 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
 
     // Render operator console while logged out
     const loggedOutHtml = renderOperatorConsoleView();
-    expect(loggedOutHtml).toContain('Sneat Unified Identity');
     expect(loggedOutHtml).toContain('Sign in to Venue Dashboard');
-    expect(loggedOutHtml).toContain('Sign in with Google');
-    expect(loggedOutHtml).toContain('Sign In with Email');
+    expect(loggedOutHtml).toContain('<sneat-sign-in providers="google.com" email');
     expect(loggedOutHtml).not.toContain('sneat-ionic-app');
 
     // Log in user
@@ -353,9 +351,8 @@ describe('Venue Registry, Public Portals & Sneat Auth Gate', () => {
     expect(isSneatAuthenticated()).toBe(false);
     const loggedOutHtml = renderVenueRegistrationView();
     expect(loggedOutHtml).toContain('Sign in to Register Your Venue');
-    expect(loggedOutHtml).toContain('Step 1 of 2: Sneat Identity');
-    expect(loggedOutHtml).toContain('Sign in with Google');
-    expect(loggedOutHtml).toContain('Sign In with Email');
+    expect(loggedOutHtml).toContain('Step 1 of 2');
+    expect(loggedOutHtml).toContain('<sneat-sign-in providers="google.com" email');
     expect(loggedOutHtml).not.toContain('reg-venue-name');
 
     // 2. Logged in state

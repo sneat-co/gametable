@@ -1,6 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  CUSTOM_ELEMENTS_SCHEMA,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { defineSneatSignIn, type SneatSignInActions } from '@sneat/auth-ui/web-component';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonButtons } from '@ionic/angular/ion-buttons';
 import { IonCard } from '@ionic/angular/ion-card';
@@ -10,7 +18,6 @@ import { IonCardSubtitle } from '@ionic/angular/ion-card-subtitle';
 import { IonCardTitle } from '@ionic/angular/ion-card-title';
 import { IonContent } from '@ionic/angular/ion-content';
 import { IonHeader } from '@ionic/angular/ion-header';
-import { IonInput } from '@ionic/angular/ion-input';
 import { IonItem } from '@ionic/angular/ion-item';
 import { IonLabel } from '@ionic/angular/ion-label';
 import { IonList } from '@ionic/angular/ion-list';
@@ -39,7 +46,6 @@ import {
   selector: 'gametable-register-sign-in-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
     IonHeader,
     IonToolbar,
     IonTitle,
@@ -54,10 +60,10 @@ import {
     IonList,
     IonItem,
     IonLabel,
-    IonInput,
     IonNote,
     IonSpinner,
   ],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <ion-header>
       <ion-toolbar>
@@ -98,40 +104,7 @@ import {
                 </ion-card-subtitle>
               </ion-card-header>
               <ion-card-content>
-                <ion-button expand="block" [disabled]="busy()" (click)="signInWithGoogle()">
-                  Continue with Google
-                </ion-button>
-                <ion-list>
-                  <ion-item>
-                    <ion-input
-                      label="Email"
-                      labelPlacement="stacked"
-                      type="email"
-                      autocomplete="email"
-                      [(ngModel)]="email"
-                      [disabled]="busy()"
-                    />
-                  </ion-item>
-                  <ion-item>
-                    <ion-input
-                      label="Password"
-                      labelPlacement="stacked"
-                      type="password"
-                      [autocomplete]="signUpMode() ? 'new-password' : 'current-password'"
-                      [(ngModel)]="password"
-                      [disabled]="busy()"
-                    />
-                  </ion-item>
-                </ion-list>
-                @if (error(); as message) {
-                  <p><ion-note color="danger">{{ message }}</ion-note></p>
-                }
-                <ion-button expand="block" fill="outline" [disabled]="busy()" (click)="continueWithEmail()">
-                  {{ signUpMode() ? 'Create account & continue' : 'Sign in & continue' }}
-                </ion-button>
-                <ion-button expand="block" fill="clear" size="small" (click)="toggleSignUp()">
-                  {{ signUpMode() ? 'I already have an account' : "I'm new here — create an account" }}
-                </ion-button>
+                <sneat-sign-in providers="google.com" email [actions]="signInActions" />
               </ion-card-content>
             </ion-card>
           } @else {
@@ -195,6 +168,14 @@ import {
     .preview {
       border-left: 3px solid var(--ion-color-primary);
     }
+    sneat-sign-in {
+      --sneat-sign-in-accent: var(--ion-color-primary);
+      --sneat-sign-in-accent-text: var(--ion-color-primary-contrast);
+      --sneat-sign-in-surface: var(--ion-card-background, var(--ion-background-color, Canvas));
+      --sneat-sign-in-border: var(--ion-color-medium);
+      --sneat-sign-in-muted: var(--ion-color-medium-shade);
+      --sneat-sign-in-danger: var(--ion-color-danger-shade);
+    }
   `,
 })
 export class RegisterSignInPageComponent {
@@ -203,9 +184,12 @@ export class RegisterSignInPageComponent {
 
   protected readonly draft: RegistrationDraft | undefined = loadRegistrationDraft();
 
-  protected email = '';
-  protected password = '';
-  protected readonly signUpMode = signal(false);
+  protected readonly signInActions: SneatSignInActions = {
+    signInWithProvider: () => this.registration.signInWithGoogle(),
+    signInWithEmail: (email, password) => this.registration.signInWithEmail(email, password),
+    signUpWithEmail: (email, password) => this.registration.signUpWithEmail(email, password),
+  };
+
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly existing = signal<ManageableSpace[]>([]);
@@ -218,6 +202,7 @@ export class RegisterSignInPageComponent {
   });
 
   constructor() {
+    defineSneatSignIn();
     // The first moment we can know the account's venues is right after
     // sign-in — surface them just before the create button.
     effect(() => {
@@ -233,28 +218,6 @@ export class RegisterSignInPageComponent {
 
   protected edit(): void {
     void this.router.navigate(['/register/start']);
-  }
-
-  protected toggleSignUp(): void {
-    this.signUpMode.update((v) => !v);
-    this.error.set('');
-  }
-
-  protected signInWithGoogle(): void {
-    this.error.set('');
-    this.registration
-      .signInWithGoogle()
-      .catch((err: unknown) => this.error.set(err instanceof Error ? err.message : String(err)));
-  }
-
-  protected continueWithEmail(): void {
-    this.error.set('');
-    const attempt = this.signUpMode()
-      ? this.registration.signUpWithEmail(this.email, this.password)
-      : this.registration.signInWithEmail(this.email, this.password);
-    attempt.catch((err: unknown) =>
-      this.error.set(err instanceof Error ? err.message : String(err)),
-    );
   }
 
   protected create(): void {
