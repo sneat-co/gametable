@@ -144,12 +144,16 @@ for (const viewport of [
     ).toBeVisible();
     await expect(edit).toBeEnabled();
 
-    // Editing works again after rejection, and the draft survives returning to
-    // the same sign-in page for another attempt.
-    await edit.click();
+    // The canceled Back must preserve the older Start entry. Native Back
+    // after rejection returns to that entry with the whole draft intact.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/register\/start$/);
     await expect(page.getByRole("textbox", { name: "Venue name" })).toHaveValue(
       "Test Venue",
     );
+    await expect(
+      page.getByRole("textbox", { name: "Public web address" }),
+    ).toHaveValue("test-venue");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await signIn.getByLabel("Email address").fill(email);
     await signIn.getByLabel("Password").fill("fixture-password");

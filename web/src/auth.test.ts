@@ -4,6 +4,7 @@ import {
   attachSneatLoginEvents,
   getSneatAuthUser,
   initFirebaseAuthListener,
+  logoutSneatUser,
 } from "./auth";
 
 const firebase = vi.hoisted(() => ({
@@ -35,8 +36,10 @@ vi.mock("@sneat/auth-ui/web-component/browser", () => ({
   defineSneatSignIn: vi.fn(),
 }));
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllGlobals();
+  await logoutSneatUser();
+  vi.clearAllMocks();
 });
 
 it("blocks an abandoned sign-in and clears its session if Firebase already began committing it", async () => {
@@ -84,4 +87,54 @@ it("blocks an abandoned sign-in and clears its session if Firebase already began
   expect(unsubscribe).toHaveBeenCalledOnce();
   expect(success).not.toHaveBeenCalled();
   expect(getSneatAuthUser()).toBeNull();
+});
+
+it("sends credentials to Firebase and caches only the profile returned by Firebase", async () => {
+  const form: { actions?: SneatSignInActions; isConnected: boolean } = {
+    isConnected: true,
+  };
+  vi.stubGlobal("document", {
+    querySelector: () => form,
+    getElementById: () => null,
+  });
+  const cacheProfile = vi.fn();
+  vi.stubGlobal("localStorage", { setItem: cacheProfile });
+
+  const loginEmail = "Fixture@EXAMPLE.INVALID";
+  const password = "fixture-password";
+  const user = {
+    uid: "fixture-operator",
+    email: "fixture@example.invalid",
+    displayName: "Fixture Operator",
+    photoURL: null,
+  };
+  firebase.beforeAuthStateChanged.mockReturnValue(vi.fn());
+  firebase.signInWithEmailAndPassword.mockResolvedValue({
+    user,
+    token: "fixture-token",
+  });
+  const success = vi.fn();
+  attachSneatLoginEvents(success);
+  await form.actions?.signInWithEmail?.(
+    loginEmail,
+    password,
+    new AbortController().signal,
+  );
+
+  expect(firebase.signInWithEmailAndPassword).toHaveBeenCalledWith(
+    firebase.auth,
+    loginEmail,
+    password,
+  );
+  expect(cacheProfile).toHaveBeenCalledExactlyOnceWith(
+    "sneat_gametable_auth_user",
+    JSON.stringify({
+      uid: user.uid,
+      email: user.email,
+      displayName: user.displayName,
+      role: "venue_owner",
+      spaceIds: [],
+    }),
+  );
+  expect(success).toHaveBeenCalledOnce();
 });
