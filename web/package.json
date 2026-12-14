@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@ionic/core": "9.0.14",
+    "@sneat/auth-ui": "0.27.61",
     "firebase": "^12.17.1"
   }
 }

@@ -47,7 +47,7 @@ import type { VenueSubscription } from '../subscription.ts';
 import {
   getSneatAuthUser,
   isSneatAuthenticated,
-  logoutSneatUser,
+  attachSneatLogoutEvents,
   renderSneatLoginView,
   attachSneatLoginEvents,
 } from '../auth.ts';
@@ -335,11 +335,12 @@ export function renderOperatorConsoleView(venueSlugOrSpaceId?: string, tabId?: s
               <span style="font-weight: 600;">${authUser?.displayName || 'Sneat Member'}</span>
               <span style="background: var(--accent-green); width: 6px; height: 6px; border-radius: 50%;"></span>
             </div>
-            <button id="sneat-logout-btn" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; color: var(--text-dim);">
+            <button type="button" id="sneat-logout-btn" data-sign-out aria-describedby="sign-out-error" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; color: var(--text-dim);">
               Sign Out
             </button>
           </div>
         </div>
+        <p id="sign-out-error" class="sign-out-error" role="alert"></p>
 
         <!-- Ionic Segment Bar (ion-segment) & Contextual Management Actions -->
         <div style="background: #0d1322; border-top: 1px solid var(--border-subtle); padding: 0.4rem 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
@@ -1272,6 +1273,12 @@ function applyStoredPlanRead(read: StoredPlanRead, slug: string): void {
 }
 
 export function attachOperatorEvents(): void {
+  // Clear existing timer interval
+  if (timerIntervalId) {
+    window.clearInterval(timerIntervalId);
+    timerIntervalId = undefined;
+  }
+
   // If not authenticated, attach login events
   if (!isSneatAuthenticated()) {
     attachSneatLoginEvents(() => {
@@ -1282,12 +1289,6 @@ export function attachOperatorEvents(): void {
       }
     });
     return;
-  }
-
-  // Clear existing timer interval
-  if (timerIntervalId) {
-    window.clearInterval(timerIntervalId);
-    timerIntervalId = undefined;
   }
 
   // Live timer tick every 5s for session countdowns
@@ -1301,14 +1302,7 @@ export function attachOperatorEvents(): void {
   }, 5000);
 
   // Logout handler
-  document.getElementById('sneat-logout-btn')?.addEventListener('click', () => {
-    logoutSneatUser();
-    const appRoot = document.getElementById('app-root');
-    if (appRoot) {
-      appRoot.innerHTML = renderOperatorConsoleView();
-      attachOperatorEvents();
-    }
-  });
+  attachSneatLogoutEvents();
 
   // Space Selector Dropdown toggle
   const spaceSelectorBtn = document.getElementById('space-selector-btn');

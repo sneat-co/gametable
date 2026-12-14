@@ -9,7 +9,7 @@ import {
   getSneatAuthUser,
   renderSneatLoginView,
   attachSneatLoginEvents,
-  logoutSneatUser,
+  attachSneatLogoutEvents,
 } from '../auth.ts';
 import { renderPublicHeaderHtml, renderPublicFooterHtml } from '../components/layout.ts';
 import { MONTHLY_REFUND_DAYS, ANNUAL_REFUND_DAYS, annualOfferLine, monthlyPriceLabel } from '../pricing.ts';
@@ -76,9 +76,9 @@ export function renderVenueRegistrationView(): string {
     return `
       ${renderPublicHeaderHtml()}
       ${renderSneatLoginView({
-        badge: 'Step 1 of 2: Sneat Identity',
+        badge: 'Step 1 of 2',
         title: 'Sign in to Register Your Venue',
-        subtitle: 'Authenticate with your Sneat ID to create and own your venue space record in Firestore DB.',
+        subtitle: 'Use your Sneat account to own and manage this venue.',
         redirectPath: '/register',
       })}
       ${renderPublicFooterHtml()}
@@ -110,9 +110,10 @@ export function renderVenueRegistrationView(): string {
               </div>
             </div>
           </div>
-          <button id="reg-auth-signout-btn" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; padding: 0.35rem 0.75rem;">
+          <button type="button" id="reg-auth-signout-btn" data-sign-out aria-describedby="sign-out-error" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; padding: 0.35rem 0.75rem;">
             Switch / Sign Out
           </button>
+          <p id="sign-out-error" class="sign-out-error" role="alert"></p>
         </div>
 
         <!-- Header -->
@@ -551,14 +552,7 @@ export function attachVenueRegisterEvents(): void {
   }
 
   // Sign out button
-  document.getElementById('reg-auth-signout-btn')?.addEventListener('click', () => {
-    logoutSneatUser();
-    const appRoot = document.getElementById('app-root');
-    if (appRoot) {
-      appRoot.innerHTML = renderVenueRegistrationView();
-      attachVenueRegisterEvents();
-    }
-  });
+  attachSneatLogoutEvents();
 
   const form = document.getElementById('venue-reg-form') as HTMLFormElement;
   const nameInput = document.getElementById('reg-venue-name') as HTMLInputElement;

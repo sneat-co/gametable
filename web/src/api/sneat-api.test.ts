@@ -5,31 +5,19 @@
 // disconnect success, and a browser-side Telegram `getMe` standing in for a
 // connection nothing had stored.
 
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import {
   connectTelegramBotViaApi,
   disconnectTelegramBotViaApi,
   getTelegramBotStatusViaApi,
 } from './sneat-api.ts';
 
-// vitest's default 'node' environment has no localStorage, and buildAuthHeaders
-// reads the signed-in user through it. Same minimal stand-in the other suites
-// in this repo use — no jsdom, no new devDependency, no lockfile churn.
-if (typeof (globalThis as any).localStorage === 'undefined') {
-  const store = new Map<string, string>();
-  (globalThis as any).localStorage = {
-    getItem: (k: string) => (store.has(k) ? (store.get(k) as string) : null),
-    setItem: (k: string, v: string) => {
-      store.set(k, v);
-    },
-    removeItem: (k: string) => {
-      store.delete(k);
-    },
-    clear: () => {
-      store.clear();
-    },
-  };
-}
+const session = vi.hoisted(() => ({ uid: '', idToken: '' }));
+
+vi.mock('../auth.ts', () => ({
+  getSneatAuthUser: () => session.uid ? { uid: session.uid } : null,
+  getSneatIdToken: async () => session.idToken || null,
+}));
 
 const originalFetch = globalThis.fetch;
 
@@ -57,21 +45,14 @@ function jsonResponse(status: number, body: unknown): Response {
 
 beforeEach(() => {
   seen = [];
-  localStorage.clear();
+  session.uid = '';
+  session.idToken = '';
 });
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
-  localStorage.clear();
 });
 
-/** Makes getSneatAuthUser() answer, which only buildAuthHeaders consults. */
-function signIn(uid: string): void {
-  localStorage.setItem(
-    'sneat_gametable_auth_user',
-    JSON.stringify({ uid, email: 'op@example.com', displayName: 'Op', role: 'operator', spaceIds: [] }),
-  );
-}
 
 describe('the three venue bot helpers share the platform auth headers', () => {
   // They used to hand-roll headers carrying only X-Sneat-User-ID, which the
@@ -79,7 +60,8 @@ describe('the three venue bot helpers share the platform auth headers', () => {
   // that keeps doing that can only be refused — so they go through
   // buildAuthHeaders() like every other call in this module.
   it('sends JSON headers and the signed-in user through buildAuthHeaders', async () => {
-    signIn('user-operator-1');
+    session.uid = 'user-operator-1';
+    session.idToken = 'fixture-firebase-id-token';
     stubFetch(() => jsonResponse(200, { connected: false, status: 'disabled', webhookActive: false }));
 
     await getTelegramBotStatusViaApi('real_space_1');
@@ -89,6 +71,7 @@ describe('the three venue bot helpers share the platform auth headers', () => {
     expect(seen).toHaveLength(3);
     for (const request of seen) {
       expect(request.headers['Content-Type']).toBe('application/json');
+      expect(request.headers['Authorization']).toBe('Bearer fixture-firebase-id-token');
       expect(request.headers['X-Sneat-User-ID']).toBe('user-operator-1');
     }
   });

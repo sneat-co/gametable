@@ -36,3 +36,5 @@ allowBuilds:
   msgpackr-extract: true
   nx: true
   protobufjs: false
+minimumReleaseAgeExclude:
+  - '@sneat/auth-ui@0.27.61'

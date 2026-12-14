@@ -26,13 +26,13 @@ import { getVenueBySlug } from './venue-registry.ts';
 import { attachThemeToggle, attachNavToggle } from './components/layout.ts';
 import { FLOOR_PLAN_ROUTE, MANAGE_VENUE_TAB_ROUTE, plainRegisterRedirectTarget } from './route-patterns.ts';
 
-export function handleRoute(): void {
+export function handleRoute(trackNavigation = true): void {
   const path = window.location.pathname;
   // Marketing and public pages run light, in-venue surfaces run dark. Stamp
   // before rendering so the first paint is already the right theme.
   applyThemeForPath(path);
   applyPageMeta(path, venueNameForPath(path));
-  trackPageView(path);
+  if (trackNavigation) trackPageView(path);
   const appRoot = document.getElementById('app-root');
   if (!appRoot) return;
 
@@ -247,11 +247,13 @@ function venueNameForPath(path: string): string | undefined {
 }
 
 export function initRouter(): void {
-  initFirebaseAuthListener(() => {
-    handleRoute();
+  initFirebaseAuthListener((user, previousUser) => {
+    if (user || previousUser || document.querySelector('[data-session-restoring]')) {
+      handleRoute(false);
+    }
   });
 
-  window.addEventListener('popstate', handleRoute);
+  window.addEventListener('popstate', () => handleRoute());
 
   document.body.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest('a');

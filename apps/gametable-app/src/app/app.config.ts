@@ -3,7 +3,7 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withRouterConfig } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular/provide';
 import { BrandPreset, provideGametable } from '@sneat/extension-gametable';
 import { providePrimeNG } from 'primeng/config';
@@ -14,7 +14,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
     provideBrowserGlobalErrorListeners(),
-    provideRouter(appRoutes),
+    // A canceled Back during sign-in must preserve the Start history entry.
+    provideRouter(appRoutes, withRouterConfig({ canceledNavigationResolution: 'computed' })),
     provideIonicAngular({}),
     // Styled mode with a custom preset — NOT unstyled: true — per the
     // founder's ruling from the ionic-primeng-spike. darkModeSelector is a
