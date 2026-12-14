@@ -11,6 +11,7 @@ import {
   createUserWithEmailAndPassword,
   signOut as fbSignOut,
   onAuthStateChanged,
+  beforeAuthStateChanged,
   User as FirebaseUser,
   type UserCredential,
   Auth,
@@ -36,6 +37,7 @@ export const FIREBASE_CONFIG = {
 
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
+let signInPending = false;
 
 export function getFirebaseApp(): FirebaseApp {
   if (cachedApp) return cachedApp;
@@ -140,7 +142,7 @@ export function initFirebaseAuthListener(onUserChanged?: (user: SneatUser | null
   try {
     const auth = getFirebaseAuth();
     onAuthStateChanged(auth, (fbUser: FirebaseUser | null) => {
-      if (fbUser) {
+      if (fbUser && !signInPending && auth.currentUser === fbUser) {
         const user = fromFirebaseUser(fbUser);
         loginWithSneatUser(user);
         onUserChanged?.(user);
@@ -162,8 +164,7 @@ function fromFirebaseUser(user: FirebaseUser): SneatUser {
   };
 }
 
-function signInWithGoogleFirebase(): Promise<UserCredential> {
-  const auth = getFirebaseAuth();
+function signInWithGoogleFirebase(auth: Auth): Promise<UserCredential> {
   const provider = new GoogleAuthProvider();
   provider.addScope('profile');
   provider.addScope('email');
@@ -205,25 +206,51 @@ export function attachSneatLoginEvents(onLoginSuccess?: () => void): void {
   const form = document.querySelector('sneat-sign-in');
   if (!form) return;
 
-  const complete = async (attempt: Promise<UserCredential>, signal: AbortSignal): Promise<void> => {
-    const { user } = await attempt;
-    // The Firebase observer can already have re-rendered the current view.
-    if (signal.aborted || !form.isConnected) return;
-    loginWithSneatUser(fromFirebaseUser(user));
-    if (onLoginSuccess) {
-      onLoginSuccess();
-    } else {
-      window.location.assign(form.dataset.redirect || '/operator');
+  const complete = async (
+    attempt: (auth: Auth) => Promise<UserCredential>,
+    signal: AbortSignal,
+  ): Promise<void> => {
+    if (signInPending) throw new Error('A sign-in attempt is still in progress.');
+
+    const isCurrent = () => !signal.aborted && form.isConnected;
+    if (!isCurrent()) return;
+
+    const auth = getFirebaseAuth();
+    // The SPA can replace the form while Firebase still owns the request. Stop
+    // an abandoned attempt before Firebase commits the resulting local session.
+    const unsubscribe = beforeAuthStateChanged(auth, (user) => {
+      if (user && !isCurrent()) throw new DOMException('Sign-in view left', 'AbortError');
+    });
+
+    signInPending = true;
+    try {
+      const { user } = await attempt(auth);
+      if (!isCurrent()) {
+        // The form may also disconnect while Firebase persists the new user,
+        // after the blocking callback ran. Only clear this attempt's session.
+        if (auth.currentUser === user) await fbSignOut(auth);
+        return;
+      }
+
+      loginWithSneatUser(fromFirebaseUser(user));
+      if (onLoginSuccess) {
+        onLoginSuccess();
+      } else {
+        window.location.assign(form.dataset.redirect || '/operator');
+      }
+    } finally {
+      unsubscribe();
+      signInPending = false;
     }
   };
 
   form.actions = {
     signInWithProvider: (_provider, signal) =>
-      complete(signInWithGoogleFirebase(), signal),
+      complete(signInWithGoogleFirebase, signal),
     signInWithEmail: (email, password, signal) =>
-      complete(signInWithEmailAndPassword(getFirebaseAuth(), email, password), signal),
+      complete((auth) => signInWithEmailAndPassword(auth, email, password), signal),
     signUpWithEmail: (email, password, signal) =>
-      complete(createUserWithEmailAndPassword(getFirebaseAuth(), email, password), signal),
+      complete((auth) => createUserWithEmailAndPassword(auth, email, password), signal),
   } satisfies SneatSignInActions;
 
   // This page renders the host before importing the component. The component

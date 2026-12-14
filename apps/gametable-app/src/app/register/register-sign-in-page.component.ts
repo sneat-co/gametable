@@ -68,10 +68,10 @@ import {
     <ion-header>
       <ion-toolbar>
         <ion-title>
-          <a class="wordmark" href="https://gametable.space">GameTable<span>.space</span></a>
+          <a class="wordmark" [attr.href]="siteLink()">GameTable<span>.space</span></a>
         </ion-title>
         <ion-buttons slot="end">
-          <ion-button fill="clear" size="small" href="https://gametable.space">
+          <ion-button fill="clear" size="small" [href]="siteLink()" [disabled]="authPending()">
             Back to site
           </ion-button>
         </ion-buttons>
@@ -91,11 +91,13 @@ import {
               </ion-card-subtitle>
             </ion-card-header>
             <ion-card-content>
-              <ion-button fill="clear" size="small" (click)="edit()">Edit details</ion-button>
+              <ion-button fill="clear" size="small" [disabled]="authPending()" (click)="edit()">
+                Edit details
+              </ion-button>
             </ion-card-content>
           </ion-card>
 
-          @if (!signedIn()) {
+          @if (!signedIn() || authPending()) {
             <ion-card>
               <ion-card-header>
                 <ion-card-title>One step left</ion-card-title>
@@ -185,11 +187,15 @@ export class RegisterSignInPageComponent {
   protected readonly draft: RegistrationDraft | undefined = loadRegistrationDraft();
 
   protected readonly signInActions: SneatSignInActions = {
-    signInWithProvider: () => this.registration.signInWithGoogle(),
-    signInWithEmail: (email, password) => this.registration.signInWithEmail(email, password),
-    signUpWithEmail: (email, password) => this.registration.signUpWithEmail(email, password),
+    signInWithProvider: () => this.attemptSignIn(() => this.registration.signInWithGoogle()),
+    signInWithEmail: (email, password) =>
+      this.attemptSignIn(() => this.registration.signInWithEmail(email, password)),
+    signUpWithEmail: (email, password) =>
+      this.attemptSignIn(() => this.registration.signUpWithEmail(email, password)),
   };
 
+  protected readonly authPending = signal(false);
+  protected readonly siteLink = computed(() => this.authPending() ? undefined : 'https://gametable.space');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly existing = signal<ManageableSpace[]>([]);
@@ -214,6 +220,19 @@ export class RegisterSignInPageComponent {
           .catch(() => this.existing.set([]));
       }
     });
+  }
+
+  canLeaveSignIn(): boolean {
+    return !this.authPending();
+  }
+
+  private async attemptSignIn(action: () => Promise<unknown>): Promise<void> {
+    this.authPending.set(true);
+    try {
+      await action();
+    } finally {
+      this.authPending.set(false);
+    }
   }
 
   protected edit(): void {

@@ -1,5 +1,6 @@
 import type { Route } from '@angular/router';
 import { gametableRoutes } from '@sneat/extension-gametable';
+import type { RegisterSignInPageComponent } from './register/register-sign-in-page.component';
 
 // Deep links into these top-level routes are rewritten to the Angular shell by
 // web/public/_redirects (no Worker). Adding a new top-level route? Add a
@@ -24,6 +25,7 @@ export const appRoutes: Route[] = [
       },
       {
         path: 'sign-in',
+        canDeactivate: [(page: RegisterSignInPageComponent) => page.canLeaveSignIn()],
         loadComponent: () =>
           import('./register/register-sign-in-page.component').then(
             (m) => m.RegisterSignInPageComponent,
