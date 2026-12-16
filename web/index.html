@@ -26,6 +26,44 @@
     </script>
     <!-- Styles -->
     <link rel="stylesheet" href="./src/style.css" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "name": "GameTable.space",
+          "url": "https://gametable.space/",
+          "publisher": {
+            "@id": "https://sneat.co/#organization"
+          }
+        },
+        {
+          "@type": "Organization",
+          "name": "Sneat Co.",
+          "url": "https://sneat.co",
+          "@id": "https://sneat.co/#organization"
+        },
+        {
+          "@type": "SoftwareApplication",
+          "name": "GameTable.space",
+          "url": "https://gametable.space/",
+          "publisher": {
+            "@id": "https://sneat.co/#organization"
+          },
+          "description": "Tables, game library, weekly nights, and tournament brackets for Friendly Local Game Stores, board game cafés, tabletop clubs, and TCG shops.",
+          "applicationCategory": "BusinessApplication",
+          "operatingSystem": "Web",
+          "offers": {
+            "@type": "Offer",
+            "name": "Monthly subscription",
+            "price": 15,
+            "priceCurrency": "USD"
+          }
+        }
+      ]
+    }
+    </script>
   </head>
   <body>
     <!-- Dynamic SPA Mount Point -->
