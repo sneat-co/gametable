@@ -20,7 +20,7 @@
     "@ionic/angular": "9.0.14",
     "@ionic/core": "9.0.14",
     "@primeuix/themes": "^3.0.0",
-    "@sneat/auth-ui": "0.27.63",
+    "@sneat/auth-ui": "0.27.64",
     "ionicons": "^8.1.0",
     "primeicons": "^8.0.0",
     "primeng": "22.1.6",
