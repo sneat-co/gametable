@@ -1,11 +1,11 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
 # Feature: Gaming Venue Profile
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-venue-profile?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-venue-profile?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-venue-profile?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-venue-profile?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-venue-profile?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-venue-profile?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-venue-profile?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-venue-profile?op=request-change) |
 **Status:** Draft
 **Source Ideas:** gametable
 **Supersedes:** —
@@ -58,4 +58,4 @@ Then they are authorized to submit match results and adjudicate disputes.
 None at this time.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

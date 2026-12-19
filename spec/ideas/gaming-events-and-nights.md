@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Specifying
 ---
 
@@ -54,3 +54,6 @@ Expose a game night management surface powered by `calendarius` (recurring sched
 ## Open Questions
 
 None at this time.
+
+---
+*This document follows the https://specscore.org/idea-specification*

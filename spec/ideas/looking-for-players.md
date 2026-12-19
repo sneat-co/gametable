@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Specifying
 ---
 # Idea: Looking For Players — turning player intent into a held physical table
@@ -88,4 +88,4 @@ Waitlist included: joining a full session joins the waitlist, and the first wait
 - Who may cancel a session besides its creator — venue staff certainly, but does a session that nobody has joined expire silently or need a decision?
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

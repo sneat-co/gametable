@@ -1,11 +1,11 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
 # Feature: Operator Console
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/operator-console?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/operator-console?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/operator-console?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/operator-console?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/operator-console?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/operator-console?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/operator-console?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/operator-console?op=request-change) |
 **Status:** Draft
 **Source Ideas:** gametable
 **Supersedes:** —
@@ -76,4 +76,4 @@ or writes.
 None at this time.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

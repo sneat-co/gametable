@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Specifying
 ---
 
@@ -75,3 +75,6 @@ Current tools force organizers to endure fragmented spreadsheets, disjointed bra
 
 1. How to best handle table deposits for high-demand tournament days? (Resolved: integrate with Paymentus/connected Stripe once payment capabilities ship).
 2. Should game library barcodes be scanned via mobile camera? (Planned: camera-based barcode scan for game check-in/out).
+
+---
+*This document follows the https://specscore.org/idea-specification*

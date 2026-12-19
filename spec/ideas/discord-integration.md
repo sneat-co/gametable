@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Specifying
 ---
 # Idea: Discord as a first-class GameTable venue channel
@@ -92,4 +92,4 @@ If capacity tightens, cut 3 then 2. Never cut 1.
 - Is The Trading Post (1,000+ Discord members, tournament-heavy) a better second pilot venue than the current sequencing assumes?
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

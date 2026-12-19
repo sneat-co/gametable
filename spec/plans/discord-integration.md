@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Draft
 ---
 # Plan: Discord Integration
@@ -505,4 +505,4 @@ cost one of only five keys.
    three-second acknowledgement without unconditional deferral (task-5).
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Draft
 ---
 # Plan: The Gathering Pilot
@@ -538,4 +538,4 @@ The Gathering, who run on Facebook and Discord.
    venue page and closes the ToGethered spot, and within what window?
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*
