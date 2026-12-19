@@ -84,7 +84,7 @@ adoption is a `specscore migrate` backfill rather than a move.
 
 ```yaml
 ---
-format: https://specscore.md/research-specification
+format: https://specscore.org/research-specification
 ---
 ```
 

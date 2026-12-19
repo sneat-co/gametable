@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Draft
 ---
 # Plan: Floor Plan Editor
@@ -301,4 +301,4 @@ spec artifacts had already been written on the strength of it.
   before: one consumer cannot tell a general seam from an accidental one.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

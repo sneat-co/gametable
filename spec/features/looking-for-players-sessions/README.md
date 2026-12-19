@@ -1,11 +1,11 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
 # Feature: Looking For Players Sessions
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/looking-for-players-sessions?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/looking-for-players-sessions?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/looking-for-players-sessions?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/looking-for-players-sessions?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/looking-for-players-sessions?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/looking-for-players-sessions?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/looking-for-players-sessions?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/looking-for-players-sessions?op=request-change) |
 **Status:** Draft
 **Source Ideas:** looking-for-players
 **Supersedes:** —
@@ -172,4 +172,4 @@ Then the participant count, waitlist position and table state are identical on b
 5. Does the "venue copy already promised" check need a hard claim on an individual physical copy, or does the session-level soft check suffice? Hard claims drift without a counter check-out loop.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

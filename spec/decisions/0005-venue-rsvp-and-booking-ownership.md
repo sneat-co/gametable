@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/decision-specification
+format: https://specscore.org/decision-specification
 status: Draft
 ---
 
@@ -160,3 +160,6 @@ None observed yet.
 - [gaming-events-and-nights](../features/gaming-events-and-nights/README.md)
 - [table-space-management](../features/table-space-management/README.md)
 - [operator-console](../features/operator-console/README.md)
+
+---
+*This document follows the https://specscore.org/decision-specification*

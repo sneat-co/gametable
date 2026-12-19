@@ -1,11 +1,11 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
 # Feature: Discord Venue Integration
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/discord-venue-integration?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/discord-venue-integration?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/discord-venue-integration?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/discord-venue-integration?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/discord-venue-integration?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/discord-venue-integration?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/discord-venue-integration?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/discord-venue-integration?op=request-change) |
 **Status:** Draft
 **Source Ideas:** discord-integration
 **Supersedes:** —
@@ -142,4 +142,4 @@ Then the existing binding is reattached with both channel mappings intact, and e
 3. Does the guild binding belong in GameTable at all, or is it a `sneat-bots` platform concern shared by every Sneat product that ever installs into a guild? See [Decision 0002](../../decisions/0002-one-gametable-discord-application.md); the answer changes where this record lives, not what it contains.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/decision-specification
+format: https://specscore.org/decision-specification
 status: Draft
 ---
 
@@ -134,3 +134,6 @@ None observed yet.
 - [floor-plan-editor](../features/table-space-management/floor-plan-editor/README.md)
 - [player-public-experience](../features/player-public-experience/README.md)
 - [gaming-venue-profile](../features/gaming-venue-profile/README.md)
+
+---
+*This document follows the https://specscore.org/decision-specification*

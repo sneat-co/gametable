@@ -1,11 +1,11 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
 # Feature: Gaming Events and Nights
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-events-and-nights?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-events-and-nights?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-events-and-nights?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-events-and-nights?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-events-and-nights?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-events-and-nights?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-events-and-nights?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/gaming-events-and-nights?op=request-change) |
 **Status:** Draft
 **Source Ideas:** gametable, gaming-events-and-nights
 **Supersedes:** —
@@ -65,4 +65,4 @@ Then the attendee count increments to 17 and Sean appears on the organizer's ros
 None at this time.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

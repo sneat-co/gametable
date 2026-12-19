@@ -1,11 +1,11 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
 # Feature: Floor Plan Editor
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/table-space-management/floor-plan-editor?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/table-space-management/floor-plan-editor?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/table-space-management/floor-plan-editor?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/table-space-management/floor-plan-editor?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/table-space-management/floor-plan-editor?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/table-space-management/floor-plan-editor?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/table-space-management/floor-plan-editor?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/gametable/spec/features/table-space-management/floor-plan-editor?op=request-change) |
 **Status:** Draft
 **Source Ideas:** table-and-space-management
 **Supersedes:** —
@@ -181,4 +181,4 @@ This is deliberate and was asked for: the same core is intended to lay out **roo
 - The drag caches the SVG's inverted screen matrix at pointerdown. The invariant it needs is that the SVG neither **moves nor resizes** under the pointer, and only two of the three ways to break that are closed. A host re-render is handled — every entry point on the editor handle abandons a live drag first. The other two are not: `touch-action: none` stops a touch scroll, but pointer capture does **not** suppress a wheel or trackpad scroll, and a viewport resize mid-drag (a mobile URL bar collapsing) changes the matrix's *scale*, not just its offset, which would skew the whole gesture rather than merely offset it. Neither has been observed. The fix, if either is, is a `scroll`/`resize` listener that re-reads the matrix — not `getScreenCTM()` per pointermove, which forces layout sixty times a second.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*
