@@ -97,7 +97,7 @@ jobs:
           # Pinned exact rather than a bare '22': setup-node can serve a
           # runner-cached patch, and a reproducible toolchain is worth more
           # here than tracking the newest 22.x.
-          node-version: '26.13.1'
+          node-version: '26.15.1'
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install dependencies
@@ -127,7 +127,7 @@ jobs:
           version: 12.23.0
       - uses: actions/setup-node@v7
         with:
-          node-version: '26.13.1'
+          node-version: '26.15.1'
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -178,7 +178,7 @@ jobs:
     # This workflow owns the GOPRIVATE credential rewrite that fixes it, and
     # brings lint and the fleet's standard Go gates with it. competios calls it
     # the same way.
-    uses: strongo/cicd/.github/workflows/workflow.yml@28352de52e25d014654c4f88e2d0c5076421ea8c # v1.27.0
+    uses: strongo/cicd/.github/workflows/workflow.yml@c982b4aadd6bcd3c51d38e7331a16207f201bd6f # v1.27.10
     permissions:
       contents: write
     secrets:
@@ -278,7 +278,7 @@ jobs:
           version: 12.23.0
       - uses: actions/setup-node@v7
         with:
-          node-version: '26.13.1'
+          node-version: '26.15.1'
 
       # Both workspaces are installed with their own manager. The Angular build
       # runs from the root pnpm workspace; web/ builds from its own npm
