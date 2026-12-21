@@ -5,10 +5,10 @@ go 1.27.0
 require (
 	github.com/dal-go/dalgo v0.105.5
 	github.com/dal-go/record v0.1.6-0.20261201094123-a7001b3b931a
-	github.com/sneat-co/bookius/backend v0.12.47
-	github.com/sneat-co/calendarius/backend v0.26.6
+	github.com/sneat-co/bookius/backend v0.12.48
+	github.com/sneat-co/calendarius/backend v0.26.7
 	github.com/sneat-co/sneat-core-modules v0.142.24
-	github.com/sneat-co/sneat-go-core v0.91.12
+	github.com/sneat-co/sneat-go-core v0.91.13
 	github.com/stretchr/testify v1.12.1
 	github.com/strongo/logus v0.4.11
 	github.com/strongo/validation v0.0.21
@@ -25,7 +25,7 @@ require (
 	github.com/sneat-co/sneat-ext-contracts/calendarius v0.31.0 // indirect
 	github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf1035b7e6 // indirect
 	github.com/sneat-co/sneat-ext-contracts/media v0.1.2 // indirect
-	github.com/strongo/analytics v0.2.16 // indirect
+	github.com/strongo/analytics v0.2.17 // indirect
 	github.com/strongo/decimal v0.2.0 // indirect
 	github.com/strongo/delaying v0.3.1 // indirect
 	github.com/strongo/random v0.0.3 // indirect
