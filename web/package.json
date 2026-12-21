@@ -21,7 +21,7 @@
     "wrangler": "^4.123.0"
   },
   "dependencies": {
-    "@ionic/core": "9.0.14",
+    "@ionic/core": "9.1.1",
     "@sneat/auth-ui": "0.27.64",
     "firebase": "^12.17.1"
   }
