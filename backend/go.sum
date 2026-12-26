@@ -50,10 +50,10 @@ github.com/mschoch/smat v0.2.0/go.mod h1:kc9mz7DoBKqDyiRL7VZN8KvXQMWeTaVnttLRXOl
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/rogpeppe/go-internal v1.16.0 h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWbZV6S5g=
 github.com/rogpeppe/go-internal v1.16.0/go.mod h1:DrUVZyrJU+txYW5/1kwtXQSMFio52ZOxX7yM1VHvnxs=
-github.com/sneat-co/bookius/backend v0.12.54 h1:iroyfAiR/DoDxga+1wW41NDNgc91bMSp3J1CTg4PEsY=
-github.com/sneat-co/bookius/backend v0.12.54/go.mod h1:qWJ0OlsdaufiGl9MaJcBTIILC4EhzFgGqyn3L7jRknY=
-github.com/sneat-co/calendarius/backend v0.28.2 h1:aItQZLZ94DArcuVRJxse4hDUmORmtiNb3M/46vtKkIk=
-github.com/sneat-co/calendarius/backend v0.28.2/go.mod h1:ECk2/k+Cbl/Wgi2BIb2EQhrE0NSo80K8J5Jy2Fdrm5k=
+github.com/sneat-co/bookius/backend v0.12.55 h1:8QNnAdsQeCO7cEI9oJu4GGoqyko97ANqSPLcFqSe38g=
+github.com/sneat-co/bookius/backend v0.12.55/go.mod h1:X0yTcoN3VySkxUCQs8BC/SW9jmLshISwcPMJAn3WNFE=
+github.com/sneat-co/calendarius/backend v0.28.3 h1:BsWun9fzugnw9qWBtS8I+nPnvkZ3p/Knqq+bMqKMEkU=
+github.com/sneat-co/calendarius/backend v0.28.3/go.mod h1:FE0p1kByYhsAfU5uff1efnn2PxlcDig+LygNPZGyA1I=
 github.com/sneat-co/sneat-core-modules v0.143.1 h1:guaIIs6T8DwUXqV9Z4SOpUGNKmEviI1s0wg8V1/O70Q=
 github.com/sneat-co/sneat-core-modules v0.143.1/go.mod h1:TxyXjinplz+zjtMLTStKnaYGHH0xI04CT+DV7P9MSpc=
 github.com/sneat-co/sneat-ext-contracts/bookius v0.5.0 h1:5N4moQcKT3AIllWb7qjqtc8YckooTk8W7kLvUzHKku0=
@@ -64,8 +64,8 @@ github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf
 github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf1035b7e6/go.mod h1:aF74sNNs6PPD1tyoOU0XGPLTWaypLnY2xXDcGZKFqZA=
 github.com/sneat-co/sneat-ext-contracts/media v0.1.2 h1:xskxD0M5c3yiA/GPr12he3XJDbYogjOuB7yB0GDc1FI=
 github.com/sneat-co/sneat-ext-contracts/media v0.1.2/go.mod h1:h9Oe1tfafplZzHu8JhDNmyHkKKiYSP77qKPH6TAFj9k=
-github.com/sneat-co/sneat-go-core v0.93.2 h1:KgghWvv5QwLJlpN0XHRWeqoT2o6D5U3Fk37zc7VKFS8=
-github.com/sneat-co/sneat-go-core v0.93.2/go.mod h1:gCxBHo55tGewDfuI8FFPtfdnNqggFiocTdM8o3u/wbk=
+github.com/sneat-co/sneat-go-core v0.93.3 h1:ScrJ8XEcXUcHHa9LcVmrsOsq+C9cs0xQ7oRcAtBnG9c=
+github.com/sneat-co/sneat-go-core v0.93.3/go.mod h1:gCxBHo55tGewDfuI8FFPtfdnNqggFiocTdM8o3u/wbk=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/testify v1.5.1/go.mod h1:5W2xD1RspED5o8YsWQXVCued0rvSQ+mT+I5cxcmMvtA=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
