@@ -1,5 +1,5 @@
 overrides:
-  '@angular/cdk': 22.3.4
+  '@angular/cdk': 22.3.5
   '@angular/router': 22.3.4
   '@angular/platform-server': 22.3.4
   '@angular/platform-browser-dynamic': 22.3.4
