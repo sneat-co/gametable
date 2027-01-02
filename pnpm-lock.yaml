@@ -231,8 +231,8 @@ importers:
         specifier: ^3.0.0
         version: 3.1.1
       '@sneat/auth-ui':
-        specifier: 0.27.65
-        version: 0.27.65(20911a66dda08f67a7b5bc9fafd7aa3c)
+        specifier: 0.27.71
+        version: 0.27.71(20911a66dda08f67a7b5bc9fafd7aa3c)
       firebase:
         specifier: ^12.17.1
         version: 12.19.0
@@ -3742,8 +3742,8 @@ packages:
       '@angular/core': 22.3.4
       '@sneat/extension-media-contract': ^0.1.1
 
-  '@sneat/auth-ui@0.27.65':
-    resolution: {integrity: sha512-0QTh76+HCfE2xCgXqYECquxvuizrnsGyIbdNsXRHDtQdsdKnc4Aa8Mi110hKxyv+InjdEqI9UV9+WOFitg3c+w==}
+  '@sneat/auth-ui@0.27.71':
+    resolution: {integrity: sha512-1mF7CRB03Ynop8rYe/0teqQK910ULSBiGHaUd9NEyuJ+Pmz6V70izkJeaA+QGd8oKOjy9fpAXD2U7muW9j4VCg==}
     peerDependencies:
       '@angular/common': 22.3.4
       '@angular/core': 22.3.4
@@ -10663,7 +10663,7 @@ snapshots:
       '@sneat/extension-media-contract': 0.1.1
       tslib: 2.9.1
 
-  '@sneat/auth-ui@0.27.65(20911a66dda08f67a7b5bc9fafd7aa3c)':
+  '@sneat/auth-ui@0.27.71(20911a66dda08f67a7b5bc9fafd7aa3c)':
     dependencies:
       '@angular/common': 22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.16.4))(rxjs@7.8.2)
       '@angular/core': 22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.16.4)
